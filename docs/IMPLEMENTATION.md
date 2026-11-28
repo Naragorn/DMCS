@@ -945,6 +945,46 @@ doppelte Fatality default off und als Kraft letzte Stufe im Body Tree; Adrenalin
   `Adrenaline.DoubleFatalityToggle` (option, default off) and *Double Fatality Needs Skill* with skill
   `DMCS_DoubleFatality` (tier 3, icon SecondWind). The Adrenaline skill is tier 2 now.
 
+## Headset round 2026-11-28: next-swing critical, limb cuts, clash break, ring tuning
+
+Source: `Player.log` of the Windows run 2026-11-28 19:53–20:20 (DMCS a92e860). Not run in the game after the changes.
+
+- **The critical is the next swing, not the filling one.** Measured: 39 criticals; 18 were executions of a kneeling
+  enemy (2.0–7.9 s after "meter full"); of the other 21, 17 came 0.001–0.109 s after the meter filled or after the
+  last contact (a later contact of the very swing that filled it), 4 after 0.70–1.22 s. Cause: `Creature.Damage`
+  raises one hit per contact and a swing touches several times within about 0.1 s; contact 1 filled the meter at its
+  end, contact 2 was judged `Ready` at its start. Fix: `CriticalArming` (Core): armed once the meter is full and no
+  player hit landed for 0.25 s of game time; before that `CriticalDecision.SameSwing` (logged). Also for the magic
+  critical. Executions are untouched. Replay of the run's timestamps with the rule: 17 blocked, 4 armed.
+- **Limb cuts.** Measured: 26 criticals reached the cut: 4 cut (2 heads, 1 neck, 1 arm), 17 "Blunt hit" and 1 "Pierce
+  hit" (rule of 2026-11-26: only Slash cuts), 3 hands and 1 torso "the game refused". The katana was in hand for
+  nearly the whole run; over all hits of the run the game reported 495 Blunt, 344 Slash and 141 Pierce contacts.
+  Derived, not seen in the log: those Blunt criticals were contacts of the blade (the log did not name the touching
+  part; it does now). Fix: a Blunt contact cuts when the weapon part that touched is a collider of one of the weapon's
+  slash damagers (`CriticalRule.BluntByEdge`); maces, pommels, fists, kicks and stabs still do not cut. A hand or foot
+  hit is cut at the part above, as the game's own slicing does (`Damager`: `hitRagdollPart.sliceAllowed`, else
+  `parentPart.sliceAllowed`; `CriticalRule.CutTarget`), after `RagdollPart.SafeSlice` (which has no case for hands and
+  feet). A torso still cannot be cut.
+- **A hit breaks the clash.** Measured: lock with HumanMale25, a kick at 7.3 m/s 4.93 s into the lock; the enemy flew
+  off ("blades 1.78 m apart"), the lock ran on and was "won" 1.07 s later. Fix: `ClashRules.Interrupts`: a player hit
+  on the locked enemy with anything but the locked weapon ends the lock without winner (`LockEnd.Broken`), at the
+  hit's start, so the enemy is unfrozen before the game's own hit reaction.
+- **Blade behind the enemy's blade.** Measured: in all 5 locks the blades were 0.03–0.05 m apart at the lock start,
+  0.14–0.32 m apart 0.1 s later, and back within 0.2–2.3 s (two locks stayed 0.2–0.3 m apart for about 2 s). The log
+  had no side, so "behind" is not shown by it. Added: the lock diagnostic now says `your blade in front x m` or
+  `BEHIND x m` (`ClashGeometry.SideOfBlade`: square to the enemy blade, towards the player's head as at the lock
+  start). Guessed fix, on by default, option *Clash Keeps Blade In Front*: while the blade is more than 2 cm behind,
+  the two weapons do not collide and the hold pulls it to 4 cm in front; they collide again once it is 1 cm in front.
+  Needs Clash Hold Blade. Thresholds are guesses.
+- **Wrist ring.** "Closer to the hand": five Advanced sliders (distance along the arm, radius, line width, palm and
+  thumb offset), applied live (the ring is rebuilt when a value changes; logged with its values). Defaults unchanged
+  until the values from the headset are known.
+- Harness: `step4b` (a `SameSwing` case, 0.3 s waits before every judged hit, the new "only a cutting edge cuts" text),
+  `step8` (0.3 s after "meter full") and `step5c` (section 6: a kick breaks the lock) are changed and parse; **not run**
+  (the harness runs on Linux only).
+- Seen, not changed: the weapon glow's edge length is measured from world-axis bounds, so it differs with the
+  weapon's angle when it is built (katana: 0.17–0.77 m in this run).
+
 ## API verification
 
 Legend: **V** = verified in the decompiled `ThunderRoad.dll` of game 1.3.2. **V+T** = verified and covered by a test. **A** = assumed / behaviour only provable in game. Line refs point into the decompiled source.

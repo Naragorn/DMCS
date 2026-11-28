@@ -65,7 +65,7 @@ Hits you take drain the meter. You can switch that so they fill it instead.
 fresh window for a second one):
 - **Signals:** a sound like Dark Messiah's "adrenaline reached", a heartbeat, a heartbeat pulse in both controllers,
   a glowing weapon hand, and flickering red streaks at the edge of your view.
-- **Fatality:** your next **hard** hit is the critical. You shout, time slows down (Hyperfocus: the world slows and you
+- **Fatality:** your next **hard** swing is the critical (a new swing, not the one that filled the meter). You shout, time slows down (Hyperfocus: the world slows and you
   keep your speed), the hit limb or head comes off, the enemy dies and is thrown back.
 - **Chest stab:** a critical stab into the chest makes the enemy sink to its knees with your blade in it. Kick it away
   or cut off its head to finish it in slow motion, or let it fall.
@@ -98,6 +98,8 @@ Your blade stays where the blades met. Then it is strength against strength, ove
   met) or to your right or left. What counts is how far your real hands move, not where the heavy sword ends up.
   Holding still is no push. The enemy pushes back in a wave, swelling and easing off again; you hold the round if you
   pushed at least as hard as it did. The next round starts at once.
+- **Break it off:** kick or punch the enemy, or hit it with anything but the locked weapon, and the lock ends at once
+  with no winner. The fight goes on as usual.
 - **The star at the blades shows who is ahead:** green and bigger while you are, gold while you are ahead pushing
   sideways, red while the enemy is. Each held round gives a jolt and sparks.
 - **Win** every round: sparks burst, a victory sound plays, three strong beats in your hand. How you pushed decides
@@ -280,7 +282,7 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 | Critical Min Swing Speed | 3 m/s | 0–10 m/s | How hard "hard" is |
 | Critical Thrown And Spells | off | | Thrown weapons and spells can be the critical |
 | Critical Kills | on | | The critical always kills |
-| Critical Dismember | on | | A critical with a cutting edge cuts off the hit head, arm or leg. Blunt hits, stabs, fists and kicks kill without a cut |
+| Critical Dismember | on | | A critical with a cutting edge cuts off the hit head, arm or leg (a hit on the hand takes the forearm). Maces, pommels, stabs, fists and kicks kill without a cut |
 | Critical Battle Cry | on | | You shout on the critical |
 | Chest Stab Kneels | on | | A critical chest stab makes the enemy kneel and die |
 | Kneel And Execution | on | | A full meter without hard hits makes the enemy kneel |
@@ -368,6 +370,7 @@ Picking a DMCS vignette style sets *Streaks*, *Streak Length* and *Hue* (in Adva
 | Clash Hold Rotation | off | | Your held blade also cannot turn around that point |
 | Clash Hold Briefly | off | | Hold your blade only for the first moment, to catch your swing; then only its weight holds it |
 | Clash Hold Time | 0.3 s | 0.1–1 s | How long the hold lasts with Clash Hold Briefly |
+| Clash Keeps Blade In Front | on | | If your blade slips past the enemy's blade during a lock, it is let back through to your side |
 | Clash Enemy Push | 0.06 m | 0.01–0.2 m | How far your hand must push past your held weapon to match the enemy's push at its strongest (at difficulty 50) |
 | Clash Push Dead Zone | 0.03 m | 0–0.1 m | How far your hands may move without it counting as a push (hands are never quite still) |
 | Clash Push Phase | 2 s | 0.5–5 s | Length of one push round |
@@ -430,6 +433,11 @@ The Charge Stagger Preset (in the Charge Stagger tab) sets these six values; cha
 | Adrenaline Vignette Streaks | 70 | 2–100 | Streaks per frame |
 | Adrenaline Vignette Streak Length | 0.4 | 0.1–0.6 | How far they reach in |
 | Adrenaline Vignette Frame Rate | 25 fps | 5–60 fps | How fast they flicker |
+| Adrenaline Ring Distance | 7.0 cm | -10–15 cm | Where the wrist ring sits along your arm: higher = further up the forearm, negative = towards the fingers |
+| Adrenaline Ring Radius | 4.5 cm | 2–8 cm | How wide the ring is |
+| Adrenaline Ring Line Width | 0.7 cm | 0.2–2 cm | How thick its line is |
+| Adrenaline Ring Palm Offset | 0.0 cm | -5–5 cm | Moves the ring towards your palm (+) or the back of your hand (-) |
+| Adrenaline Ring Thumb Offset | 0.0 cm | -5–5 cm | Moves the ring towards your thumb (+) or your little finger (-) |
 
 *Adrenaline Magic*
 

@@ -148,6 +148,7 @@ public class ModOptionMetadataTests
                 (ClashSettings.HoldRotationName, "System.Boolean", "ArrowList"),
                 (ClashSettings.HoldBrieflyName, "System.Boolean", "ArrowList"),
                 (ClashSettings.HoldTimeName, "System.Single", "Slider"),
+                (ClashSettings.KeepInFrontName, "System.Boolean", "ArrowList"),
                 (ClashSettings.FlashAtTopName, "System.Boolean", "ArrowList"),
                 (ClashFightSettings.EnemyPushName, "System.Single", "Slider"),
                 (ClashFightSettings.DeadZoneName, "System.Single", "Slider"),
@@ -191,6 +192,11 @@ public class ModOptionMetadataTests
                 (AdrenalineSettings.VignetteStreaksName, "System.Int32", "Slider"),
                 (AdrenalineSettings.VignetteLengthName, "System.Single", "Slider"),
                 (AdrenalineSettings.VignetteFrameRateName, "System.Single", "Slider"),
+                (GaugeSettings.RingDistanceName, "System.Single", "Slider"),
+                (GaugeSettings.RingRadiusName, "System.Single", "Slider"),
+                (GaugeSettings.RingWidthName, "System.Single", "Slider"),
+                (GaugeSettings.RingPalmOffsetName, "System.Single", "Slider"),
+                (GaugeSettings.RingThumbOffsetName, "System.Single", "Slider"),
                 (AdrenalineMagicSettings.FireRadius.Name, "System.Single", "Slider"),
                 (AdrenalineMagicSettings.FireSpreadHeat.Name, "System.Single", "Slider"),
                 (AdrenalineMagicSettings.LightningRadius.Name, "System.Single", "Slider"),
@@ -205,7 +211,7 @@ public class ModOptionMetadataTests
             group.Select(o => (o.Name, o.DataType, o.InteractionType)));
         Assert.All(group, o => Assert.True(o.SaveValue, o.Name + " must be saved"));
         Assert.All(group.Where(o => o.DataType != "System.Boolean"), o => Assert.False(string.IsNullOrEmpty(o.ValueSource), o.Name + " needs a value list"));
-        Assert.Equal(63, group.Count);
+        Assert.Equal(69, group.Count);
     }
 
     [Fact]

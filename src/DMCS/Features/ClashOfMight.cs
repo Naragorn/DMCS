@@ -33,6 +33,12 @@ namespace DMCS
         private static float _enemyPeak;
         private static ConfigurableJoint _hold;
         private static Vector3 _lockOnEnemyBlade;
+
+        /// <summary>"In front of the enemy's blade" (towards the player, square to the blade) in the enemy weapon's own space; null: no side.</summary>
+        private static Vector3? _lockFront;
+
+        /// <summary>The player's blade got behind the enemy's: the two weapons pass through each other until it is back in front.</summary>
+        private static bool _letThrough;
         private static readonly List<(float At, float Strength, RagdollHand Hand)> CueTicks = new List<(float At, float Strength, RagdollHand Hand)>();
         private static readonly Dictionary<WavData, AudioClip> DarkMessiahClips = new Dictionary<WavData, AudioClip>();
 
@@ -253,6 +259,9 @@ namespace DMCS
         public static float HoldTime { get; set; } = ClashSettings.HoldTime.Default;
 
 
+        [ModOption(name = ClashSettings.KeepInFrontName, tooltip = "If your blade slips past the enemy's blade during a lock, it is let back through to your side. Off: it stays where it ended up.", category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = (DmcsCategories.ClashOfMightOrder * 100) + 19)]
+        public static bool KeepInFront { get; set; } = ClashSettings.DefaultKeepInFront;
+
         public static ModOptionFloat[] WeaponWeightValues() => Floats(ClashSettings.WeaponWeight, "0", "x");
 
         public static ModOptionString[] HoldStyleValues() => ClashHold.Styles.Select(v => new ModOptionString(v, v)).ToArray();
@@ -297,6 +306,7 @@ namespace DMCS
             }
             EventManager.onCreatureAttacking += OnCreatureAttacking;
             EventManager.onCreatureAttackParry += OnParry;
+            EventManager.onCreatureHit += OnCreatureHit;
             _hooked = true;
         }
 
@@ -307,6 +317,7 @@ namespace DMCS
             {
                 EventManager.onCreatureAttacking -= OnCreatureAttacking;
                 EventManager.onCreatureAttackParry -= OnParry;
+                EventManager.onCreatureHit -= OnCreatureHit;
                 _hooked = false;
             }
             ResetAll();
@@ -594,7 +605,7 @@ namespace DMCS
             return theirPart && myPart;
         }
 
-        private static bool Touching(CollisionInstance hit, Item weapon, out string name)
+        internal static bool Touching(CollisionInstance hit, Item weapon, out string name)
         {
             var blade = BladeColliders(weapon);
             foreach (var collider in new[] { hit.sourceCollider, hit.targetCollider })
@@ -795,6 +806,8 @@ namespace DMCS
             _lockHand = hand;
             RememberControllers(item);
             _lockOnEnemyBlade = flash.Weapon.transform.InverseTransformPoint(contact);
+            _lockFront = FrontOf(flash.Weapon, contact);
+            _letThrough = false;
             _lockAnimatorSpeed = flash.Npc.animator != null ? flash.Npc.animator.speed : 1f;
             if (flash.Npc.animator != null)
             {
@@ -853,18 +866,21 @@ namespace DMCS
                 // One of the two hands let go: the push is read from the hand that still holds the weapon.
                 _lockHand = _lockItem.mainHandler;
             }
+            var bladeSide = SideNow();
+            KeepBladeInFront(bladeSide);
             var now = Time.unscaledTime;
             if (_hold != null)
             {
                 if (!ClashHold.StillHolding(Lock.Elapsed(now), HoldBriefly, HoldTime))
                 {
                     ReleaseHold();
+                    StopLetThrough("the hold is over");
                     Dmcs.Log.Debug(Channel, "hold released after " + F(Lock.Elapsed(now)) + " s (Clash Hold Briefly): only the weight holds your blade now");
                 }
                 else
                 {
                     // The frozen enemy blade still settles a little (harness probe 2026-11-17: 4–28 cm in 0.25 s); the hold follows it.
-                    _hold.connectedAnchor = LockPointNow();
+                    _hold.connectedAnchor = HoldPointNow();
                 }
             }
             var dt = now - _lastTick;
@@ -874,7 +890,7 @@ namespace DMCS
             Feel(now);
             if (Lock.DiagnosticDue(now))
             {
-                LogDiagnostic(now, lead, side, gap);
+                LogDiagnostic(now, lead, side, gap, bladeSide);
             }
             switch (step)
             {
@@ -960,6 +976,119 @@ namespace DMCS
             }
         }
 
+        /// <summary>
+        /// At the lock's start: the direction in front of the enemy's blade (ClashGeometry.FrontNormal: towards the player's
+        /// head, square to the blade from its grip to its tip), kept in the enemy weapon's space so it follows the blade.
+        /// </summary>
+        private static Vector3? FrontOf(Item enemyWeapon, Vector3 contact)
+        {
+            var head = Player.local != null && Player.local.head != null ? Player.local.head.transform : null;
+            if (head == null || enemyWeapon == null)
+            {
+                return null;
+            }
+            enemyWeapon.GetFurthestDamagerCollider(out _, out var tip);
+            var grip = enemyWeapon.mainHandler != null && enemyWeapon.mainHandler.grabbedHandle != null
+                ? enemyWeapon.mainHandler.grabbedHandle.transform.position
+                : enemyWeapon.transform.position;
+            if (tip == null)
+            {
+                return null;
+            }
+            var normal = ClashGeometry.FrontNormal(V(contact), V(tip.bounds.center - grip), V(head.position));
+            return normal.HasValue
+                ? enemyWeapon.transform.InverseTransformDirection(new Vector3(normal.Value.X, normal.Value.Y, normal.Value.Z))
+                : (Vector3?)null;
+        }
+
+        private static Vector3 FrontNow() => _lockFlash.Weapon.transform.TransformDirection(_lockFront.Value);
+
+        /// <summary>Metres the player's blade is in front of (+) or behind (−) the enemy's blade at the lock point; null: unknown.</summary>
+        private static float? SideNow()
+        {
+            if (!_lockFront.HasValue || _lockFlash == null || _lockFlash.Weapon == null || !TryPlayerBlade(_lockHand, out var a, out var b))
+            {
+                return null;
+            }
+            var point = LockPointNow();
+            var nearest = ClashGeometry.ClosestOnSegment(V(point), V(a), V(b));
+            return Vector3.Dot(new Vector3(nearest.X, nearest.Y, nearest.Z) - point, FrontNow());
+        }
+
+        /// <summary>Where the hold pulls the blade: the lock point, or a little in front of it while the blade is behind.</summary>
+        private static Vector3 HoldPointNow() =>
+            _letThrough && _lockFront.HasValue ? LockPointNow() + (FrontNow() * ClashFront.PullTo) : LockPointNow();
+
+        /// <summary>
+        /// Clash Keeps Blade In Front (user 2026-11-28: "sometimes my blade is behind his"): a swing can carry the blade
+        /// past the frozen enemy blade, and then the two collide from the wrong side. While it is behind (ClashFront), the two
+        /// weapons pass through each other and the hold pulls the blade to the player's side; then they collide again.
+        /// Needs the hold (Clash Hold Blade) to pull.
+        /// </summary>
+        private static void KeepBladeInFront(float? side)
+        {
+            if (!KeepInFront || _hold == null || _lockItem == null || _lockFlash == null || _lockFlash.Weapon == null)
+            {
+                return;
+            }
+            if (!_letThrough && ClashFront.IsBehind(side))
+            {
+                _letThrough = true;
+                _lockItem.IgnoreItemCollision(_lockFlash.Weapon, true);
+                Dmcs.Log.Debug(Channel, "your blade is behind its blade (" + F(-side.Value) + " m): let back through to your side");
+            }
+            else if (_letThrough && ClashFront.IsBackInFront(side))
+            {
+                StopLetThrough("back in front (" + F(side.Value) + " m)");
+            }
+        }
+
+        private static void StopLetThrough(string why)
+        {
+            if (!_letThrough)
+            {
+                return;
+            }
+            _letThrough = false;
+            if (_lockItem != null && _lockFlash != null && _lockFlash.Weapon != null)
+            {
+                _lockItem.IgnoreItemCollision(_lockFlash.Weapon, false);
+            }
+            if (why != null)
+            {
+                Dmcs.Log.Debug(Channel, "your blade collides with its blade again: " + why);
+            }
+        }
+
+        /// <summary>
+        /// A hit on the locked enemy with anything but the locked weapon ends the lock without winner (ClashRules.Interrupts):
+        /// at the hit's start, so the enemy is unfrozen before the game's own reaction to the hit.
+        /// </summary>
+        private static void OnCreatureHit(Creature target, CollisionInstance hit, EventTime eventTime)
+        {
+            try
+            {
+                if (eventTime != EventTime.OnStart || !Lock.IsLocked || target == null || hit == null)
+                {
+                    return;
+                }
+                var handler = hit.damageStruct.damager != null ? hit.damageStruct.damager.collisionHandler : null;
+                var item = handler != null ? handler.item : null;
+                var source = HitInfo.SourceOf(hit);
+                if (!ClashRules.Interrupts(true, target.GetInstanceID() == _lockNpc, source, item != null && item == _lockItem))
+                {
+                    return;
+                }
+                var with = item != null ? (item.data != null ? item.data.id : item.name)
+                    : handler != null && handler.ragdollPart != null ? "your " + handler.ragdollPart.type : source.ToString();
+                EndLock(Lock.Break(), "you hit " + target.name + " with " + with + " at " + F(Lock.Elapsed(Time.unscaledTime)) + " s: no winner, the fight goes on");
+            }
+            catch (Exception ex)
+            {
+                Dmcs.Log.Info("Clash error: " + ex);
+            }
+        }
+
         /// <summary>Where the blades crossed, on the enemy's blade as it is now (the frozen blade still settles a little).</summary>
         private static Vector3 LockPointNow() => _lockFlash.Weapon.transform.TransformPoint(_lockOnEnemyBlade);
 
@@ -986,14 +1115,16 @@ namespace DMCS
         }
 
         /// <summary>Headset diagnostic: the round, how far the controllers moved since the lock, the enemy's push, who is ahead, the blades' distance.</summary>
-        private static void LogDiagnostic(float now, float lead, float side, float gap)
+        private static void LogDiagnostic(float now, float lead, float side, float gap, float? bladeSide)
         {
             var apart = TryPlayerBlade(_lockHand, out var a, out var b) ? ClashGeometry.DistanceToSegment(V(LockPointNow()), V(a), V(b)) : float.NaN;
             Dmcs.Log.Debug(Channel, "lock t=" + F(Lock.Elapsed(now)) + " s, round " + _rounds.Round + "/" + _rounds.Rounds
                 + ": controllers moved " + F(gap) + " m (forward " + F(lead) + " m, side " + F(side) + " m" + (_rounds.PushingSideways ? ", sideways" : "")
                 + "), enemy push " + F(_rounds.EnemyPush) + " m, sums you "
                 + F3(_rounds.PlayerSum) + " / enemy " + F3(_rounds.EnemySum) + ", advantage " + F(_rounds.Advantage) + ", blades "
-                + (float.IsNaN(apart) ? "n/a" : F(apart) + " m") + " apart");
+                + (float.IsNaN(apart) ? "n/a" : F(apart) + " m") + " apart"
+                + ", your blade " + (!bladeSide.HasValue ? "side n/a" : bladeSide.Value >= 0f ? "in front " + F(bladeSide.Value) + " m" : "BEHIND " + F(-bladeSide.Value) + " m")
+                + (_letThrough ? " (let through)" : string.Empty));
         }
 
         /// <summary>
@@ -1163,6 +1294,7 @@ namespace DMCS
             {
                 return;
             }
+            StopLetThrough(null);
             var npc = _lockFlash?.Npc;
             if (npc != null && npc.animator != null)
             {

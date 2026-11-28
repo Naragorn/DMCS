@@ -23,6 +23,9 @@ namespace DMCS
 
         private static readonly AdrenalineMeter Meter = new AdrenalineMeter();
 
+        /// <summary>The critical is the next swing after the meter filled, not a later contact of the filling one (CriticalArming).</summary>
+        private static readonly CriticalArming Arming = new CriticalArming();
+
         /// <summary>Hits judged critical at their start (before the game's damage), executed at their end.</summary>
         private static readonly HashSet<CollisionInstance> PendingCritical = new HashSet<CollisionInstance>();
 
@@ -318,6 +321,7 @@ namespace DMCS
         public static void ResetAll()
         {
             Meter.Reset();
+            Arming.Reset();
             PendingCritical.Clear();
             Kneel.WindowClosed();
             HitCreatures.Clear();
@@ -381,16 +385,23 @@ namespace DMCS
                 }
                 if (eventTime == EventTime.OnStart)
                 {
+                    // Judged before this hit is counted: a new swing is armed, the further contacts of a swing are not.
+                    var armed = Arming.Armed(Time.time);
+                    var quiet = Arming.Quiet(Time.time);
+                    if (source != HitSource.NotPlayer && !target.isPlayer)
+                    {
+                        Arming.PlayerHit(Time.time);
+                    }
                     if (AdrenalineCritical.IsKneeling(target))
                     {
                         AdrenalineCritical.Prepare(target, hit);
                         return;
                     }
-                    if (AdrenalineMagic.Claim(target, hit, source, Toggle.Enabled, Meter.State == AdrenalineState.Ready))
+                    if (AdrenalineMagic.Claim(target, hit, source, Toggle.Enabled, Meter.State == AdrenalineState.Ready && armed))
                     {
                         return;
                     }
-                    var atStart = AdrenalineCritical.Decide(Toggle.Enabled, Meter.State == AdrenalineState.Ready, target, hit, source);
+                    var atStart = AdrenalineCritical.Decide(Toggle.Enabled, Meter.State == AdrenalineState.Ready, target, hit, source, armed);
                     if (atStart == CriticalDecision.Critical)
                     {
                         PendingCritical.Add(hit);
@@ -400,6 +411,11 @@ namespace DMCS
                     {
                         Dmcs.Log.Debug(Channel, "no critical on " + target.name + ": " + atStart + " (swing "
                             + hit.impactVelocity.magnitude.ToString("0.00", CultureInfo.InvariantCulture) + " m/s)");
+                    }
+                    else if (atStart == CriticalDecision.SameSwing)
+                    {
+                        Dmcs.Log.Debug(Channel, "no critical on " + target.name + ": SameSwing (still the swing that filled the meter, "
+                            + Mathf.Max(0f, quiet).ToString("0.000", CultureInfo.InvariantCulture) + " s since its last contact; the next swing is the critical)");
                     }
                     return;
                 }
@@ -580,6 +596,7 @@ namespace DMCS
                 + Meter.Value.ToString("0", CultureInfo.InvariantCulture) + "/" + MeterMax.ToString("0", CultureInfo.InvariantCulture));
             if (e == AdrenalineEvent.Filled)
             {
+                Arming.Filled(Time.time);
                 Kneel.WindowOpened(Time.unscaledTime);
                 Dmcs.Log.Debug(Channel, "meter full: window open for " + WindowDuration.ToString("0", CultureInfo.InvariantCulture) + " s");
                 AdrenalineSignals.WindowOpened();

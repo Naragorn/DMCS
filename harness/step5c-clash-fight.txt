@@ -137,4 +137,13 @@ await-log 30 HumanMale3's blade flashes
 player-parry swing=5
 expect-log blades locked with HumanMale3 (both hands on SwordLongCommon
 expect-no-log power parry on HumanMale3
+
+# 6. A kick during the lock breaks it off, no winner (user 2026-11-28; headset log of that day: a kick 4.9 s into a lock
+# threw the enemy off and the lock was "won" a second later). hit-npc hits the newest NPC, the locked one.
+mark
+hit-npc Torso by=foot velocity=7 push=0
+expect-log blades unlocked (Broken: you hit HumanMale3
+expect-log no winner, the fight goes on
+expect-no-log you won the clash
+expect-no-log the enemy pushed harder
 quit

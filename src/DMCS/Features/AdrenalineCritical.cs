@@ -140,11 +140,11 @@ namespace DMCS
         public static ModOptionFloat[] KnockbackValues() => Floats(AdrenalineSettings.Knockback, "0", " m/s");
 
         /// <summary>Whether this hit is the critical (the meter's state is passed in).</summary>
-        public static CriticalDecision Decide(bool enabled, bool ready, Creature target, CollisionInstance hit, HitSource source)
+        public static CriticalDecision Decide(bool enabled, bool ready, Creature target, CollisionInstance hit, HitSource source, bool armed = true)
         {
             return CriticalRule.Decide(new CriticalHit(
                 enabled, ready, source, RangedCounts, target.isPlayer, target.isKilled,
-                NeedsHardSwing, hit.impactVelocity.magnitude, MinSwingSpeed));
+                NeedsHardSwing, hit.impactVelocity.magnitude, MinSwingSpeed, armed));
         }
 
         private static bool IsStab(CollisionInstance hit) =>
@@ -197,15 +197,21 @@ namespace DMCS
             }
             StartTime();
             Restore(target);
-            var slash = hit.damageStruct.damageType == DamageType.Slash;
-            if (CriticalRule.Cuts(Dismember, part != null, slash))
+            var type = hit.damageStruct.damageType;
+            var weapon = hit.damageStruct.damager != null && hit.damageStruct.damager.collisionHandler != null ? hit.damageStruct.damager.collisionHandler.item : null;
+            var touched = "no weapon";
+            var edge = weapon != null && ClashOfMight.Touching(hit, weapon, out touched);
+            var bluntByEdge = CriticalRule.BluntByEdge(type == DamageType.Blunt, edge);
+            if (CriticalRule.Cuts(Dismember, part != null, type == DamageType.Slash, bluntByEdge))
             {
-                var cut = part.SafeSlice();
-                Dmcs.Log.Debug(Channel, cut ? "cut off " + partName : "no cut (" + partName + ": the game refused)");
+                var cut = Cut(part, out var where);
+                Dmcs.Log.Debug(Channel, cut
+                    ? "cut off " + where + (bluntByEdge ? " (blunt contact of the edge: " + touched + ")" : string.Empty)
+                    : "no cut (" + where + ")");
             }
             else if (Dismember && part != null)
             {
-                Dmcs.Log.Debug(Channel, "no cut (" + hit.damageStruct.damageType + " hit, only a slash cuts)");
+                Dmcs.Log.Debug(Channel, "no cut (" + type + " hit by " + touched + ": only a cutting edge cuts)");
             }
             if (Kills && !target.isKilled)
             {
@@ -213,6 +219,42 @@ namespace DMCS
                 Dmcs.Log.Debug(Channel, "killed " + target.name);
             }
             Throw(target, hit);
+        }
+
+        /// <summary>
+        /// Cuts the hit part off: the game's own safe cut first (head and neck at the neck, an arm or leg as a whole), and
+        /// where that has none (a hand, a foot) the part the game's slicing would take: the hit part if it may be sliced,
+        /// else the one above it (CriticalRule.CutTarget; headset run 2026-11-28: three hand hits cut nothing).
+        /// </summary>
+        private static bool Cut(RagdollPart part, out string where)
+        {
+            where = part.type.ToString();
+            if (part.SafeSlice())
+            {
+                return true;
+            }
+            var parent = part.parentPart;
+            switch (CriticalRule.CutTarget(part.sliceAllowed, parent != null, parent != null && parent.sliceAllowed))
+            {
+                case CutAt.Part:
+                    if (part.TrySlice())
+                    {
+                        return true;
+                    }
+                    where = part.type + ": the game refused";
+                    return false;
+                case CutAt.Parent:
+                    if (parent.TrySlice())
+                    {
+                        where = parent.type + " (above the " + part.type + ")";
+                        return true;
+                    }
+                    where = part.type + " and " + parent.type + " above it: the game refused";
+                    return false;
+                default:
+                    where = part.type + " cannot be cut off";
+                    return false;
+            }
         }
 
         public static void Update()

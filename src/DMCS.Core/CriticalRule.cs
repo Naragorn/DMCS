@@ -18,6 +18,9 @@ namespace DMCS.Core
 
         /// <summary>Slower than the hard-swing speed while "Critical Needs Hard Swing" is on.</summary>
         TooLight,
+
+        /// <summary>A later contact of the swing that filled the meter (<see cref="CriticalArming"/>): the critical is the next swing.</summary>
+        SameSwing,
     }
 
     /// <summary>The facts and settings that decide whether a hit is the critical (plain values, read by the caller).</summary>
@@ -25,8 +28,9 @@ namespace DMCS.Core
     {
         public CriticalHit(
             bool enabled, bool ready, HitSource source, bool rangedCounts, bool targetIsPlayer, bool targetDead,
-            bool needsHardSwing, float impactSpeed, float minSwingSpeed)
+            bool needsHardSwing, float impactSpeed, float minSwingSpeed, bool armed = true)
         {
+            Armed = armed;
             Enabled = enabled;
             Ready = ready;
             Source = source;
@@ -53,6 +57,9 @@ namespace DMCS.Core
         public bool NeedsHardSwing { get; }
         public float ImpactSpeed { get; }
         public float MinSwingSpeed { get; }
+
+        /// <summary>The swing that filled the meter is over (<see cref="CriticalArming"/>).</summary>
+        public bool Armed { get; }
     }
 
     /// <summary>The critical: the next qualifying player hit while the adrenaline window is open.</summary>
@@ -80,6 +87,10 @@ namespace DMCS.Core
             {
                 return CriticalDecision.NotReady;
             }
+            if (!h.Armed)
+            {
+                return CriticalDecision.SameSwing;
+            }
             if (!h.RangedCounts && (h.Source == HitSource.PlayerThrown || h.Source == HitSource.PlayerSpell))
             {
                 return CriticalDecision.Ranged;
@@ -106,6 +117,66 @@ namespace DMCS.Core
         /// beheads or dismembers, a staff's breaks the neck. Blunt, pierce, fist and kick criticals still kill and throw.
         /// </summary>
         public static bool Cuts(bool dismember, bool hasPart, bool slash) => dismember && hasPart && slash;
+
+        /// <summary>
+        /// As above, and a blunt contact of a cutting edge cuts too (headset run 2026-11-28: with the katana in hand 17 of
+        /// 26 criticals were "Blunt hit, no cut"; the game calls a blade's contact Blunt when it does not bite). A mace, a
+        /// pommel, a fist and a kick still do not cut, and a stab does not either.
+        /// </summary>
+        public static bool Cuts(bool dismember, bool hasPart, bool slash, bool bluntByEdge) => dismember && hasPart && (slash || bluntByEdge);
+
+        /// <summary>The hit was Blunt and the weapon part that touched is one of its slash damagers' colliders.</summary>
+        public static bool BluntByEdge(bool blunt, bool touchesEdge) => blunt && touchesEdge;
+
+        /// <summary>
+        /// Where the cut goes, as the game's own slicing picks it (Damager: hitRagdollPart.sliceAllowed, else
+        /// parentPart.sliceAllowed): the hit part, else the part above it (a hand: the forearm), else nothing (a torso).
+        /// </summary>
+        public static CutAt CutTarget(bool partSliceable, bool hasParent, bool parentSliceable)
+        {
+            if (partSliceable)
+            {
+                return CutAt.Part;
+            }
+            return hasParent && parentSliceable ? CutAt.Parent : CutAt.None;
+        }
+    }
+
+    public enum CutAt
+    {
+        None,
+        Part,
+        Parent,
+    }
+
+    /// <summary>
+    /// The critical belongs to the next swing, not to the one that filled the meter (user 2026-11-28). One swing touches
+    /// several times within about 0.1 s (headset run 2026-11-28: 16 criticals 0.001–0.109 s after "meter full", the other
+    /// six 0.56 s and more), so the critical is armed once the meter is full and no player hit landed for
+    /// <see cref="QuietTime"/>. Times in game time (a slowed world stretches a swing).
+    /// </summary>
+    public sealed class CriticalArming
+    {
+        public const float QuietTime = 0.25f;
+
+        private float _filledAt = float.NegativeInfinity;
+        private float _lastHitAt = float.NegativeInfinity;
+
+        public void Filled(float now) => _filledAt = now;
+
+        /// <summary>Every player hit on an enemy, after it was judged itself.</summary>
+        public void PlayerHit(float now) => _lastHitAt = now;
+
+        public bool Armed(float now) => now - Math.Max(_filledAt, _lastHitAt) >= QuietTime - 1e-4f;
+
+        /// <summary>Seconds since the meter filled or the last player hit, whichever is later (for the log).</summary>
+        public float Quiet(float now) => now - Math.Max(_filledAt, _lastHitAt);
+
+        public void Reset()
+        {
+            _filledAt = float.NegativeInfinity;
+            _lastHitAt = float.NegativeInfinity;
+        }
     }
 
     /// <summary>The death-animation direction the game picks from the hit (AnimationData.Clip.Direction).</summary>

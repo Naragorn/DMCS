@@ -27,6 +27,28 @@ namespace DMCS.Core
         public const bool DefaultHeartbeatBuildUp = true;
 
         public static readonly SliderSpec Brightness = new SliderSpec(BrightnessName, 0.1f, 1f, 0.05f, 0.6f);
+
+        public const string RingDistanceName = "Adrenaline Ring Distance";
+        public const string RingRadiusName = "Adrenaline Ring Radius";
+        public const string RingWidthName = "Adrenaline Ring Line Width";
+        public const string RingPalmOffsetName = "Adrenaline Ring Palm Offset";
+        public const string RingThumbOffsetName = "Adrenaline Ring Thumb Offset";
+
+        // The ring's place and size (metres). Headset 2026-11-28: "closer to the hand"; the defaults are still the first
+        // guesses, to be replaced by the values Nadi finds in game with these sliders.
+
+        /// <summary>From the hand bone towards the forearm; negative: towards the fingers.</summary>
+        public static readonly SliderSpec RingDistance = new SliderSpec(RingDistanceName, -0.1f, 0.15f, 0.005f, 0.07f);
+
+        public static readonly SliderSpec RingRadius = new SliderSpec(RingRadiusName, 0.02f, 0.08f, 0.005f, 0.045f);
+
+        public static readonly SliderSpec RingWidth = new SliderSpec(RingWidthName, 0.002f, 0.02f, 0.001f, 0.007f);
+
+        /// <summary>Towards the palm (+) or the back of the hand (−).</summary>
+        public static readonly SliderSpec RingPalmOffset = new SliderSpec(RingPalmOffsetName, -0.05f, 0.05f, 0.005f, 0f);
+
+        /// <summary>Towards the thumb (+) or the little finger (−).</summary>
+        public static readonly SliderSpec RingThumbOffset = new SliderSpec(RingThumbOffsetName, -0.05f, 0.05f, 0.005f, 0f);
     }
 
     public readonly struct GaugeHands
@@ -39,6 +61,33 @@ namespace DMCS.Core
 
         public bool Left { get; }
         public bool Right { get; }
+    }
+
+    /// <summary>The ring's place and size as set in the Mod Menu; the ring is rebuilt when it changes.</summary>
+    public readonly struct GaugeRingShape : IEquatable<GaugeRingShape>
+    {
+        public GaugeRingShape(float distance, float radius, float width, float palmOffset, float thumbOffset)
+        {
+            Distance = distance;
+            Radius = radius;
+            Width = width;
+            PalmOffset = palmOffset;
+            ThumbOffset = thumbOffset;
+        }
+
+        public float Distance { get; }
+        public float Radius { get; }
+        public float Width { get; }
+        public float PalmOffset { get; }
+        public float ThumbOffset { get; }
+
+        public bool Equals(GaugeRingShape other) =>
+            Distance.Equals(other.Distance) && Radius.Equals(other.Radius) && Width.Equals(other.Width)
+            && PalmOffset.Equals(other.PalmOffset) && ThumbOffset.Equals(other.ThumbOffset);
+
+        public override bool Equals(object obj) => obj is GaugeRingShape other && Equals(other);
+
+        public override int GetHashCode() => (Distance, Radius, Width, PalmOffset, ThumbOffset).GetHashCode();
     }
 
     public readonly struct GaugeColour
@@ -80,6 +129,13 @@ namespace DMCS.Core
             }
             return max <= 0f ? 0f : Clamp01(value / max);
         }
+
+        /// <summary>
+        /// The ring's centre in the hand bone's own space (RagdollHand: PointDir = −right, PalmDir = −forward, ThumbDir =
+        /// +up on the right hand and −up on the left): +X is the forearm, −Z the palm.
+        /// </summary>
+        public static Vec3 RingCentre(float distance, float palmOffset, float thumbOffset, bool rightHand) =>
+            new Vec3(distance, rightHand ? thumbOffset : -thumbOffset, -palmOffset);
 
         /// <summary>Points of the filled arc: its start plus one per started segment; 0 when empty.</summary>
         public static int RingPoints(float fraction, int segments)

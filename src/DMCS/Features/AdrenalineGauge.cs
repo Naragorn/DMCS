@@ -22,10 +22,6 @@ namespace DMCS
         private const string ShaderName = "Universal Render Pipeline/Particles/Unlit";
         private const int RingSegments = 48;
 
-        /// <summary>Ring: metres from the hand bone towards the forearm, radius and line width.</summary>
-        private const float RingBack = 0.07f;
-        private const float RingRadius = 0.045f;
-        private const float RingWidth = 0.007f;
         private const float TrackAlpha = 0.18f;
         private const float HandGlowSize = 0.22f;
         private const float BladeGlowWidth = 0.07f;
@@ -47,6 +43,39 @@ namespace DMCS
         [ModOptionSlider]
         public static float Brightness { get; set; } = GaugeSettings.Brightness.Default;
 
+        [ModOption(name = GaugeSettings.RingDistanceName, tooltip = "Where the ring sits along your arm: higher = further up the forearm, lower or negative = towards the fingers.", valueSourceName = nameof(RingDistanceValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = (DmcsCategories.AdrenalineOrder * 100) + 60)]
+        [ModOptionSlider]
+        public static float RingDistance { get; set; } = GaugeSettings.RingDistance.Default;
+
+        [ModOption(name = GaugeSettings.RingRadiusName, tooltip = "How wide the ring is.", valueSourceName = nameof(RingRadiusValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = (DmcsCategories.AdrenalineOrder * 100) + 61)]
+        [ModOptionSlider]
+        public static float RingRadius { get; set; } = GaugeSettings.RingRadius.Default;
+
+        [ModOption(name = GaugeSettings.RingWidthName, tooltip = "How thick the ring's line is.", valueSourceName = nameof(RingWidthValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = (DmcsCategories.AdrenalineOrder * 100) + 62)]
+        [ModOptionSlider]
+        public static float RingWidth { get; set; } = GaugeSettings.RingWidth.Default;
+
+        [ModOption(name = GaugeSettings.RingPalmOffsetName, tooltip = "Moves the ring towards your palm (+) or the back of your hand (-).", valueSourceName = nameof(RingPalmOffsetValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = (DmcsCategories.AdrenalineOrder * 100) + 63)]
+        [ModOptionSlider]
+        public static float RingPalmOffset { get; set; } = GaugeSettings.RingPalmOffset.Default;
+
+        [ModOption(name = GaugeSettings.RingThumbOffsetName, tooltip = "Moves the ring towards your thumb (+) or your little finger (-).", valueSourceName = nameof(RingThumbOffsetValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = (DmcsCategories.AdrenalineOrder * 100) + 64)]
+        [ModOptionSlider]
+        public static float RingThumbOffset { get; set; } = GaugeSettings.RingThumbOffset.Default;
+
+        public static ModOptionFloat[] RingDistanceValues() => Centimetres(GaugeSettings.RingDistance);
+
+        public static ModOptionFloat[] RingRadiusValues() => Centimetres(GaugeSettings.RingRadius);
+
+        public static ModOptionFloat[] RingWidthValues() => Centimetres(GaugeSettings.RingWidth);
+
+        public static ModOptionFloat[] RingPalmOffsetValues() => Centimetres(GaugeSettings.RingPalmOffset);
+
+        public static ModOptionFloat[] RingThumbOffsetValues() => Centimetres(GaugeSettings.RingThumbOffset);
+
+        private static ModOptionFloat[] Centimetres(SliderSpec spec) =>
+            spec.Values().Select(v => new ModOptionFloat((v * 100f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " cm", v)).ToArray();
+
         public static ModOptionString[] RingValues() => GaugeSettings.RingChoices.Select(n => new ModOptionString(n, null, n)).ToArray();
 
         public static ModOptionFloat[] BrightnessValues() =>
@@ -58,6 +87,7 @@ namespace DMCS
             public LineRenderer Track;
             public LineRenderer Fill;
             public float FillFraction = -1f;
+            public GaugeRingShape Shape;
             public GameObject HandGlow;
             public Renderer HandGlowRenderer;
             public Item Weapon;
@@ -173,17 +203,20 @@ namespace DMCS
                 Destroy(ref s.RingRoot);
                 return;
             }
-            if (s.RingRoot == null || s.RingRoot.transform.parent != hand.transform)
+            // A slider moved in the menu: the ring is built again, so the change shows at once.
+            var shape = new GaugeRingShape(RingDistance, RingRadius, RingWidth, RingPalmOffset, RingThumbOffset);
+            if (s.RingRoot == null || s.RingRoot.transform.parent != hand.transform || !s.Shape.Equals(shape))
             {
                 Destroy(ref s.RingRoot);
-                s.RingRoot = NewRingRoot(hand);
-                s.Track = NewLine(s.RingRoot.transform, "Track", RingWidth, true);
+                s.Shape = shape;
+                s.RingRoot = NewRingRoot(hand, shape);
+                s.Track = NewLine(s.RingRoot.transform, "Track", shape.Width, true);
                 s.Track.positionCount = RingSegments;
                 for (var i = 0; i < RingSegments; i++)
                 {
-                    s.Track.SetPosition(i, RingPoint(i * 360f / RingSegments));
+                    s.Track.SetPosition(i, RingPoint(i * 360f / RingSegments, shape.Radius));
                 }
-                s.Fill = NewLine(s.RingRoot.transform, "Fill", RingWidth * 1.6f, false);
+                s.Fill = NewLine(s.RingRoot.transform, "Fill", shape.Width * 1.6f, false);
                 s.FillFraction = -1f;
             }
             if (Mathf.Abs(fraction - s.FillFraction) > 0.002f)
@@ -193,7 +226,7 @@ namespace DMCS
                 s.Fill.positionCount = points;
                 for (var i = 0; i < points; i++)
                 {
-                    s.Fill.SetPosition(i, RingPoint(GaugeRule.RingAngle(i, fraction, RingSegments)));
+                    s.Fill.SetPosition(i, RingPoint(GaugeRule.RingAngle(i, fraction, RingSegments), shape.Radius));
                 }
             }
             SetColour(s.Fill, line);
@@ -201,21 +234,27 @@ namespace DMCS
         }
 
         /// <summary>The hand bone's -X points along the fingers (RagdollHand.PointDir), so the wrist is at +X; the ring lies in its YZ plane.</summary>
-        private static GameObject NewRingRoot(RagdollHand hand)
+        private static GameObject NewRingRoot(RagdollHand hand, GaugeRingShape shape)
         {
             var root = new GameObject("DMCS Adrenaline Ring");
             root.transform.SetParent(hand.transform, false);
             var scale = hand.transform.lossyScale.x;
-            root.transform.localScale = Vector3.one * (Mathf.Abs(scale) > 1e-4f ? 1f / scale : 1f);
-            root.transform.localPosition = new Vector3(RingBack * (Mathf.Abs(scale) > 1e-4f ? 1f / scale : 1f), 0f, 0f);
+            var unscale = Mathf.Abs(scale) > 1e-4f ? 1f / scale : 1f;
+            root.transform.localScale = Vector3.one * unscale;
+            var centre = GaugeRule.RingCentre(shape.Distance, shape.PalmOffset, shape.ThumbOffset, hand.side == Side.Right);
+            root.transform.localPosition = new Vector3(centre.X, centre.Y, centre.Z) * unscale;
+            Dmcs.Log.Debug(Channel, "display: ring on the " + hand.side + " hand: distance " + Cm(shape.Distance) + ", radius " + Cm(shape.Radius) + ", line " + Cm(shape.Width)
+                + ", palm offset " + Cm(shape.PalmOffset) + ", thumb offset " + Cm(shape.ThumbOffset));
             return root;
         }
 
-        private static Vector3 RingPoint(float degrees)
+        private static Vector3 RingPoint(float degrees, float radius)
         {
             var a = degrees * Mathf.Deg2Rad;
-            return new Vector3(0f, Mathf.Cos(a) * RingRadius, Mathf.Sin(a) * RingRadius);
+            return new Vector3(0f, Mathf.Cos(a) * radius, Mathf.Sin(a) * radius);
         }
+
+        private static string Cm(float metres) => (metres * 100f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " cm";
 
         private static void UpdateHandGlow(HandSide s, RagdollHand hand, Color glow, Camera camera)
         {

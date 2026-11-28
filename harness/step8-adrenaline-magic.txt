@@ -57,6 +57,7 @@ spawn-npc HumanMale distance=2 angle=0 brain=HumanDummy
 hit-npc Torso velocity=2
 hit-npc Torso velocity=2
 expect-log meter full: window open for 30 s
+wait 0.3
 mark
 player-cast Fire
 await-log 5 Magic critical: Fire on HumanMale
@@ -73,6 +74,7 @@ spawn-npc HumanMale distance=2 angle=0 brain=HumanDummy
 hit-npc Torso velocity=2
 hit-npc Torso velocity=2
 expect-log meter full: window open for 30 s
+wait 0.3
 mark
 player-cast Lightning
 await-log 5 Magic critical: Lightning on HumanMale
@@ -87,6 +89,7 @@ spawn-npc HumanMale distance=1.5 angle=0 brain=HumanDummy
 hit-npc Torso velocity=2
 hit-npc Torso velocity=2
 expect-log meter full: window open for 30 s
+wait 0.3
 mark
 player-cast Gravity
 await-log 5 Magic critical: Gravity on HumanMale
@@ -117,6 +120,7 @@ spawn-npc HumanMale distance=2 angle=0 brain=HumanDummy
 hit-npc Torso velocity=2
 hit-npc Torso velocity=2
 expect-log meter full: window open for 30 s
+wait 0.3
 mark
 player-cast Fire
 await-log 5 no magic on HumanMale

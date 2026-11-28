@@ -44,16 +44,27 @@ hit-npc Torso velocity=2
 hit-npc Torso velocity=2
 expect-log meter full: window open for 20 s
 
+# 0. A hard hit right after the filling one is still that swing (user 2026-11-28): no critical; the next swing is
+mark
+hit-npc LeftArm velocity=8 type=Slash damage=1
+expect-log SameSwing
+expect-no-log CRITICAL on
+expect-npc state Alive within=0
+# The critical is armed after 0.25 s without a hit: every judged hit below waits that long.
+wait 0.3
+
 # 1. A light hit and a thrown weapon are no critical; the window stays open
 mark
 hit-npc LeftArm velocity=3
 expect-log no critical on
 expect-log TooLight
+wait 0.3
 hit-npc LeftArm velocity=8 by=thrown
 expect-log Ranged
 expect-npc state Alive within=0
 
 # 2. A hard hit on the arm: the critical (Hyperfocus)
+wait 0.3
 mark
 hit-npc LeftArm velocity=8 type=Slash damage=1
 expect-log CRITICAL on
@@ -69,6 +80,7 @@ expect-log slow-motion over: time back to normal
 spawn-npc HumanMale distance=3 angle=-60 brain=HumanDummy
 hit-npc Torso velocity=2
 hit-npc Torso velocity=2
+wait 0.3
 mark
 hit-npc Torso velocity=8 type=Pierce damage=1
 expect-log CRITICAL on
@@ -90,6 +102,7 @@ expect-log slow-motion over: time back to normal
 spawn-npc HumanMale distance=3 angle=-30 brain=HumanDummy
 hit-npc Torso velocity=2
 hit-npc Torso velocity=2
+wait 0.3
 mark
 hit-npc Torso velocity=8 type=Pierce damage=1
 expect-log chest-stab fatality:
@@ -104,6 +117,7 @@ set-option DMCS "Critical Time Mode" "Slow Time"
 spawn-npc HumanMale distance=3 angle=0 brain=HumanDummy
 hit-npc Torso velocity=2
 hit-npc Torso velocity=2
+wait 0.3
 mark
 hit-npc RightLeg velocity=8 type=Slash damage=1
 expect-log slow-motion Slow Time: 0.50× for 3.0 s
@@ -117,6 +131,7 @@ spawn-npc HumanMale distance=2.6 angle=40 brain=HumanDummy
 hit-npc Torso velocity=2
 hit-npc Torso velocity=2
 expect-log meter full: window open for 20 s
+wait 0.3
 mark
 hit-npc RightArm velocity=8 type=Slash damage=1
 expect-log CRITICAL on HumanMale
@@ -134,30 +149,34 @@ set-option DMCS "Double Fatality" false
 spawn-npc HumanMale distance=2.4 angle=0 brain=HumanDummy
 hit-npc Torso velocity=2
 hit-npc Torso velocity=2
+wait 0.3
 mark
 hit-npc RightArm velocity=8 type=Slash damage=1
 expect-log CRITICAL on HumanMale
 expect-no-log double fatality
 wait 4
 
-# 6. Only a slash cuts (user 2026-11-26): a blunt hit and a punch are criticals that kill without a cut
+# 6. Only a cutting edge cuts (user 2026-11-26, 2026-11-28): a blunt hit without an edge and a punch are criticals that kill without a cut
 spawn-npc HumanMale distance=2.4 angle=20 brain=HumanDummy
 hit-npc Torso velocity=2
 hit-npc Torso velocity=2
+wait 0.3
 mark
 hit-npc Head velocity=8 type=Blunt damage=1
 expect-log CRITICAL on HumanMale
-expect-log no cut (Blunt hit, only a slash cuts)
+expect-log no cut (Blunt hit
+expect-log only a cutting edge cuts
 expect-no-log cut off
 expect-log killed
 wait 4
 spawn-npc HumanMale distance=2.4 angle=-20 brain=HumanDummy
 hit-npc Torso velocity=2
 hit-npc Torso velocity=2
+wait 0.3
 mark
 hit-npc Head velocity=8 by=hand
 expect-log CRITICAL on HumanMale
-expect-log only a slash cuts
+expect-log only a cutting edge cuts
 expect-no-log cut off
 expect-log killed
 wait 4

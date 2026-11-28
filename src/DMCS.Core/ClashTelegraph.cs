@@ -104,7 +104,32 @@ namespace DMCS.Core
         /// <summary>Seconds the hold lasts with Hold Briefly: long enough to catch the swing (it peaked about 0.2 s in, 2026-11-20 log).</summary>
         public static readonly SliderSpec HoldTime = new SliderSpec(HoldTimeName, 0.1f, 1f, 0.05f, 0.3f);
 
+        public const string KeepInFrontName = "Clash Keeps Blade In Front";
+
+        /// <summary>
+        /// On: a blade that got past the enemy's blade during a lock is let back through to the player's side (user
+        /// 2026-11-28: "my blade is behind his, which makes no sense"). Off: as before.
+        /// </summary>
+        public const bool DefaultKeepInFront = true;
+
         public static IEnumerable<SliderSpec> Sliders => new[] { MinWindUp, SlowMoScale, NpcReach, FlashSoundVolume, WeaponWeight, HoldSlack, HoldSpring, HoldSpringDamping, HoldTime };
+    }
+
+    /// <summary>
+    /// When the player's blade counts as behind the enemy's during a lock (<see cref="ClashGeometry.SideOfBlade"/>): past
+    /// a blade's thickness; back in front once clearly on the player's side. Both are first guesses (headset).
+    /// </summary>
+    public static class ClashFront
+    {
+        public const float BehindBy = 0.02f;
+        public const float FrontBy = 0.01f;
+
+        /// <summary>Where the hold pulls a blade that got behind: this far in front of the lock point.</summary>
+        public const float PullTo = 0.04f;
+
+        public static bool IsBehind(float? side) => side.HasValue && side.Value < -BehindBy;
+
+        public static bool IsBackInFront(float? side) => side.HasValue && side.Value > FrontBy;
     }
 
     public enum BlockVerdict
@@ -263,6 +288,14 @@ namespace DMCS.Core
             return bladesMeet ? BlockVerdict.Clash : BlockVerdict.NotBladeOnBlade;
         }
 
+        /// <summary>
+        /// A lock ends, without winner, when the player hits the locked enemy with anything but the locked weapon: a kick,
+        /// a punch, the other hand's weapon, a throw, a spell (user 2026-11-28: "the clash is interrupted and the game
+        /// goes on as always"). The locked blade itself touching the enemy does not count: it is held at the lock point.
+        /// </summary>
+        public static bool Interrupts(bool locked, bool hitsLockedEnemy, HitSource source, bool byLockedWeapon) =>
+            locked && hitsLockedEnemy && source != HitSource.NotPlayer && !byLockedWeapon;
+
         public static bool CanFlash(bool onlySwords, bool isSword, bool hasSlashBlade) => hasSlashBlade && (!onlySwords || isSword);
 
         public static bool IsBigSwing(bool isThrust, float windUpSeconds, float minWindUp) => !isThrust && windUpSeconds >= minWindUp;
@@ -377,6 +410,43 @@ namespace DMCS.Core
             var line = (lockPoint - head).Normalized();
             var right = (headRight - (line * Vec3.Dot(headRight, line))).Normalized();
             return (Vec3.Dot(handAhead, line), Vec3.Dot(handAhead, right));
+        }
+
+        public static Vec3 ClosestOnSegment(Vec3 point, Vec3 a, Vec3 b)
+        {
+            var ab = b - a;
+            var lengthSq = Vec3.Dot(ab, ab);
+            var t = lengthSq > 0f ? Math.Max(0f, Math.Min(1f, Vec3.Dot(point - a, ab) / lengthSq)) : 0f;
+            return a + (ab * t);
+        }
+
+        /// <summary>
+        /// On which side of the enemy's blade a point of the player's blade is, in metres: positive on the player's side
+        /// (in front), negative past it (behind). Measured square to the enemy blade, along the direction from the lock
+        /// point to the player; sliding along the enemy blade changes nothing. Null when that direction runs along the
+        /// blade (no side to speak of) or the blade has no length.
+        /// </summary>
+        public static float? SideOfBlade(Vec3 lockPoint, Vec3 enemyBladeAxis, Vec3 player, Vec3 playerBladePoint)
+        {
+            var normal = FrontNormal(lockPoint, enemyBladeAxis, player);
+            return normal.HasValue ? Vec3.Dot(playerBladePoint - lockPoint, normal.Value) : (float?)null;
+        }
+
+        /// <summary>The unit direction "in front of the enemy's blade": towards the player, square to the blade.</summary>
+        public static Vec3? FrontNormal(Vec3 lockPoint, Vec3 enemyBladeAxis, Vec3 player)
+        {
+            if (enemyBladeAxis.Length < 1e-4f)
+            {
+                return null;
+            }
+            var axis = enemyBladeAxis.Normalized();
+            var toPlayer = player - lockPoint;
+            var square = toPlayer - (axis * Vec3.Dot(toPlayer, axis));
+            if (toPlayer.Length < 1e-4f || square.Length < 0.2f * toPlayer.Length)
+            {
+                return null;
+            }
+            return square.Normalized();
         }
 
         public static float DistanceToSegment(Vec3 point, Vec3 a, Vec3 b)
