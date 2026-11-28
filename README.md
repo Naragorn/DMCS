@@ -410,6 +410,10 @@ The Charge Stagger Preset (in the Charge Stagger tab) sets these six values; cha
 | Adrenaline Per Catch | 10 | 0–50 | Points per knocked-out weapon caught in the air |
 | Catch Max Air Time | 3 s | 0.5–5 s | How long after the disarm a catch still counts |
 | Adrenaline Per Clash Win | 25 | 0–50 | Points for a won Clash of Might (also the simple one) |
+| Adrenaline Per FS Parry Deathblow | 25 | 0–50 | With the mod FSParry Rekindled: points for its deathblow, the last block in Posture (Sekiro) mode. 0 = off |
+| Adrenaline Per FS Parry Posture Block | 0 | 0–50 | With FSParry Rekindled: points for each block that counts in Posture mode, before the last one |
+| Adrenaline Per FS Parry | 0 | 0–50 | With FSParry Rekindled: points for each of its standard parries (Default mode) |
+| Adrenaline Per FS Parry Stagger | 0 | 0–50 | With FSParry Rekindled: points for each of its stagger parries (Stagger mode) |
 | Critical Hyperfocus Time Scale | 0.1 | 0.05–0.5 | World speed in Hyperfocus |
 | Critical Slow Time Scale | 0.5 | 0.25–0.75 | Speed in Slow Time |
 | Critical Knockback | 8 m/s | 0–20 m/s | How hard the critical throws the enemy |

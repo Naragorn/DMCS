@@ -176,6 +176,10 @@ public class ModOptionMetadataTests
                 (AdrenalineSettings.GainCatchName, "System.Int32", "Slider"),
                 (AdrenalineSettings.CatchMaxAirTimeName, "System.Single", "Slider"),
                 (AdrenalineSettings.GainClashWinName, "System.Int32", "Slider"),
+                (FsParrySettings.GainDeathblowName, "System.Int32", "Slider"),
+                (FsParrySettings.GainDeflectName, "System.Int32", "Slider"),
+                (FsParrySettings.GainParryName, "System.Int32", "Slider"),
+                (FsParrySettings.GainStaggerName, "System.Int32", "Slider"),
                 (AdrenalineSettings.HyperfocusScaleName, "System.Single", "Slider"),
                 (AdrenalineSettings.SlowTimeScaleName, "System.Single", "Slider"),
                 (AdrenalineSettings.KnockbackName, "System.Single", "Slider"),
@@ -201,7 +205,7 @@ public class ModOptionMetadataTests
             group.Select(o => (o.Name, o.DataType, o.InteractionType)));
         Assert.All(group, o => Assert.True(o.SaveValue, o.Name + " must be saved"));
         Assert.All(group.Where(o => o.DataType != "System.Boolean"), o => Assert.False(string.IsNullOrEmpty(o.ValueSource), o.Name + " needs a value list"));
-        Assert.Equal(59, group.Count);
+        Assert.Equal(63, group.Count);
     }
 
     [Fact]

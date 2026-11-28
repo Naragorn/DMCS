@@ -48,7 +48,7 @@ namespace DMCS
         [ModOption(name = AdrenalineSettings.CriticalTimeModeName, tooltip = "Slow-motion of the critical. Hyperfocus: the world slows, you keep moving fast (the game's Hyperfocus). Slow Time: everything slows, you too (the game's slow time).", valueSourceName = nameof(TimeModeValues), category = DmcsCategories.Adrenaline, categoryOrder = DmcsCategories.AdrenalineOrder, order = 17)]
         public static string TimeMode { get; set; } = AdrenalineSettings.DefaultTimeMode;
 
-        [ModOption(name = AdrenalineSettings.HyperfocusScaleName, tooltip = "World speed during a Hyperfocus critical (the game's Hyperfocus: 0.1).", valueSourceName = nameof(HyperfocusScaleValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.AdrenalineOrder * 100 + 18)]
+        [ModOption(name = AdrenalineSettings.HyperfocusScaleName, tooltip = "World speed during a Hyperfocus critical (the game's Hyperfocus: 0.1).", valueSourceName = nameof(HyperfocusScaleValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.AdrenalineOrder * 100 + 25)]
         [ModOptionSlider]
         public static float HyperfocusScale { get; set; } = AdrenalineSettings.HyperfocusScale.Default;
 
@@ -56,7 +56,7 @@ namespace DMCS
         [ModOptionSlider]
         public static float HyperfocusDuration { get; set; } = AdrenalineSettings.HyperfocusDuration.Default;
 
-        [ModOption(name = AdrenalineSettings.SlowTimeScaleName, tooltip = "World and player speed during a Slow Time critical (the game's slow time: 0.5).", valueSourceName = nameof(SlowTimeScaleValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.AdrenalineOrder * 100 + 20)]
+        [ModOption(name = AdrenalineSettings.SlowTimeScaleName, tooltip = "World and player speed during a Slow Time critical (the game's slow time: 0.5).", valueSourceName = nameof(SlowTimeScaleValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.AdrenalineOrder * 100 + 26)]
         [ModOptionSlider]
         public static float SlowTimeScale { get; set; } = AdrenalineSettings.SlowTimeScale.Default;
 

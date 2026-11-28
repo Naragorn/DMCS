@@ -293,6 +293,7 @@ namespace DMCS
             DisarmStrike.Disarmed += OnDisarm;
             AdrenalineDodgeCatch.Hook();
             AdrenalineMagic.Start();
+            AdrenalineFsParry.Start();
             _hooked = true;
         }
 
@@ -307,6 +308,7 @@ namespace DMCS
                 DisarmStrike.Disarmed -= OnDisarm;
                 AdrenalineDodgeCatch.Unhook();
                 AdrenalineMagic.Stop();
+                AdrenalineFsParry.Stop();
                 _hooked = false;
             }
             ResetAll();
@@ -322,6 +324,7 @@ namespace DMCS
             AdrenalineCritical.StopAll();
             AdrenalineSignals.StopAll();
             AdrenalineDodgeCatch.ResetAll();
+            AdrenalineFsParry.ResetAll();
         }
 
         public static void Update()
@@ -335,6 +338,7 @@ namespace DMCS
                 return;
             }
             AdrenalineDodgeCatch.Update();
+            AdrenalineFsParry.Update();
             var e = Meter.Tick(Time.unscaledTime, Time.unscaledDeltaTime, DecayEnabled ? DecayPerSecond : 0f, DecayDelay);
             if (e == AdrenalineEvent.WindowExpired)
             {
@@ -522,6 +526,7 @@ namespace DMCS
                 if (parried != null && parrying != null && parrying.isPlayer)
                 {
                     AdrenalineDodgeCatch.Parried(parried);
+                    AdrenalineFsParry.Parried(parried);
                 }
                 var source = AdrenalineSources.FromParry(parried != null && parried.isPlayer, parrying != null && parrying.isPlayer);
                 if (source.HasValue)
