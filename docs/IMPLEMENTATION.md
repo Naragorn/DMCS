@@ -984,6 +984,11 @@ Source: `Player.log` of the Windows run 2026-11-28 19:53–20:20 (DMCS a92e860).
   (the harness runs on Linux only).
 - Fixed right after (AdrenalineGauge.OwnCorners, measured from the main handle): the weapon glow's edge length was measured from world-axis bounds, so it differs with the
   weapon's angle when it is built (katana: 0.17–0.77 m in this run).
+- That fix was not enough (headset run 2026-11-28 21:26: the line still sat off the blade or stuck out at a right angle,
+  one katana 0.12 to 0.74 m). The aim still came from `Collider.bounds` of the furthest damager, which is empty while
+  that collider is off (derived, not seen in a debugger). Now `NewWeaponGlow` uses the weapon's own space only: the box
+  around the edge colliders' own corners, the line along its longest side (`GaugeRule.LongestAxis`). The log says
+  `edge 0.74 m along its y`. Ring defaults: Nadi's values (2.0 cm, 4.0 cm, 0.5 cm).
 
 ## API verification
 

@@ -7,11 +7,11 @@ namespace DMCS.Tests;
 public class GaugeRingTuningTests
 {
     [Fact]
-    public void The_defaults_are_the_values_of_the_first_build()
+    public void The_defaults_are_the_values_Nadi_set_in_the_headset_on_2026_11_28()
     {
-        Assert.Equal(0.07f, GaugeSettings.RingDistance.Default, 4);
-        Assert.Equal(0.045f, GaugeSettings.RingRadius.Default, 4);
-        Assert.Equal(0.007f, GaugeSettings.RingWidth.Default, 4);
+        Assert.Equal(0.02f, GaugeSettings.RingDistance.Default, 4);
+        Assert.Equal(0.04f, GaugeSettings.RingRadius.Default, 4);
+        Assert.Equal(0.005f, GaugeSettings.RingWidth.Default, 4);
         Assert.Equal(0f, GaugeSettings.RingPalmOffset.Default, 4);
         Assert.Equal(0f, GaugeSettings.RingThumbOffset.Default, 4);
     }

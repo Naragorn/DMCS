@@ -286,7 +286,7 @@ namespace DMCS
                 s.Blade = null;
                 s.HeadGlowRenderer = null;
                 s.Weapon = weapon;
-                s.WeaponGlow = NewWeaponGlow(s, hand, weapon);
+                s.WeaponGlow = NewWeaponGlow(s, weapon);
             }
             if (s.Blade != null)
             {
@@ -300,46 +300,81 @@ namespace DMCS
         }
 
         /// <summary>
-        /// A line over the weapon's edge (its slash damagers' colliders, measured from the grip towards the tip), or for a
-        /// weapon without an edge a soft light at its furthest damager (a mace's head). Built once per held weapon.
+        /// A line over the weapon's edge, or for a weapon without an edge a soft light at its furthest damager (a mace's
+        /// head). Built once per held weapon, in the weapon's own space only: the box around the corners of its slash
+        /// damagers' colliders, and the line along that box's longest side through its middle
+        /// (<see cref="GaugeRule.LongestAxis"/>). Nothing of the hand, the grip or the world goes in, so the line is the
+        /// same however the weapon is held. (Run 2026-11-28 21:26: aimed from the handle at Collider.bounds of the
+        /// furthest damager, which is empty while that collider is off, the line pointed off the blade: one katana gave
+        /// 0.12 to 0.74 m.)
         /// </summary>
-        private static GameObject NewWeaponGlow(HandSide s, RagdollHand hand, Item weapon)
+        private static GameObject NewWeaponGlow(HandSide s, Item weapon)
         {
             var root = new GameObject("DMCS Adrenaline Weapon Glow");
             root.transform.SetParent(weapon.transform, false);
-            weapon.GetFurthestDamagerCollider(out _, out var tipCollider);
-            // Measured from the weapon's own main handle and its colliders' own boxes, so the line is the same however
-            // the weapon is held or turned (run 2026-11-28: from the gripping hand and world-axis bounds, one katana
-            // gave 0.17 to 0.77 m).
-            var main = weapon.GetMainHandle(Side.Right);
-            var grip = main != null ? main.transform.position : hand.grabbedHandle.transform.position;
             var edge = ClashOfMight.BladeColliders(weapon);
-            string what;
-            if (tipCollider == null)
+            var what = "nothing (no damager)";
+            var axis = -1;
+            var min = Vector3.zero;
+            var max = Vector3.zero;
+            if (edge.Count > 0 && OwnBox(weapon.transform, edge, out min, out max))
             {
-                what = "nothing (no damager)";
+                var size = max - min;
+                axis = GaugeRule.LongestAxis(size.x, size.y, size.z);
+            }
+            if (axis >= 0)
+            {
+                var from = (min + max) * 0.5f;
+                var to = from;
+                from[axis] = min[axis];
+                to[axis] = max[axis];
+                s.Blade = NewLine(root.transform, "Edge", BladeGlowWidth, false);
+                s.Blade.positionCount = 2;
+                s.Blade.SetPosition(0, from);
+                s.Blade.SetPosition(1, to);
+                what = "edge " + (max[axis] - min[axis]).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " m along its " + "xyz"[axis];
             }
             else
             {
-                var tip = tipCollider.bounds.center;
-                var axis = (tip - grip).normalized;
-                if (edge.Count > 0 && axis != Vector3.zero
-                    && GaugeRule.TryExtent(edge.SelectMany(OwnCorners).Select(p => Vector3.Dot(p - grip, axis)), out var from, out var to))
+                weapon.GetFurthestDamagerCollider(out _, out var tipCollider);
+                if (tipCollider != null)
                 {
-                    s.Blade = NewLine(root.transform, "Edge", BladeGlowWidth, false);
-                    s.Blade.positionCount = 2;
-                    s.Blade.SetPosition(0, root.transform.InverseTransformPoint(grip + (axis * from)));
-                    s.Blade.SetPosition(1, root.transform.InverseTransformPoint(grip + (axis * to)));
-                    what = "edge " + (to - from).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " m";
-                }
-                else
-                {
-                    NewSprite(root.transform, tip, HeadGlowSize, out s.HeadGlowRenderer);
+                    var centre = Vector3.zero;
+                    var n = 0;
+                    foreach (var corner in OwnCorners(tipCollider))
+                    {
+                        centre += corner;
+                        n++;
+                    }
+                    NewSprite(root.transform, centre / n, HeadGlowSize, out s.HeadGlowRenderer);
                     what = "head (no edge)";
                 }
             }
             Dmcs.Log.Debug(Channel, "display: weapon glow on " + (weapon.data != null ? weapon.data.id : weapon.name) + ": " + what);
             return root;
+        }
+
+        /// <summary>The box around the colliders' own corners, in <paramref name="space"/>'s local coordinates.</summary>
+        private static bool OwnBox(Transform space, System.Collections.Generic.List<Collider> colliders, out Vector3 min, out Vector3 max)
+        {
+            min = Vector3.one * float.PositiveInfinity;
+            max = Vector3.one * float.NegativeInfinity;
+            var any = false;
+            foreach (var collider in colliders)
+            {
+                if (collider == null)
+                {
+                    continue;
+                }
+                foreach (var corner in OwnCorners(collider))
+                {
+                    var local = space.InverseTransformPoint(corner);
+                    min = Vector3.Min(min, local);
+                    max = Vector3.Max(max, local);
+                    any = true;
+                }
+            }
+            return any;
         }
 
         /// <summary>

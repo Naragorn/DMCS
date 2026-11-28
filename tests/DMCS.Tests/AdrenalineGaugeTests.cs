@@ -138,3 +138,38 @@ public class AdrenalineGaugeTests
         Assert.Equal(new[] { GaugeSettings.RingOff, GaugeSettings.RingWeaponHand, GaugeSettings.RingLeft, GaugeSettings.RingRight, GaugeSettings.RingBoth }, GaugeSettings.RingChoices);
     }
 }
+
+/// <summary>
+/// The weapon glow's line. Headset run 2026-11-28 21:26: the line sat off the blade or stuck out at a right angle,
+/// sometimes it was right (one katana: 0.12 to 0.74 m). It was aimed from the handle at a collider's world bounds, which
+/// are empty while the collider is off. Now it runs along the longest side of the edge's box in the weapon's own space.
+/// </summary>
+public class WeaponGlowLineTests
+{
+    [Theory]
+    [InlineData(0.03f, 0.74f, 0.01f, 1)]
+    [InlineData(0.74f, 0.03f, 0.01f, 0)]
+    [InlineData(0.02f, 0.03f, 0.74f, 2)]
+    [InlineData(0.3f, 0.3f, 0.1f, 0)]
+    public void The_line_runs_along_the_longest_side_of_the_edge_box(float x, float y, float z, int axis)
+    {
+        Assert.Equal(axis, GaugeRule.LongestAxis(x, y, z));
+    }
+
+    [Fact]
+    public void No_line_for_a_box_without_size()
+    {
+        Assert.Equal(-1, GaugeRule.LongestAxis(0f, 0f, 0f));
+        Assert.Equal(-1, GaugeRule.LongestAxis(0.0005f, 0.0002f, 0f));
+    }
+
+    [Fact]
+    public void The_ring_defaults_are_the_values_Nadi_set_in_the_headset()
+    {
+        Assert.Equal(0.02f, GaugeSettings.RingDistance.Default, 4);
+        Assert.Equal(0.04f, GaugeSettings.RingRadius.Default, 4);
+        Assert.Equal(0.005f, GaugeSettings.RingWidth.Default, 4);
+        Assert.Equal(0f, GaugeSettings.RingPalmOffset.Default, 4);
+        Assert.Equal(0f, GaugeSettings.RingThumbOffset.Default, 4);
+    }
+}

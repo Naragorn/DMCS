@@ -433,9 +433,9 @@ The Charge Stagger Preset (in the Charge Stagger tab) sets these six values; cha
 | Adrenaline Vignette Streaks | 70 | 2–100 | Streaks per frame |
 | Adrenaline Vignette Streak Length | 0.4 | 0.1–0.6 | How far they reach in |
 | Adrenaline Vignette Frame Rate | 25 fps | 5–60 fps | How fast they flicker |
-| Adrenaline Ring Distance | 7.0 cm | -10–15 cm | Where the wrist ring sits along your arm: higher = further up the forearm, negative = towards the fingers |
-| Adrenaline Ring Radius | 4.5 cm | 2–8 cm | How wide the ring is |
-| Adrenaline Ring Line Width | 0.7 cm | 0.2–2 cm | How thick its line is |
+| Adrenaline Ring Distance | 2.0 cm | -10–15 cm | Where the wrist ring sits along your arm: higher = further up the forearm, negative = towards the fingers |
+| Adrenaline Ring Radius | 4.0 cm | 2–8 cm | How wide the ring is |
+| Adrenaline Ring Line Width | 0.5 cm | 0.2–2 cm | How thick its line is |
 | Adrenaline Ring Palm Offset | 0.0 cm | -5–5 cm | Moves the ring towards your palm (+) or the back of your hand (-) |
 | Adrenaline Ring Thumb Offset | 0.0 cm | -5–5 cm | Moves the ring towards your thumb (+) or your little finger (-) |
 

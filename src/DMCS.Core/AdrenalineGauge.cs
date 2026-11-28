@@ -34,15 +34,15 @@ namespace DMCS.Core
         public const string RingPalmOffsetName = "Adrenaline Ring Palm Offset";
         public const string RingThumbOffsetName = "Adrenaline Ring Thumb Offset";
 
-        // The ring's place and size (metres). Headset 2026-11-28: "closer to the hand"; the defaults are still the first
-        // guesses, to be replaced by the values Nadi finds in game with these sliders.
+        // The ring's place and size (metres). The defaults are the values Nadi set in the headset on 2026-11-28
+        // ("so wie ich den ring eingestellt habe sollte es passen": distance 2.0 cm, radius 4.0 cm, line 0.5 cm).
 
         /// <summary>From the hand bone towards the forearm; negative: towards the fingers.</summary>
-        public static readonly SliderSpec RingDistance = new SliderSpec(RingDistanceName, -0.1f, 0.15f, 0.005f, 0.07f);
+        public static readonly SliderSpec RingDistance = new SliderSpec(RingDistanceName, -0.1f, 0.15f, 0.005f, 0.02f);
 
-        public static readonly SliderSpec RingRadius = new SliderSpec(RingRadiusName, 0.02f, 0.08f, 0.005f, 0.045f);
+        public static readonly SliderSpec RingRadius = new SliderSpec(RingRadiusName, 0.02f, 0.08f, 0.005f, 0.04f);
 
-        public static readonly SliderSpec RingWidth = new SliderSpec(RingWidthName, 0.002f, 0.02f, 0.001f, 0.007f);
+        public static readonly SliderSpec RingWidth = new SliderSpec(RingWidthName, 0.002f, 0.02f, 0.001f, 0.005f);
 
         /// <summary>Towards the palm (+) or the back of the hand (−).</summary>
         public static readonly SliderSpec RingPalmOffset = new SliderSpec(RingPalmOffsetName, -0.05f, 0.05f, 0.005f, 0f);
@@ -193,6 +193,20 @@ namespace DMCS.Core
                 case GaugeSettings.RingBoth: return new GaugeHands(true, true);
                 default: return leftHolds || rightHolds ? new GaugeHands(leftHolds, rightHolds) : new GaugeHands(false, true);
             }
+        }
+
+        /// <summary>
+        /// The side (0 x, 1 y, 2 z) along which the weapon glow's line runs: the longest side of the box around the edge
+        /// colliders in the weapon's own space. -1 for a box under a millimetre (no line).
+        /// </summary>
+        public static int LongestAxis(float sizeX, float sizeY, float sizeZ)
+        {
+            var longest = Math.Max(sizeX, Math.Max(sizeY, sizeZ));
+            if (longest < 0.001f)
+            {
+                return -1;
+            }
+            return sizeX >= longest ? 0 : (sizeY >= longest ? 1 : 2);
         }
 
         /// <summary>From where to where the blade runs along the weapon's axis: the extent of its edge colliders' corners.</summary>
