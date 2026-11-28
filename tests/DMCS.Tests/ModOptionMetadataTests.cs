@@ -363,6 +363,11 @@ public class ModOptionMetadataTests
                 (AdrenalineSettings.VignetteSizeName, "System.Single", "Slider"),
                 (AdrenalineSettings.VignetteFlareName, "System.Boolean", "ArrowList"),
                 (AdrenalineSettings.DoubleFatalityName, "System.Boolean", "ArrowList"),
+                (GaugeSettings.RingName, "System.String", "ArrowList"),
+                (GaugeSettings.WeaponGlowName, "System.Boolean", "ArrowList"),
+                (GaugeSettings.HandGlowName, "System.Boolean", "ArrowList"),
+                (GaugeSettings.HeartbeatBuildUpName, "System.Boolean", "ArrowList"),
+                (GaugeSettings.BrightnessName, "System.Single", "Slider"),
             },
             group.Select(o => (o.Name, o.DataType, o.InteractionType)));
         Assert.All(group, o => Assert.True(o.SaveValue, o.Name + " must be saved"));

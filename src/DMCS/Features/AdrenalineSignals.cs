@@ -309,7 +309,7 @@ namespace DMCS
             }
         }
 
-        public static void Update(bool featureEnabled, bool adrenalineWindowOpen, bool executionWindowOpen)
+        public static void Update(bool featureEnabled, bool adrenalineWindowOpen, bool executionWindowOpen, float fraction = 0f)
         {
             try
             {
@@ -329,7 +329,7 @@ namespace DMCS
                 {
                     EnsureFrames();
                 }
-                UpdateHeartbeat(on, level);
+                UpdateHeartbeat(on, level, featureEnabled ? fraction : 0f);
                 UpdateHaptics(on, now, level);
                 UpdateVignette(now, level, flare);
             }
@@ -408,9 +408,11 @@ namespace DMCS
             return source;
         }
 
-        private static void UpdateHeartbeat(bool on, float level)
+        /// <summary>Full while a window is open; before that, from half full on, quieter and slower (GaugeRule: Adrenaline Heartbeat Builds Up).</summary>
+        private static void UpdateHeartbeat(bool on, float level, float fraction)
         {
-            var want = on && HeartbeatOn;
+            var build = on ? 0f : GaugeRule.HeartbeatVolume(fraction, AdrenalineGauge.HeartbeatBuildsUp);
+            var want = HeartbeatOn && (on || build > 0f);
             if (!want && (_heartbeatSource == null || !_heartbeatSource.isPlaying))
             {
                 return;
@@ -420,7 +422,8 @@ namespace DMCS
             {
                 return;
             }
-            _heartbeatSource.volume = HeartbeatVolume * (HeartbeatOn ? level : 0f);
+            _heartbeatSource.volume = HeartbeatVolume * (HeartbeatOn ? Mathf.Max(level, build) : 0f);
+            _heartbeatSource.pitch = on || level >= build ? 1f : GaugeRule.HeartbeatPitch(fraction);
             if (want && !_heartbeatSource.isPlaying)
             {
                 _heartbeatSource.Play();
@@ -607,7 +610,7 @@ namespace DMCS
         }
 
         /// <summary>Additive transparent setup of URP Particles/Unlit, as its editor GUI would set it (URP ParticlesUnlit.shader).</summary>
-        private static Material NewAdditive(Shader shader)
+        internal static Material NewAdditive(Shader shader)
         {
             var m = new Material(shader) { name = "DMCS Adrenaline Vignette" };
             m.SetFloat("_Surface", 1f);

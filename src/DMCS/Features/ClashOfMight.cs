@@ -557,7 +557,7 @@ namespace DMCS
         }
 
         /// <summary>The weapon's blade: the colliders of its slash damagers (a damager's own collider, else its group's).</summary>
-        private static List<Collider> BladeColliders(Item weapon)
+        internal static List<Collider> BladeColliders(Item weapon)
         {
             var colliders = new List<Collider>();
             foreach (var handler in weapon.collisionHandlers)
@@ -619,7 +619,7 @@ namespace DMCS
             return false;
         }
 
-        private static IEnumerable<Vector3> Corners(Collider c)
+        internal static IEnumerable<Vector3> Corners(Collider c)
         {
             var b = c.bounds;
             for (var i = 0; i < 8; i++)

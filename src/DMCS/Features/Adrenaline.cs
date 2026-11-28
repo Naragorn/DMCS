@@ -323,6 +323,7 @@ namespace DMCS
             HitCreatures.Clear();
             AdrenalineCritical.StopAll();
             AdrenalineSignals.StopAll();
+            AdrenalineGauge.StopAll();
             AdrenalineDodgeCatch.ResetAll();
             AdrenalineFsParry.ResetAll();
         }
@@ -332,7 +333,9 @@ namespace DMCS
             PendingCritical.Clear();
             AdrenalineMagic.Update();
             AdrenalineCritical.Update();
-            AdrenalineSignals.Update(Toggle.Enabled, IsReady, AdrenalineCritical.HasExecutionWindow);
+            var fraction = Toggle.Enabled ? GaugeRule.Fraction(Meter.Value, MeterMax, IsReady) : 0f;
+            AdrenalineSignals.Update(Toggle.Enabled, IsReady, AdrenalineCritical.HasExecutionWindow, fraction);
+            AdrenalineGauge.Update(Toggle.Enabled, fraction, IsReady);
             if (!Toggle.Enabled)
             {
                 return;

@@ -300,6 +300,11 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 | Adrenaline Vignette Intensity | 1 | 0–1 | Brightness |
 | Adrenaline Vignette Size | 50° | 30–70° | Smaller = further into view |
 | Adrenaline Vignette Flare | on | | The streaks flare up on the critical |
+| Adrenaline Wrist Ring | Weapon Hand | Off, Weapon Hand, Left, Right, Both | A ring around your wrist shows the meter while it fills: it fills like a clock and pulses when full |
+| Adrenaline Weapon Glow Builds Up | on | | Your weapon glows more and more as the meter fills (along its edge; a mace at its head) |
+| Adrenaline Hand Glow Builds Up | off | | Your hands glow more and more as the meter fills |
+| Adrenaline Heartbeat Builds Up | on | | From half full on you hear your heartbeat, louder and faster as the meter fills |
+| Adrenaline Display Brightness | 0.60 | 0.10–1.00 | How bright the ring and the glows are |
 
 Picking a DMCS vignette style sets *Streaks*, *Streak Length* and *Hue* (in Advanced) to how that version was made.
 
