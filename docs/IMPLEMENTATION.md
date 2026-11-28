@@ -1055,3 +1055,185 @@ a real physical weapon hit (held-weapon attribution) and how the stagger *feels*
 | 2026-11-16 | 3 | Harness: all five scenarios **PASS** (3 min). First run found: with Drops Both Hands off, the no-regrab check also emptied the hand that was not hit → only the disarmed hands are kept empty now. Also: a fighting brain may put its left-hand item away for a rock throw (`BrainModuleThrow`), so the scenario gives the left dagger right before the hit. |
 | 2026-11-16 | 2b | Presets (Gamey/Realistic/Custom), chance, min swing speed, thrown/spells, second hit knocks down. Harness: all four scenarios **PASS** (2.5 min). |
 | 2026-11-16 | 2 | Harness: all four scenarios **PASS** (2 min). Found on the way: a fighting NPC (`HumanMedium`) lands real hits whose own pushes blur the result → scenario uses `HumanDummy`; runs into a wall stop the player → runs go back and forth. |
+
+## State-change audit (2026-11-28)
+
+A read-only audit of the game-side code (`src/DMCS/**`, with the pure rules in `src/DMCS.Core` where they decide a
+transition) against the rule set "State changes without glitches or side effects". The rule file
+(`D:\Modding\claude-md-state-changes.md`) was not found, so the audit used the rule summary given with the task: every
+visible change happens exactly as specified and is never wrong for a frame; an explicit state machine instead of
+scattered bools; prepare, then show; clean effect start and end; robust input and interruption (feature off, level
+unload, player death, creature despawn); every side effect set and fully reset; VR: both eyes, no pop-in; verification
+by per-frame log or frame-wise test.
+
+Labels: **read** = seen in the code; **derived** = follows from code that was read; **guessed** = not backed (mostly
+engine behaviour that was not looked up).
+
+### Findings
+
+1. **Vignette shown before its frames exist.**
+   - Transition: adrenaline window opens while `_frames` is still null (Vignette switched on after the level loaded, so
+     `Prewarm` built nothing; or style Dark Messiah while its files are still being read).
+   - Rule: prepare, then show; never wrong for a frame.
+   - What happens: `EnsureVignette` builds the cap (`NewCap`, a new GameObject is active at once) and only then returns
+     `_frames != null`; with no frames `UpdateVignette` returns before setting `_BaseMap` or `_BaseColor`, so the active
+     cap renders with the fresh material's defaults until the frames arrive (at least one frame; with Dark Messiah's
+     files, as long as the install search runs).
+   - Evidence: `src/DMCS/Features/AdrenalineSignals.cs:554-557`, `:598-606`, `:739-742`, `:214-217`, `:633-640`.
+   - Label: derived. That the defaults are a white texture at full alpha (a white additive patch over the view) is guessed.
+   - Fix: build the cap inactive and activate it only after a frame texture and the colour are set.
+
+2. **A second critical inside a running critical slow-motion cuts the first and starts none.**
+   - Transition: Double Fatality's second critical, or the kick/beheading finish, while DMCS's own slow-motion runs.
+   - Rule: clean effect start and end; exactly as specified.
+   - What happens: `StartTime` ends its own slow-motion (`SetSlowMotion(false, ...)` with a 0.25 s ease) and in the same
+     call refuses a new one when `TimeManager.slowMotionState != Disabled`.
+   - Evidence: `src/DMCS/Features/AdrenalineCritical.cs:588-598`, `:619-650`.
+   - Label: derived. That the state is not yet `Disabled` right after `SetSlowMotion(false, ...)` is guessed.
+   - Fix: when DMCS already owns the slow-motion, extend `_timeEndsAt` (and switch the mode if needed) instead of ending and restarting.
+
+3. **DMCS slow-motion can be abandoned without being ended.**
+   - Transition: the slow-motion's time runs out while `Time.timeScale` is not DMCS's scale (game paused, another
+     effect mid-ease), or the player is dead or has no body (level unload).
+   - Rule: side effects fully reset on every path, death and unload included.
+   - What happens: `EndTime` clears `_timeOwned` and returns without `SetSlowMotion(false, ...)`; no later code ends it.
+     `ResetAll` on level unload calls `EndTime(force: true)`, which takes the same exit when `CurrentPlayer.Body` is null.
+   - Evidence: `src/DMCS/Features/AdrenalineCritical.cs:637-648`; `src/DMCS/Features/ClashOfMight.cs:696-713`;
+     `src/DMCS.Core/ClashTelegraph.cs:249-250`.
+   - Label: read for the code path. Whether the game resets time on pause, death or level load is guessed.
+   - Fix: keep ownership until the slow-motion is really over: retry each frame, or end it when the scale matches again.
+
+4. **Kneeling death clips swapped at the hit's start can stay on an NPC whose critical never ran.**
+   - Transition: a chest-stab critical decided at `OnStart` that does not execute at `OnEnd` (two blades hit in the same
+     frame and the meter is spent by the first; the `OnEnd` comes in a later frame after `PendingCritical.Clear()`; or
+     the hit is ended elsewhere).
+   - Rule: side effects on other objects set and fully reset.
+   - What happens: `Prepare` replaces `BrainModuleDeath.stabAnimationData` and `defaultAnimationData`; they are only
+     restored by `Execute`, `ChestStab` or `StopAll`. A later ordinary death of that NPC plays a kneeling clip.
+   - Evidence: `src/DMCS/Features/Adrenaline.cs:386-391`, `:329`, `:416-422`;
+     `src/DMCS/Features/AdrenalineCritical.cs:173-179`, `:199`, `:417`, `:421-444`, `:385-391`.
+   - Label: derived. Whether `OnStart` and `OnEnd` of one hit can fall into different frames is guessed.
+   - Fix: when the critical does not execute at `OnEnd` (or the pending entry expires), call `Restore(target)`.
+
+5. **Kneel and swap state is not cleared on despawn or on a death by another cause.**
+   - Transition: a kneeling NPC dies from something else, or is despawned (creatures are pooled).
+   - Rule: interruption (creature despawn) and full reset.
+   - What happens: `EndKneel` returns before `Release` when the creature is killed, so `brain.isIncapacitated` stays true
+     and `updateTree` false. `AdrenalineCritical` has no `onCreatureDespawn` handler, unlike `ChargeStagger`,
+     `DisarmStrike` and `Parry`. Until `Until` passes, `Update` keeps forcing `isPlayingDynamicAnimation` on that object,
+     and `Release` runs later on whatever life the pooled creature has then.
+   - Evidence: `src/DMCS/Features/AdrenalineCritical.cs:246-257`, `:366-373`; compare
+     `src/DMCS/Features/ChargeStagger.cs:407-417`, `src/DMCS/Features/DisarmStrike.cs:845-860`,
+     `src/DMCS/Features/Parry.cs:182-189`.
+   - Label: read for the code. Whether `Creature.Load` / `Brain.Load` resets `isIncapacitated` on reuse is guessed.
+   - Fix: add an `onCreatureDespawn` handler that drops `Kneeling`, `Finishers` and `Swapped` for the id, and release the brain flags on a kill too.
+
+6. **The hand glow does not follow the weapon.**
+   - Transition: grabbing or dropping a weapon while the window is open.
+   - Rule: exactly as specified (tooltip: "The hand holding your weapon glows while the meter is full").
+   - What happens: glows are spawned once in `Start()` for hands that hold something at that moment; a weapon taken
+     later gets no glow, and a hand that lets go keeps glowing until the window closes.
+   - Evidence: `src/DMCS/Features/AdrenalineSignals.cs:115`, `:368-375`, `:509-532`.
+   - Label: read.
+   - Fix: re-check each hand's grab in `Update` (or on `OnItemGrab`/`OnItemRelease`) and start or end that hand's glow.
+
+7. **Nothing reacts to the player's death.**
+   - Transition: the player dies while the window, an execution window, a clash lock or a slow-motion is active.
+   - Rule: interruption (player death); side effects reset.
+   - What happens: no feature subscribes to a kill or death event. The meter keeps ticking, and the heartbeat, haptics
+     and head-locked vignette run until the window expires. A clash lock keeps the NPC's animator at speed 0 until its
+     own checks end it. The slow-motion end takes the exit in finding 3.
+   - Evidence: the subscriptions are `src/DMCS/DmcsScript.cs:30-31`, `src/DMCS/Features/Adrenaline.cs:290-295`,
+     `src/DMCS/Features/AdrenalineMagic.cs:109-111`, `src/DMCS/Features/ClashOfMight.cs:298-299`,
+     `src/DMCS/Features/DisarmStrike.cs:288-289`, `src/DMCS/Features/ChargeStagger.cs:282-283`,
+     `src/DMCS/Features/Parry.cs:132-133`, `src/DMCS/Features/Finisher.cs:27`, `src/DMCS/SkillGate.cs:76`;
+     `src/DMCS/Features/Adrenaline.cs:327-352`; `src/DMCS/Features/ClashOfMight.cs:830-850`.
+   - Label: read (no handler exists). What the player sees and hears after death is derived; whether a dead player
+     still holds the locked weapon is guessed.
+   - Fix: on the player's death call `Adrenaline.ResetAll()` and `ClashOfMight.ResetAll()`, and end DMCS slow-motion explicitly.
+
+8. **The Vignette Size slider destroys the visible cap.**
+   - Transition: Vignette Size changed while the vignette shows (the harness does this in step4d).
+   - Rule: never invisible for a frame; no pop-in.
+   - What happens: the setter calls `Object.Destroy(_vignette)` and the next `UpdateVignette` builds a new cap. If the
+     setter runs after `ScriptUpdate` in a frame, that frame renders without the vignette.
+   - Evidence: `src/DMCS/Features/AdrenalineSignals.cs:162-173`, `:598-605`.
+   - Label: derived. The order of option callbacks against `ScriptUpdate` and Unity's destroy timing were not checked (guessed).
+   - Fix: rebuild the cap's mesh in place (or build the new cap, then destroy the old one in the same call).
+
+9. **Twist Disarm keeps its collision handlers across level unload.**
+   - Transition: level unload with the player holding a weapon.
+   - Rule: event handlers unsubscribed on unload.
+   - What happens: `OnLevelUnload` does not unhook Twist Disarm, so `Watched` keeps the old items, with `OnCollision`
+     still on their collision handlers.
+   - Evidence: `src/DMCS/DmcsScript.cs:88-98`; `src/DMCS/Features/TwistDisarm.cs:79-102`.
+   - Label: read. Whether the game raises `OnItemRelease` when it despawns held items is guessed.
+   - Fix: clear `Watched` and its handlers in the level-unload path.
+
+10. **Burning without an end on bystanders.**
+    - Transition: Fire magic critical with Fire Spread Heat above 0.
+    - Rule: side effects on other creatures set and reset.
+    - What happens: `Inflict(BurningId, Handler, float.PositiveInfinity, heat)` on the target and everyone within the
+      radius. No code removes the status, also not when the feature is switched off.
+    - Evidence: `src/DMCS/Features/AdrenalineMagic.cs:333`, `:337-340`.
+    - Label: read. Whether the game ends burning on its own when the heat falls is guessed.
+    - Fix: give bystanders a finite duration, or remove DMCS's status (by its handler) when it is meant to end.
+
+11. **Slow-motion and signal state are scattered bools, not one state machine.**
+    - Transition: every slow-motion and signal change.
+    - Rule: explicit state machine.
+    - What happens: two classes each own the game's single slow-motion with their own flags and different end rules,
+      and nothing arbitrates between them. The signals combine `_active`, the fader level and
+      `GameObject.activeSelf` to decide what shows. The meter (`AdrenalineState`) and the clash lock (`Lock`) already
+      are explicit states.
+    - Evidence: `src/DMCS/Features/AdrenalineCritical.cs:43-46`; `src/DMCS/Features/ClashOfMight.cs:60-61`;
+      `src/DMCS/Features/AdrenalineSignals.cs:52`, `:316-324`, `:545-562`.
+    - Label: read.
+    - Fix: one slow-motion owner in Core (Idle / Starting / Running / Ending, with the owner and an extend rule) used by both features.
+
+12. **Battle-cry listener unsubscribes only when it fires.**
+    - Transition: each battle cry.
+    - Rule: event handlers unsubscribed.
+    - What happens: the lambda removes itself from `BrainModuleSpeak.OnTrySpeak` only inside its own call; if `Play`
+      does not raise the event, it stays subscribed and the next cry adds another.
+    - Evidence: `src/DMCS/Features/AdrenalineCritical.cs:578-585`.
+    - Label: read. Whether `Play` always raises `OnTrySpeak` is guessed.
+    - Fix: unsubscribe right after `Play` returns as well.
+
+13. **Objects outlive the script.**
+    - Transition: `ScriptDisable` / `ScriptUnload`.
+    - Rule: side effects fully reset on disable and unload.
+    - What happens: the audio hosts (`DontDestroyOnLoad`), the vignette cap, materials, textures and clips are stopped or
+      hidden but never destroyed.
+    - Evidence: `src/DMCS/Features/AdrenalineSignals.cs:344-366`, `:389-399`;
+      `src/DMCS/Features/ClashOfMight.cs:1350-1361`; `src/DMCS/DmcsScript.cs:57-70`.
+    - Label: read. Low impact: unload is rare.
+    - Fix: destroy them in `ScriptUnload`.
+
+14. **No frame-wise verification of visible state.**
+    - Rule: verification via per-frame log or automated frame-wise test.
+    - What happens: the signals log only their transitions, and the harness checks log lines plus screenshots taken
+      0.5–1.5 s after a change. No per-frame record exists of the vignette's active state, texture or alpha, the glow
+      count, the heartbeat volume, `Time.timeScale` or the glint alpha, so findings 1, 2 and 8 cannot show up in the
+      current suite.
+    - Evidence: `harness/step4d-adrenaline-signals.txt` (expect-log + screenshot with `wait`);
+      `src/DMCS/Features/AdrenalineSignals.cs:317-324`.
+    - Label: read.
+    - Fix: a debug-only per-frame trace (one line per frame while anything is visible) plus a harness check that reads it.
+
+Checked without a finding: the clash glint starts at alpha 0 and appears only through `Show`
+(`ClashOfMight.cs:1402`, `Glint.Pulse(0) = 0`). The clash lock gives back the animator speed, mass and joint on every
+`EndLock` path, including `ResetAll`. Charge Stagger, Disarm Strike and Parry undo their creature changes on toggle
+off, level unload and despawn. `OneShotEffect` drops the loop parts of the effects it plays. The vignette and the glint
+are world-space meshes, so they draw in both eyes (derived; not seen in a headset).
+
+### Not verified
+
+Nothing was built or run for this audit: no unit tests, no harness scenario, no game or headset session. Every finding
+comes from reading the code. Not checked:
+- The engine behaviours marked "guessed": `TimeManager` states after `SetSlowMotion(false)`, time scale on pause,
+  death and level load, the URP Particles/Unlit material defaults, pooled creature and brain reset on reuse,
+  `OnStart`/`OnEnd` frame timing, item despawn events, and when burning ends.
+- Not read in full: `SkillGate.cs` (only searched for subscriptions), `HandSpeeds.cs`, `DarkMessiahAssets.cs`,
+  `HitInfo.cs`, the option classes, and most of `DisarmStrike.cs` and `ChargeStagger.cs` outside their reset paths.
+- Interplay with other mods that use slow-motion or the same creatures.
