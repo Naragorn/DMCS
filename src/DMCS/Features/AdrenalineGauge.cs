@@ -308,7 +308,11 @@ namespace DMCS
             var root = new GameObject("DMCS Adrenaline Weapon Glow");
             root.transform.SetParent(weapon.transform, false);
             weapon.GetFurthestDamagerCollider(out _, out var tipCollider);
-            var grip = hand.grabbedHandle.transform.position;
+            // Measured from the weapon's own main handle and its colliders' own boxes, so the line is the same however
+            // the weapon is held or turned (run 2026-11-28: from the gripping hand and world-axis bounds, one katana
+            // gave 0.17 to 0.77 m).
+            var main = weapon.GetMainHandle(Side.Right);
+            var grip = main != null ? main.transform.position : hand.grabbedHandle.transform.position;
             var edge = ClashOfMight.BladeColliders(weapon);
             string what;
             if (tipCollider == null)
@@ -320,13 +324,13 @@ namespace DMCS
                 var tip = tipCollider.bounds.center;
                 var axis = (tip - grip).normalized;
                 if (edge.Count > 0 && axis != Vector3.zero
-                    && GaugeRule.TryExtent(edge.SelectMany(ClashOfMight.Corners).Select(p => Vector3.Dot(p - grip, axis)), out var from, out var to))
+                    && GaugeRule.TryExtent(edge.SelectMany(OwnCorners).Select(p => Vector3.Dot(p - grip, axis)), out var from, out var to))
                 {
                     s.Blade = NewLine(root.transform, "Edge", BladeGlowWidth, false);
                     s.Blade.positionCount = 2;
-                    s.Blade.SetPosition(0, root.transform.InverseTransformPoint(grip + (axis * Mathf.Max(from, 0f))));
+                    s.Blade.SetPosition(0, root.transform.InverseTransformPoint(grip + (axis * from)));
                     s.Blade.SetPosition(1, root.transform.InverseTransformPoint(grip + (axis * to)));
-                    what = "edge " + (to - Mathf.Max(from, 0f)).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " m";
+                    what = "edge " + (to - from).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " m";
                 }
                 else
                 {
@@ -336,6 +340,50 @@ namespace DMCS
             }
             Dmcs.Log.Debug(Channel, "display: weapon glow on " + (weapon.data != null ? weapon.data.id : weapon.name) + ": " + what);
             return root;
+        }
+
+        /// <summary>
+        /// The eight corners of a collider's own box in the world: its local shape turned with it. Collider.bounds is
+        /// aligned to the world's axes and grows when the weapon is tilted; only an unknown collider type falls back to it.
+        /// </summary>
+        private static System.Collections.Generic.IEnumerable<Vector3> OwnCorners(Collider c)
+        {
+            Vector3 centre;
+            Vector3 half;
+            if (c is BoxCollider box)
+            {
+                centre = box.center;
+                half = box.size * 0.5f;
+            }
+            else if (c is CapsuleCollider capsule)
+            {
+                centre = capsule.center;
+                half = Vector3.one * capsule.radius;
+                half[capsule.direction] = Mathf.Max(capsule.height * 0.5f, capsule.radius);
+            }
+            else if (c is SphereCollider sphere)
+            {
+                centre = sphere.center;
+                half = Vector3.one * sphere.radius;
+            }
+            else if (c is MeshCollider mesh && mesh.sharedMesh != null)
+            {
+                centre = mesh.sharedMesh.bounds.center;
+                half = mesh.sharedMesh.bounds.extents;
+            }
+            else
+            {
+                foreach (var p in ClashOfMight.Corners(c))
+                {
+                    yield return p;
+                }
+                yield break;
+            }
+            for (var i = 0; i < 8; i++)
+            {
+                var corner = centre + Vector3.Scale(half, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                yield return c.transform.TransformPoint(corner);
+            }
         }
 
         private static LineRenderer NewLine(Transform parent, string name, float width, bool loop)

@@ -982,7 +982,7 @@ Source: `Player.log` of the Windows run 2026-11-28 19:53–20:20 (DMCS a92e860).
 - Harness: `step4b` (a `SameSwing` case, 0.3 s waits before every judged hit, the new "only a cutting edge cuts" text),
   `step8` (0.3 s after "meter full") and `step5c` (section 6: a kick breaks the lock) are changed and parse; **not run**
   (the harness runs on Linux only).
-- Seen, not changed: the weapon glow's edge length is measured from world-axis bounds, so it differs with the
+- Fixed right after (AdrenalineGauge.OwnCorners, measured from the main handle): the weapon glow's edge length was measured from world-axis bounds, so it differs with the
   weapon's angle when it is built (katana: 0.17–0.77 m in this run).
 
 ## API verification
