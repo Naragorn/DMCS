@@ -319,6 +319,7 @@ Picking a DMCS vignette style sets *Streaks*, *Streak Length* and *Hue* (in Adva
 | Power Parry | on | | A hard swing into the attack knocks the enemy's weapon away |
 | Power Parry Min Speed | 5 m/s | 1–10 m/s | How fast your hand must swing for a power parry |
 | Power Parry Chance | 100 % | 0–100 % | Chance a power parry disarms |
+| Power Parry Sound | Sekiro Perfect Deflect | Off, Sekiro, Dark Souls 1–3, Bloodborne, Demon's Souls, Elden Ring | The sound of a power parry. Needs FSParry Rekindled, whose sounds it plays |
 
 **Adrenaline Magic**
 
@@ -457,6 +458,7 @@ The Charge Stagger Preset (in the Charge Stagger tab) sets these six values; cha
 |---|---|---|---|
 | Counter Stagger Duration | 1.5 s | 0.5–5 s | How long a countered enemy counts as staggered (time to disarm it) |
 | Parry Speed Window | 0.2 s | 0.05–0.5 s | How long before the parry your hand's speed counts |
+| Power Parry Sound Volume | 50 % | 0–100 % | How loud the power parry's sound is |
 
 ## Reporting bugs
 

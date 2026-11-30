@@ -152,6 +152,7 @@ namespace DMCS
         {
             Windows.TakeAll();
             PendingStaggers.Clear();
+            PowerParrySound.Stop();
         }
 
         /// <summary>Every frame: the counters' staggers, after the game's own parry push; ended windows.</summary>
@@ -169,6 +170,7 @@ namespace DMCS
                 PendingStaggers.Clear();
             }
             Windows.TakeExpired(Time.time);
+            PowerParrySound.Update();
         }
 
         private static void OnToggle(bool enabled)
@@ -226,6 +228,8 @@ namespace DMCS
             }
             var facts = "hand " + F(speed) + " m/s (counter from " + F(CounterSpeed) + ", power from " + F(PowerSpeed) + ")";
             var what = npc.name + "'s " + (npcItem != null && npcItem.data != null ? npcItem.data.id : "weapon");
+            PowerParrySound.OnParry(verdict.Decision);
+            PowerParrySound.Preload();
             if (verdict.Disarms)
             {
                 var along = ClashOfMight.AwayFromPlayer(npc);

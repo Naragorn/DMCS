@@ -207,11 +207,12 @@ public class ModOptionMetadataTests
                 (AdrenalineMagicSettings.TelekinesisImpactTime.Name, "System.Single", "Slider"),
                 (ParrySettings.StaggerDurationName, "System.Single", "Slider"),
                 (ParrySettings.SpeedWindowName, "System.Single", "Slider"),
+                (PowerParrySoundSettings.VolumeName, "System.Single", "Slider"),
             },
             group.Select(o => (o.Name, o.DataType, o.InteractionType)));
         Assert.All(group, o => Assert.True(o.SaveValue, o.Name + " must be saved"));
         Assert.All(group.Where(o => o.DataType != "System.Boolean"), o => Assert.False(string.IsNullOrEmpty(o.ValueSource), o.Name + " needs a value list"));
-        Assert.Equal(69, group.Count);
+        Assert.Equal(70, group.Count);
     }
 
     [Fact]
@@ -322,6 +323,7 @@ public class ModOptionMetadataTests
                 (ParrySettings.PowerName, "System.Boolean", "ArrowList"),
                 (ParrySettings.PowerSpeedName, "System.Single", "Slider"),
                 (ParrySettings.PowerChanceName, "System.Single", "Slider"),
+                (PowerParrySoundSettings.SoundName, "System.String", "ArrowList"),
             },
             group.Select(o => (o.Name, o.DataType, o.InteractionType)));
         Assert.All(group, o => Assert.True(o.SaveValue, o.Name + " must be saved"));
