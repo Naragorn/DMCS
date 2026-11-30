@@ -1143,6 +1143,7 @@ adds a check that runs every frame.
 | 8 | Slow-motion due to end while the game is paused (finding 3; the game pauses on headset removal and the pause combo, `TimeManager.Pause`) | Time scale 0 looked like someone else's slow-motion: ours was let go and ran on after the pause | `SlowMotionRules.End`: waits for the pause to end, then eases back (critical and clash) |
 | 9 | The player dies with a full meter (finding 7) | Vignette, heartbeat and the ring ran on for the rest of the window over the game's death screen | `PossessedBody.AdrenalineEnds`: the meter empties and the windows close; everything fades out the usual way |
 | 10 | Ring and glows when the meter fills (found by the watch) | The pulse ran on the game's clock, so it started at a random phase: the ring fell from 0.60 to 0.34 in the frame the meter filled | The pulse starts at full brightness when the meter fills (`GaugeDisplay.ReadySeconds`) |
+| 11 | Heartbeat build-up falling (found by the watch in the regression run) | It followed the meter at once: a magic critical 0.1 s into the window dropped it from 0.60 to 0.12 (step8), a lost clash's damage that lowered the meter from 0.12 to 0.06 (step5c) | `GaugeRule.EaseBuild`: it rises with the meter at once and falls no faster than the window's fade (0.6 s) |
 
 ### Evidence
 
@@ -1164,6 +1165,11 @@ adds a check that runs every frame.
 
 - Films (hand and eye views, before and after) of the fill, the critical and the vignette's first show are in the run
   folders and on the evidence page.
+- Regression (run 20261130-113305): `step4a`–`step4e`, `step4d-b`, `step5a`–`step5c`, `step8`, `step9` **11/11 PASS**
+  on baea295. With Debug Logging on in them, the watch found three more heartbeat drops: fix 11 (step8, step5c) and one
+  in `step4d-b` during the Dark Messiah style switch, 0.89 → 0.69 in a frame the watch timed at 0.001 s while the files
+  were loaded (a hitch, not a state jump). Since then the watch measures the time between its own samples with the
+  real clock (`Time.realtimeSinceStartup`) instead of the frame's delta time.
 - Not reached in the harness: the vignette without frames (finding 1). Switched on 0.15 s before the meter filled, its
   frames were already there in the before run too (streaks from the first frame on the film, no white); the logs do not
   show when they were built. The fix is unit-tested; the watch reports it as "shows before it is ready" if it ever
@@ -1179,8 +1185,8 @@ adds a check that runs every frame.
 - The adrenaline window counts real time, so it runs out during a pause.
 - Not checked in the headset: how the fades look and feel, the glow lines against the blade and the wrist (soft edges,
   possible z-fighting), the star's glide.
-- The other harness scenarios that touch the changed code (`step4a`–`step4e`, `step5a`–`step5c`, `step8`, `step9`) were
-  not run again in this round.
+- Fix 11 and the watch's real-clock timing are unit-tested; the three scenarios that showed them (`step4d-b`, `step5c`,
+  `step8`) were not run again yet.
 
 ## State-change audit (2026-11-28)
 

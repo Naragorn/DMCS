@@ -118,7 +118,7 @@ public class HeartbeatMixTests
     [Fact]
     public void Silent_below_half_full()
     {
-        var mix = GaugeRule.Heartbeat(windowOpen: false, level: 0f, fraction: 0.4f, buildUp: true);
+        var mix = GaugeRule.Heartbeat(windowOpen: false, level: 0f, fraction: 0.4f, build: GaugeRule.HeartbeatVolume(0.4f, true));
 
         Assert.Equal(0f, mix.Volume);
         Assert.False(mix.Wanted);
@@ -127,7 +127,7 @@ public class HeartbeatMixTests
     [Fact]
     public void Builds_up_quieter_and_slower_towards_full()
     {
-        var mix = GaugeRule.Heartbeat(false, 0f, 0.9f, true);
+        var mix = GaugeRule.Heartbeat(false, 0f, 0.9f, GaugeRule.HeartbeatVolume(0.9f, true));
 
         Assert.Equal(GaugeRule.HeartbeatVolume(0.9f, true), mix.Volume, 4);
         Assert.Equal(GaugeRule.HeartbeatPitch(0.9f), mix.Pitch, 4);
@@ -139,7 +139,7 @@ public class HeartbeatMixTests
     {
         // The meter fills: the window's fade has only just begun. Before 2026-11-30 the volume fell from the build-up's
         // level to the fade's (0.48 -> 0.04) and climbed back over 0.25 s.
-        var mix = GaugeRule.Heartbeat(windowOpen: true, level: Frame / 0.25f, fraction: 1f, buildUp: true);
+        var mix = GaugeRule.Heartbeat(windowOpen: true, level: Frame / 0.25f, fraction: 1f, build: GaugeRule.HeartbeatVolume(1f, true));
 
         Assert.Equal(GaugeRule.HeartbeatBuildMax, mix.Volume, 4);
         Assert.Equal(1f, mix.Pitch);
@@ -149,7 +149,7 @@ public class HeartbeatMixTests
     [Fact]
     public void Full_while_the_window_is_open()
     {
-        var mix = GaugeRule.Heartbeat(true, 1f, 1f, true);
+        var mix = GaugeRule.Heartbeat(true, 1f, 1f, GaugeRule.HeartbeatVolume(1f, true));
 
         Assert.Equal(1f, mix.Volume);
         Assert.Equal(1f, mix.Pitch);
@@ -158,7 +158,7 @@ public class HeartbeatMixTests
     [Fact]
     public void Fades_out_with_the_window_after_the_critical()
     {
-        var mix = GaugeRule.Heartbeat(false, 0.5f, 0f, true);
+        var mix = GaugeRule.Heartbeat(false, 0.5f, 0f, GaugeRule.HeartbeatVolume(0f, true));
 
         Assert.Equal(0.5f, mix.Volume);
         Assert.Equal(1f, mix.Pitch);
@@ -168,8 +168,8 @@ public class HeartbeatMixTests
     [Fact]
     public void Without_the_build_up_it_starts_with_the_window()
     {
-        Assert.False(GaugeRule.Heartbeat(false, 0f, 0.9f, false).Wanted);
-        Assert.Equal(0.1f, GaugeRule.Heartbeat(true, 0.1f, 1f, false).Volume, 4);
+        Assert.False(GaugeRule.Heartbeat(false, 0f, 0.9f, GaugeRule.HeartbeatVolume(0.9f, false)).Wanted);
+        Assert.Equal(0.1f, GaugeRule.Heartbeat(true, 0.1f, 1f, GaugeRule.HeartbeatVolume(1f, false)).Volume, 4);
     }
 
     [Fact]
@@ -178,14 +178,59 @@ public class HeartbeatMixTests
         var fader = new SignalFader(0.25f, 0.6f);
         var watch = new FadeWatch(WatchedFades.HeartbeatRise, WatchedFades.HeartbeatFall);
         var fraction = 0.5f;
+        var build = 0f;
         for (var i = 0; i < 360; i++)
         {
             var open = i >= 90 && i < 270;
             fraction = i < 90 ? 0.5f + (i / 180f) : open ? 1f : 0f;
             var level = fader.Update(open, Frame);
-            var mix = GaugeRule.Heartbeat(open, level, fraction, true);
+            build = GaugeRule.EaseBuild(build, GaugeRule.HeartbeatVolume(fraction, true), Frame);
+            var mix = GaugeRule.Heartbeat(open, level, fraction, build);
             Assert.Equal(GlitchKind.None, watch.Step(mix.Volume, Frame));
         }
+    }
+
+    [Fact]
+    public void Spent_right_after_the_window_opened_it_does_not_snap()
+    {
+        // Harness 2026-11-30, step8: a magic critical 0.1 s into the window: the window's fade was at 0.1, the
+        // build-up's 0.60 vanished with the meter: 0.60 -> 0.12 in one frame.
+        var fader = new SignalFader(0.25f, 0.6f);
+        var watch = new FadeWatch(WatchedFades.HeartbeatRise, WatchedFades.HeartbeatFall);
+        var build = GaugeRule.HeartbeatVolume(1f, true);
+        for (var i = 0; i < 120; i++)
+        {
+            var open = i < 9;
+            var fraction = open ? 1f : 0f;
+            var level = fader.Update(open, Frame);
+            build = GaugeRule.EaseBuild(build, GaugeRule.HeartbeatVolume(fraction, true), Frame);
+            Assert.Equal(GlitchKind.None, watch.Step(GaugeRule.Heartbeat(open, level, fraction, build).Volume, Frame));
+        }
+    }
+
+    [Fact]
+    public void Damage_that_lowers_the_meter_makes_it_quieter_smoothly()
+    {
+        // Harness 2026-11-30, step5c: a lost clash's hit lowered the meter 60 -> 55: 0.12 -> 0.06 in one frame.
+        var watch = new FadeWatch(WatchedFades.HeartbeatRise, WatchedFades.HeartbeatFall);
+        var build = GaugeRule.HeartbeatVolume(0.6f, true);
+        watch.Step(build, Frame, judged: false);
+        for (var i = 0; i < 60; i++)
+        {
+            build = GaugeRule.EaseBuild(build, GaugeRule.HeartbeatVolume(0.55f, true), Frame);
+            Assert.Equal(GlitchKind.None, watch.Step(GaugeRule.Heartbeat(false, 0f, 0.55f, build).Volume, Frame));
+        }
+        Assert.Equal(GaugeRule.HeartbeatVolume(0.55f, true), build, 4);
+    }
+
+    [Theory]
+    [InlineData(0.1f, 0.5f, 0.01f, 0.5f)]
+    [InlineData(0.6f, 0f, 0.06f, 0.5f)]
+    [InlineData(0.6f, 0.5f, 1f, 0.5f)]
+    [InlineData(0.3f, 0.3f, 0.1f, 0.3f)]
+    public void The_build_up_rises_at_once_and_falls_no_faster_than_the_window_fades(float shown, float target, float dt, float expected)
+    {
+        Assert.Equal(expected, GaugeRule.EaseBuild(shown, target, dt), 4);
     }
 }
 

@@ -25,6 +25,7 @@ namespace DMCS
         private static bool _hooked;
         private static bool _optionsHooked;
         private static bool _wasWatching;
+        private static float _lastSample;
         private static float _second;
         private static int _lines;
         private static int _dropped;
@@ -74,6 +75,7 @@ namespace DMCS
             if (!Dmcs.Log.DebugEnabled)
             {
                 _wasWatching = false;
+                _lastSample = 0f;
                 return;
             }
             try
@@ -84,7 +86,12 @@ namespace DMCS
                     Watch.Expect();
                     _wasWatching = true;
                 }
-                Watch.BeginFrame(Time.unscaledDeltaTime);
+                // The time between two drawn frames as the eye sees it: measured between the watch's own samples, so a
+                // hitch (a long frame) allows the bigger step it really took.
+                var now = Time.realtimeSinceStartup;
+                var dt = _lastSample > 0f ? now - _lastSample : Time.unscaledDeltaTime;
+                _lastSample = now;
+                Watch.BeginFrame(dt);
                 AdrenalineSignals.Observe(Watch);
                 AdrenalineGauge.Observe(Watch);
                 ClashOfMight.Observe(Watch);

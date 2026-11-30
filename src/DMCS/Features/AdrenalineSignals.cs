@@ -46,6 +46,9 @@ namespace DMCS
         private static AudioSource _heartbeatSource;
         private static AudioClip _readyClip;
         private static bool _heartbeatLoading;
+
+        /// <summary>The heartbeat build-up's share as heard (GaugeRule.EaseBuild).</summary>
+        private static float _heartbeatBuild;
         private static GameObject _vignette;
 
         /// <summary>The Vignette Size the cap's mesh was built for (the cap is rebuilt in place when it differs).</summary>
@@ -350,6 +353,7 @@ namespace DMCS
             Fader.Reset();
             VignetteFade.Reset();
             FlareLevel.Reset();
+            _heartbeatBuild = 0f;
             GlowLeft.End();
             GlowRight.End();
             if (_heartbeatSource != null)
@@ -428,7 +432,8 @@ namespace DMCS
         /// <summary>Full while a window is open; before that, from half full on, quieter and slower (GaugeRule.Heartbeat: Adrenaline Heartbeat Builds Up).</summary>
         private static void UpdateHeartbeat(bool on, float level, float fraction)
         {
-            var mix = GaugeRule.Heartbeat(on, level, fraction, AdrenalineGauge.HeartbeatBuildsUp);
+            _heartbeatBuild = GaugeRule.EaseBuild(_heartbeatBuild, GaugeRule.HeartbeatVolume(fraction, AdrenalineGauge.HeartbeatBuildsUp), Time.unscaledDeltaTime);
+            var mix = GaugeRule.Heartbeat(on, level, fraction, _heartbeatBuild);
             var want = HeartbeatOn && mix.Wanted;
             if (!want && (_heartbeatSource == null || !_heartbeatSource.isPlaying))
             {

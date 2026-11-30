@@ -253,17 +253,34 @@ namespace DMCS.Core
         public static float HeartbeatVolume(float fraction, bool buildUp) =>
             buildUp ? HeartbeatBuildMax * BuildShare(fraction) : 0f;
 
+        /// <summary>The build-up falls no faster than the window's own fade-out (0.6 s for the whole height).</summary>
+        public const float BuildFallSeconds = 0.6f;
+
         /// <summary>
-        /// The heartbeat's volume share (of Adrenaline Heartbeat Volume) and pitch: the build-up from half full on, and the
-        /// window's own level (its fader) while a window is open or fading out, whichever is louder. The build-up counts
-        /// while the window opens too (the meter is full then), so the volume never dips there: before 2026-11-30 it fell
-        /// from 0.48 to the fader's first step (0.04) and climbed back over 0.25 s.
+        /// The heartbeat's volume share (of Adrenaline Heartbeat Volume) and pitch: the build-up from half full on
+        /// (<paramref name="build"/>, eased with <see cref="EaseBuild"/>), and the window's own level (its fader) while a
+        /// window is open or fading out, whichever is louder. The build-up counts while the window opens too (the meter is
+        /// full then), so the volume never dips there: before 2026-11-30 it fell from 0.48 to the fader's first step (0.04)
+        /// and climbed back over 0.25 s.
         /// </summary>
-        public static HeartbeatMix Heartbeat(bool windowOpen, float level, float fraction, bool buildUp)
+        public static HeartbeatMix Heartbeat(bool windowOpen, float level, float fraction, float build)
         {
-            var build = HeartbeatVolume(fraction, buildUp);
             var pitch = windowOpen || level >= build ? 1f : HeartbeatPitch(fraction);
             return new HeartbeatMix(Math.Max(level, build), pitch, windowOpen || build > 0f);
+        }
+
+        /// <summary>
+        /// The build-up's share as heard: it rises with the meter at once (a gain), and falls no faster than
+        /// <see cref="BuildFallSeconds"/> allows. Harness 2026-11-30: a meter spent 0.1 s into the window dropped it from
+        /// 0.60 to 0.12, damage that lowered the meter from 0.12 to 0.06, each in one frame.
+        /// </summary>
+        public static float EaseBuild(float shown, float target, float dt)
+        {
+            if (target >= shown)
+            {
+                return target;
+            }
+            return Math.Max(target, shown - (Math.Max(0f, dt) / BuildFallSeconds));
         }
 
         public static float HeartbeatPitch(float fraction) => Lerp(HeartbeatSlowPitch, 1f, BuildShare(fraction));
