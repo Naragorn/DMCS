@@ -125,7 +125,7 @@ expect-no-log flies away
 screenshot clash-lost of=npc
 
 # 5. A hard two-handed blade-on-blade block at the star still locks (user 2026-11-24: hands and blades decide; before, a
-# block faster than Clash Max Block Speed bounced off). 5 m/s is above the power parry (3 m/s): the clash takes it.
+# block faster than Clash Max Block Speed bounced off). 5 m/s reaches the power parry (5 m/s): the clash takes it.
 # First run on Linux 2026-11-22: section 4's enemy was still fighting and flashed first, while player-parry blocks the
 # newest NPC; so section 4's enemy dies first (the newest NPC is the one hit-npc hits).
 hit-npc Torso damage=500 push=0

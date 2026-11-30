@@ -462,7 +462,7 @@ Spec section 6. Own Mod Menu group `Parry` (category order 5), feature class `Fe
   hand).
 - **Measure:** `HandSpeeds.Peak(side of the parrying item's main hand, Parry Speed Window 0.2 s)`, the real controller's
   rig-local speed. Below *Counter Guard Speed* (1 m/s): `TooSlow`, the game's own parry. From it: counter. From *Power
-  Parry Min Speed* (3 m/s): power parry. Both speeds are guesses. Not the weapon's speed: at the event the collision has
+  Parry Min Speed* (5 m/s; 3 until the headset run of 2026-11-30, the user: "power parry da muss der default auf 5!"): power parry. Not the weapon's speed: at the event the collision has
   already slowed the blade, and `impactVelocity` contains the NPC's swing.
 - **Rule order** (`ParryRule.Decide`, unit-tested): Disabled (group off, or both parts off) → NotPlayerParry → TakenByClash
   → power (KeepsShield, NoWeapon, chance) → Counter / TooSlow. A power parry also staggers while Counter Parry is on; one

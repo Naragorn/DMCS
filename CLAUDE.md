@@ -306,7 +306,7 @@ signature; its values need the headset).
 
 **Built (user go 2026-11-20: "bau beide"; power parry without a stagger gate, chance 100 %):** own Mod Menu group
 `Parry` (Enabled, Counter Parry, Counter Guard Speed 1 m/s, Counter Stagger Duration 1.5 s, Power Parry, Power Parry Min
-Speed 3 m/s, Power Parry Chance 100 %, Parry Speed Window 0.2 s; speeds are guesses for the headset). Rule
+Speed 5 m/s since the headset run of 2026-11-30 (was 3), Power Parry Chance 100 %, Parry Speed Window 0.2 s). Rule
 `DMCS.Core.ParryRule`, feature `Features/Parry.cs`, harness `step6-parry`, docs/IMPLEMENTATION.md step 6.
 - One measure decides both: the parrying hand's real controller speed, fastest value in the window before the parry
   event (`HandSpeeds`). Held guard (below the counter speed) = the game's own parry; counter speed = stagger; power speed

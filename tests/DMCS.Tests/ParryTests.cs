@@ -6,7 +6,7 @@ namespace DMCS.Tests;
 
 public class ParryRuleTests
 {
-    // Defaults as in the Mod Menu: counter from 1 m/s, power from 3 m/s, power chance 100 %.
+    // Fixed thresholds for the rule (not the Mod Menu defaults, see Settings_AsSpecified): counter from 1 m/s, power from 3 m/s, chance 100 %.
     private static ParryContact C(
         bool enabled = true, bool counter = true, bool power = true, bool playerParry = true, bool clash = false,
         bool holds = true, bool shield = false, float speed = 0f, float counterMin = 1f, float powerMin = 3f,
@@ -148,7 +148,8 @@ public class ParryRuleTests
         Assert.True(ParrySettings.DefaultCounter);
         Assert.True(ParrySettings.DefaultPower);
         Assert.Equal(1f, ParrySettings.CounterSpeed.Default);
-        Assert.Equal(3f, ParrySettings.PowerSpeed.Default);
+        // Nadi 2026-11-30 after the headset: "power parry da muss der default auf 5!" (was 3).
+        Assert.Equal(5f, ParrySettings.PowerSpeed.Default);
         Assert.Equal(100f, ParrySettings.PowerChance.Default);
         Assert.Equal(1.5f, ParrySettings.StaggerDuration.Default);
         Assert.Equal(0.2f, ParrySettings.SpeedWindow.Default);

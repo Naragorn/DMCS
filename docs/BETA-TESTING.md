@@ -33,7 +33,7 @@ With the default settings:
   turning a key hard. The weapon flies out of its hand.
 - **Counter Parry:** move your weapon into the enemy's swing just in time, at 1 m/s or faster, instead of holding a
   still guard. The enemy staggers.
-- **Power Parry:** swing hard into the enemy's attack, at 3 m/s or faster. Its weapon flies away.
+- **Power Parry:** swing hard into the enemy's attack, at 5 m/s or faster. Its weapon flies away.
 - **Clash of Might:** when an enemy winds up a big sword swing, a star flashes on its blade. Block that blade with both
   hands on your weapon, so the blades meet blade on blade.
   - *Simple* mode (default): its sword flies away.

@@ -26,8 +26,8 @@ namespace DMCS.Core
         /// </summary>
         public static readonly SliderSpec CounterSpeed = new SliderSpec(CounterSpeedName, 0.25f, 4f, 0.25f, 1f);
 
-        /// <summary>m/s of the controller for a power parry (a hard swing into the attack). A guess for the headset.</summary>
-        public static readonly SliderSpec PowerSpeed = new SliderSpec(PowerSpeedName, 1f, 10f, 0.25f, 3f);
+        /// <summary>m/s of the controller for a power parry (a hard swing into the attack). 5 since the headset run of 2026-11-30 (was 3).</summary>
+        public static readonly SliderSpec PowerSpeed = new SliderSpec(PowerSpeedName, 1f, 10f, 0.25f, 5f);
 
         public static readonly SliderSpec PowerChance = new SliderSpec(PowerChanceName, 0f, 100f, 5f, 100f);
 

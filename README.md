@@ -123,8 +123,7 @@ How you parry an enemy's attack now matters.
   now disarm it.
 - **Power parry:** you swing hard into the attack. The enemy's weapon flies out of its hand, and it staggers too.
 
-DMCS reads how fast your hand moved just before the parry: from 1 m/s it is a counter, from 3 m/s a power parry.
-Both values are guesses until tested in VR. A two-handed, blade-on-blade parry at the Clash of Might star is always a clash, however hard.
+DMCS reads how fast your hand moved just before the parry: from 1 m/s it is a counter, from 5 m/s a power parry. A two-handed, blade-on-blade parry at the Clash of Might star is always a clash, however hard.
 
 ### Adrenaline Magic (testing)
 
@@ -318,7 +317,7 @@ Picking a DMCS vignette style sets *Streaks*, *Streak Length* and *Hue* (in Adva
 | Counter Parry | on | | A guard brought up just in time staggers the enemy |
 | Counter Guard Speed | 1 m/s | 0.25–4 m/s | How fast your hand must move just before the parry for a counter |
 | Power Parry | on | | A hard swing into the attack knocks the enemy's weapon away |
-| Power Parry Min Speed | 3 m/s | 1–10 m/s | How fast your hand must swing for a power parry |
+| Power Parry Min Speed | 5 m/s | 1–10 m/s | How fast your hand must swing for a power parry |
 | Power Parry Chance | 100 % | 0–100 % | Chance a power parry disarms |
 
 **Adrenaline Magic**
