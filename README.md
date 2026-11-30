@@ -319,7 +319,7 @@ Picking a DMCS vignette style sets *Streaks*, *Streak Length* and *Hue* (in Adva
 | Power Parry | on | | A hard swing into the attack knocks the enemy's weapon away |
 | Power Parry Min Speed | 5 m/s | 1–10 m/s | How fast your hand must swing for a power parry |
 | Power Parry Chance | 100 % | 0–100 % | Chance a power parry disarms |
-| Power Parry Sound | Sekiro Perfect Deflect | Off, Sekiro, Dark Souls 1–3, Bloodborne, Demon's Souls, Elden Ring | The sound of a power parry. Needs FSParry Rekindled, whose sounds it plays |
+| Power Parry Sound | Sekiro Perfect Deflect | Off, DMCS Deflect, Sekiro, Dark Souls 1–3, Bloodborne, Demon's Souls, Elden Ring | The sound of a power parry. The game sounds come from FSParry Rekindled; without it, DMCS plays its own deflect sound. FSParry's own sound of that parry stays quiet, so you hear one sound |
 
 **Adrenaline Magic**
 

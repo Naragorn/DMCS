@@ -4,19 +4,26 @@ using System.Linq;
 
 namespace DMCS.Core
 {
-    /// <summary>One tone of the ring: frequency, level and decay time constant (s).</summary>
+    /// <summary>One tone of the ring: frequency, level, decay time constant (s) and an optional swell (s).</summary>
     public readonly struct Partial
     {
-        public Partial(float hz, float level, float decay)
+        public Partial(float hz, float level, float decay, float rise = 0f)
         {
             Hz = hz;
             Level = level;
             Decay = decay;
+            Rise = rise;
         }
 
         public float Hz { get; }
         public float Level { get; }
         public float Decay { get; }
+
+        /// <summary>
+        /// 0: struck, full at once (3 ms) and decaying from the start. Above 0: the tone swells linearly to its level over
+        /// this many seconds and decays from there (the Sekiro deflect's ring blooms ~0.3-0.5 s after the hit).
+        /// </summary>
+        public float Rise { get; }
     }
 
     /// <summary>
@@ -63,6 +70,12 @@ namespace DMCS.Core
 
         public Partial[] Ring { get; set; } = new Partial[0];
         public float RingLevel { get; set; }
+
+        /// <summary>
+        /// 0: off. Above 0: a soft limiter (tanh with this drive on the peak-normalised sound) before the final level, so a
+        /// sustained ring stays loud next to its strike, as in a mastered game sound (the Sekiro deflect: RMS -5 dB of its peak).
+        /// </summary>
+        public float Drive { get; set; }
 
         /// <summary>
         /// DMCS 1: modelled on Sekiro's perilous-attack cue, measured 2026-11-17 in a recording (YouTube 5YzN2bPgjB0,
@@ -210,7 +223,10 @@ namespace DMCS.Core
                 {
                     var p = spec.Ring[k];
                     // Equal phases: two partials of one frequency (a fast and a slow decay) add up instead of cancelling.
-                    ring += p.Level * Math.Sin(2 * Math.PI * p.Hz * t) * Math.Exp(-t / p.Decay) * ringAttack;
+                    var env = p.Rise > 0f
+                        ? (t < p.Rise ? t / p.Rise : Math.Exp(-(t - p.Rise) / p.Decay))
+                        : Math.Exp(-t / p.Decay) * ringAttack;
+                    ring += p.Level * Math.Sin(2 * Math.PI * p.Hz * t) * env;
                 }
                 shared[i] = (float)((sines * spec.SubsLevel) + (ring * spec.RingLevel));
             }
@@ -238,6 +254,19 @@ namespace DMCS.Core
                     var upper = upperB.Process(upperA.Process(noise)) * spec.UpperLevel * upperEnv * boom;
                     var hit = strike.Process(Gaussian(rng)) * spec.StrikeLevel * Math.Exp(-t / spec.StrikeDecay) * Math.Min(1.0, t / 0.002);
                     output[(2 * i) + ch] = (float)(shared[i] + sub + body + upper + hit);
+                }
+            }
+
+            if (spec.Drive > 0f)
+            {
+                var pre = output.Max(Math.Abs);
+                if (pre > 0f)
+                {
+                    var norm = Math.Tanh(spec.Drive);
+                    for (var i = 0; i < output.Length; i++)
+                    {
+                        output[i] = (float)(Math.Tanh(spec.Drive * output[i] / pre) / norm);
+                    }
                 }
             }
 
