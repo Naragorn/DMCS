@@ -320,6 +320,8 @@ namespace DMCS
         /// <summary>Level unloading or feature off: the meter starts empty.</summary>
         public static void ResetAll()
         {
+            // Everything stops at once (feature off, level unload): wanted, not a glitch.
+            FrameWatch.Expect();
             Meter.Reset();
             Arming.Reset();
             PendingCritical.Clear();

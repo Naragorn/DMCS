@@ -101,6 +101,7 @@ namespace DMCS
         private static Material _lineMaterial;
         private static Material _spriteMaterial;
         private static MaterialPropertyBlock _block;
+        private static MaterialPropertyBlock _probe;
         private static bool _shaderMissingLogged;
         private static bool _shown;
 
@@ -139,6 +140,46 @@ namespace DMCS
                 Dmcs.Log.Info("Adrenaline display error: " + ex);
                 StopAll();
             }
+        }
+
+        /// <summary>Frame watch: ring and glows as they are in the scene right before the frame is drawn.</summary>
+        internal static void Observe(GlitchWatch watch)
+        {
+            Observe(watch, Right, "ring right", "hand glow right", "weapon glow right");
+            Observe(watch, Left, "ring left", "hand glow left", "weapon glow left");
+        }
+
+        private static void Observe(GlitchWatch watch, HandSide s, string ring, string hand, string weapon)
+        {
+            if (s.RingRoot != null)
+            {
+                var a = s.RingRoot.activeInHierarchy ? Mathf.Max(Alpha(s.Fill), Alpha(s.Track)) : 0f;
+                watch.See(s.RingRoot.GetInstanceID(), ring, a, WatchedFades.GaugeRise, WatchedFades.GaugeFall);
+            }
+            if (s.HandGlow != null)
+            {
+                var a = s.HandGlow.activeInHierarchy ? Alpha(s.HandGlowRenderer) : 0f;
+                watch.See(s.HandGlow.GetInstanceID(), hand, a, WatchedFades.GaugeRise, WatchedFades.GaugeFall);
+            }
+            if (s.WeaponGlow != null)
+            {
+                var a = s.WeaponGlow.activeInHierarchy ? (s.Blade != null ? Alpha(s.Blade) : Alpha(s.HeadGlowRenderer)) : 0f;
+                watch.See(s.WeaponGlow.GetInstanceID(), weapon, a, WatchedFades.GaugeRise, WatchedFades.GaugeFall);
+            }
+        }
+
+        private static float Alpha(LineRenderer line) =>
+            line != null && line.enabled && line.positionCount > 0 ? Mathf.Max(line.startColor.a, line.endColor.a) : 0f;
+
+        private static float Alpha(Renderer renderer)
+        {
+            if (renderer == null || !renderer.enabled)
+            {
+                return 0f;
+            }
+            _probe ??= new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(_probe);
+            return _probe.isEmpty ? renderer.sharedMaterial.GetColor("_BaseColor").a : _probe.GetColor("_BaseColor").a;
         }
 
         /// <summary>Feature off, level unload: everything is removed.</summary>

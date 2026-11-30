@@ -326,6 +326,8 @@ namespace DMCS
         /// <summary>Level unloading or feature off: flashes gone, our slow-motion ended.</summary>
         public static void ResetAll()
         {
+            // Every star goes at once (feature off, level unload): wanted, not a glitch.
+            FrameWatch.Expect();
             EndLock(Lock.Break(), "reset");
             foreach (var id in Telegraph.Clear())
             {
@@ -383,6 +385,19 @@ namespace DMCS
                 }
                 var (r, g, b) = ClashDuelSignal.Tint(advantage, duel && _rounds.PushingSideways);
                 flash.Renderer.material.SetColor("_BaseColor", new Color(r, g, b, duel ? 1f : Glint.Pulse(age)));
+            }
+        }
+
+        /// <summary>Frame watch: every clash star as it is in the scene right before the frame is drawn.</summary>
+        internal static void Observe(GlitchWatch watch)
+        {
+            foreach (var flash in Flashes.Values)
+            {
+                if (flash.Glint != null)
+                {
+                    var a = flash.Glint.activeInHierarchy && flash.Renderer != null ? flash.Renderer.material.GetColor("_BaseColor").a : 0f;
+                    watch.See(flash.Glint.GetInstanceID(), "clash star", a, WatchedFades.GlintRise, WatchedFades.GlintFall);
+                }
             }
         }
 

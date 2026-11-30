@@ -365,6 +365,27 @@ namespace DMCS
             }
         }
 
+        /// <summary>Frame watch: the vignette and the heartbeat as they are in the scene right before the frame is drawn.</summary>
+        internal static void Observe(GlitchWatch watch)
+        {
+            if (_vignette != null && _material != null)
+            {
+                var key = _vignette.GetInstanceID();
+                var shown = _vignette.activeInHierarchy;
+                var alpha = shown ? _material.GetColor("_BaseColor").a : 0f;
+                watch.See(key, "vignette", alpha, WatchedFades.VignetteRise, WatchedFades.VignetteFall);
+                if (shown && alpha > FadeWatch.Seen && (_frames == null || Array.IndexOf(_frames, _material.GetTexture("_BaseMap")) < 0))
+                {
+                    watch.Unprepared(key, "vignette", "no frame texture");
+                }
+            }
+            if (_heartbeatSource != null)
+            {
+                var share = _heartbeatSource.isPlaying && HeartbeatVolume > 0f ? Mathf.Clamp01(_heartbeatSource.volume / HeartbeatVolume) : 0f;
+                watch.See(_heartbeatSource.GetInstanceID(), "heartbeat", share, WatchedFades.HeartbeatRise, WatchedFades.HeartbeatFall);
+            }
+        }
+
         private static void Start()
         {
             _active = true;

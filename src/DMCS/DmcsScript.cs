@@ -37,6 +37,7 @@ namespace DMCS
             Parry.Start();
             Finisher.Start();
             SkillGate.Start();
+            FrameWatch.Start(LoadedMod);
             Dmcs.Log.Debug("Script", "ScriptEnable");
         }
 
@@ -51,6 +52,7 @@ namespace DMCS
             Parry.Stop();
             Finisher.Stop();
             SkillGate.Stop();
+            FrameWatch.Stop();
             Dmcs.Log.Debug("Script", "ScriptDisable");
         }
 
@@ -65,6 +67,7 @@ namespace DMCS
             Parry.Stop();
             Finisher.Stop();
             SkillGate.Stop();
+            FrameWatch.Stop();
             Dmcs.Log.Debug("Script", "ScriptUnload");
             LoadedMod = null;
         }
@@ -89,6 +92,8 @@ namespace DMCS
         {
             if (eventTime == EventTime.OnStart)
             {
+                // Everything DMCS shows goes at once with the level: wanted, not a glitch.
+                FrameWatch.Expect();
                 ChargeStagger.ReleaseAll();
                 DisarmStrike.RestoreAll();
                 Adrenaline.ResetAll();
