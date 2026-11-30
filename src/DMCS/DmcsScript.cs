@@ -74,6 +74,7 @@ namespace DMCS
 
         public override void ScriptUpdate()
         {
+            FrameWatch.Tick();
             HandSpeeds.Update();
             ChargeStagger.Update();
             DisarmStrike.Update();

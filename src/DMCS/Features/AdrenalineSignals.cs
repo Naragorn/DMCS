@@ -440,12 +440,14 @@ namespace DMCS
                 return;
             }
             EnsureAudio();
+            // Volume and pitch follow every frame, also while a newly picked heartbeat is still loading: held there, the
+            // fade paused and then jumped (harness 2026-11-30, the Dark Messiah switch: 0.89 -> 0.72 in one frame).
+            _heartbeatSource.volume = HeartbeatVolume * (HeartbeatOn ? mix.Volume : 0f);
+            _heartbeatSource.pitch = mix.Pitch;
             if (!EnsureHeartbeatClip())
             {
                 return;
             }
-            _heartbeatSource.volume = HeartbeatVolume * (HeartbeatOn ? mix.Volume : 0f);
-            _heartbeatSource.pitch = mix.Pitch;
             if (want && !_heartbeatSource.isPlaying)
             {
                 _heartbeatSource.Play();

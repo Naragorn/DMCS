@@ -25,7 +25,9 @@ namespace DMCS
         private static bool _hooked;
         private static bool _optionsHooked;
         private static bool _wasWatching;
-        private static float _lastSample;
+
+        /// <summary>Unscaled delta time of every update since the last sample.</summary>
+        private static float _elapsed;
         private static float _second;
         private static int _lines;
         private static int _dropped;
@@ -67,6 +69,15 @@ namespace DMCS
             _hooked = false;
         }
 
+        /// <summary>Each update (DmcsScript.ScriptUpdate, first): the game time the next sample covers.</summary>
+        public static void Tick()
+        {
+            if (Dmcs.Log.DebugEnabled)
+            {
+                _elapsed += Time.unscaledDeltaTime;
+            }
+        }
+
         /// <summary>A wanted jump (feature off, level unload): this frame and the next are not judged.</summary>
         public static void Expect() => Watch.Expect();
 
@@ -75,7 +86,7 @@ namespace DMCS
             if (!Dmcs.Log.DebugEnabled)
             {
                 _wasWatching = false;
-                _lastSample = 0f;
+                _elapsed = 0f;
                 return;
             }
             try
@@ -86,11 +97,11 @@ namespace DMCS
                     Watch.Expect();
                     _wasWatching = true;
                 }
-                // The time between two drawn frames as the eye sees it: measured between the watch's own samples, so a
-                // hitch (a long frame) allows the bigger step it really took.
-                var now = Time.realtimeSinceStartup;
-                var dt = _lastSample > 0f ? now - _lastSample : Time.unscaledDeltaTime;
-                _lastSample = now;
+                // The game time the fades advanced since the last sample: every update's delta time since then (Tick).
+                // A frame's own delta time undercounts when a frame was updated but not drawn; the real clock between
+                // samples jitters against the updates (harness 2026-11-30: both gave false snap-offs).
+                var dt = _elapsed;
+                _elapsed = 0f;
                 Watch.BeginFrame(dt);
                 AdrenalineSignals.Observe(Watch);
                 AdrenalineGauge.Observe(Watch);
