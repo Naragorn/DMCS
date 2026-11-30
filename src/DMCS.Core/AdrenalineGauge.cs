@@ -104,6 +104,71 @@ namespace DMCS.Core
         public float B { get; }
     }
 
+    public readonly struct HeartbeatMix
+    {
+        public HeartbeatMix(float volume, float pitch, bool wanted)
+        {
+            Volume = volume;
+            Pitch = pitch;
+            Wanted = wanted;
+        }
+
+        /// <summary>Share of the Adrenaline Heartbeat Volume, 0–1.</summary>
+        public float Volume { get; }
+
+        public float Pitch { get; }
+
+        /// <summary>It should be playing (it may still be fading out when not).</summary>
+        public bool Wanted { get; }
+    }
+
+    /// <summary>
+    /// Whether the meter's display (wrist ring, glows) shows, and with which look: it fades in when the meter starts to
+    /// fill and fades out when it empties (the critical, an unused window, the player's death), keeping the last look while
+    /// it fades: the full, pulsing ring does not turn pale and empty in the frame the meter is spent (before 2026-11-30 it
+    /// vanished in that frame).
+    /// </summary>
+    public sealed class GaugeDisplay
+    {
+        public const float FadeInSeconds = 0.25f;
+        public const float FadeOutSeconds = 0.6f;
+
+        private readonly SignalFader _fader = new SignalFader(FadeInSeconds, FadeOutSeconds);
+
+        public float Level => _fader.Level;
+
+        public bool Visible => Level > 0f;
+
+        /// <summary>The meter as shown: the live value while it shows, the last one while it fades out.</summary>
+        public float Fraction { get; private set; }
+
+        public bool Ready { get; private set; }
+
+        /// <summary>Seconds since the shown look became full (the pulse starts there); 0 while it is not full.</summary>
+        public float ReadySeconds { get; private set; }
+
+        public void Update(bool show, float fraction, bool ready, float dt)
+        {
+            var wasReady = Ready;
+            if (show)
+            {
+                Fraction = fraction;
+                Ready = ready;
+            }
+            ReadySeconds = Ready && wasReady ? ReadySeconds + Math.Max(0f, dt) : 0f;
+            _fader.Update(show, dt);
+        }
+
+        /// <summary>Feature off, level unload: gone at once.</summary>
+        public void Reset()
+        {
+            _fader.Reset();
+            Fraction = 0f;
+            Ready = false;
+            ReadySeconds = 0f;
+        }
+    }
+
     /// <summary>
     /// How the meter shows while it fills (Nadi, 2026-11-28: a circle at the hand, the sword glowing more and more).
     /// All sizes and curves here are first guesses, not tuned in the headset yet.
@@ -152,14 +217,19 @@ namespace DMCS.Core
         public static float RingAngle(int index, float fraction, int segments) =>
             Math.Min(index * 360f / segments, Clamp01(fraction) * 360f);
 
+        /// <summary>
+        /// Brightness factor: 1 while filling; when full it pulses between 1 and <see cref="PulseLow"/>, starting at 1
+        /// <paramref name="seconds"/> after the meter became full (it started at the clock's phase before 2026-11-30 and
+        /// jumped in the frame the meter filled).
+        /// </summary>
         public static float Pulse(bool ready, float seconds)
         {
             if (!ready)
             {
                 return 1f;
             }
-            var s = (float)Math.Sin(Math.PI * PulseHz * seconds);
-            return PulseLow + ((1f - PulseLow) * s * s);
+            var c = (float)Math.Cos(Math.PI * PulseHz * seconds);
+            return PulseLow + ((1f - PulseLow) * c * c);
         }
 
         /// <summary>Glow strength: quadratic, so the last third is clearly brighter than the first.</summary>
@@ -175,8 +245,26 @@ namespace DMCS.Core
             return new GaugeColour(1f, Lerp(0.9f, 0.12f, f), Lerp(0.7f, 0.05f, f));
         }
 
+        /// <summary>Ring and glows fade in and out on their own when they come or go (a weapon taken or dropped, the ring moving to the other hand).</summary>
+        public const float ElementFadeIn = 0.2f;
+
+        public const float ElementFadeOut = 0.3f;
+
         public static float HeartbeatVolume(float fraction, bool buildUp) =>
             buildUp ? HeartbeatBuildMax * BuildShare(fraction) : 0f;
+
+        /// <summary>
+        /// The heartbeat's volume share (of Adrenaline Heartbeat Volume) and pitch: the build-up from half full on, and the
+        /// window's own level (its fader) while a window is open or fading out, whichever is louder. The build-up counts
+        /// while the window opens too (the meter is full then), so the volume never dips there: before 2026-11-30 it fell
+        /// from 0.48 to the fader's first step (0.04) and climbed back over 0.25 s.
+        /// </summary>
+        public static HeartbeatMix Heartbeat(bool windowOpen, float level, float fraction, bool buildUp)
+        {
+            var build = HeartbeatVolume(fraction, buildUp);
+            var pitch = windowOpen || level >= build ? 1f : HeartbeatPitch(fraction);
+            return new HeartbeatMix(Math.Max(level, build), pitch, windowOpen || build > 0f);
+        }
 
         public static float HeartbeatPitch(float fraction) => Lerp(HeartbeatSlowPitch, 1f, BuildShare(fraction));
 

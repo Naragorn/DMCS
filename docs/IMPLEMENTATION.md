@@ -1070,6 +1070,8 @@ Results land in `artifacts/harness/<time>/<scenario>/summary.md` (with Player.lo
 | `step7-skill-tree` | the five skills in the catalog (Body tree, tiers 1/1/2/2/3); the five *Needs Skill* toggles, default off; gate off → Parry works without the skill; gate on, not bought → off, the menu still shows Enabled; `player-skill DMCS_Parry true` → on; `false` → off; bought before the gate → works at once |
 | `step8-adrenaline-magic` | the ten magic options and defaults; meter not full → a fireball is no magic; Fire: the one hit burns up (heat 100), the neighbour catches fire (heat 50), battle cry, Hyperfocus, NPC dead; Lightning: the bolt jumps to the neighbour, shocked 4 s, NPC dead; Gravity: everyone around flung, the nearest pushed NPC dead; Magic Fire off → ElementOff, the window stays; Adrenaline Magic off → MagicOff |
 | `step9-finisher` | Finisher option and default; standing enemy: a stab is an ordinary hit; on the ground (push=3): a cut is NotAStab, a stab into the chest kills; Finisher off: nothing |
+| `step10-a-no-flicker` | with the frame watch (Debug Logging): no `glitch:` while the meter fills, *Vignette Size* moves, the weapon is dropped and a new one taken, at the critical, in a Double Fatality (its second critical extends the slow-motion), during 30 s of a sword fighter's stars; films of the fill and the critical (hand and eye views) |
+| `step10-b-vignette-first-frames` | the vignette switched on just before the meter fills (frames still being drawn): nothing shows until they are ready, then it fades in; film from the eyes |
 
 The harness hits the NPC through `Creature.Damage` with the player's hand as damager and `pushLevel = -1`, so the
 game's own hit reaction does not push and any stagger comes from DMCS.
@@ -1081,6 +1083,7 @@ a real physical weapon hit (held-weapon attribution) and how the stagger *feels*
 
 | Date | Step | Result |
 |---|---|---|
+| 2026-11-30 | 10 | No flicker: frame watch (Debug Logging) and ten fixes (section "No flicker"). Unit tests 1069 **PASS** (88 new). Harness before (51ce911, watch only): 22 glitches over `step10-a` (all six sections) and `step10-b`; after: `step10-a` + `step10-b` **PASS**, 0 glitches, Double Fatality slow-motion 1.21 s → 4.24 s. Films before/after. The other scenarios were not run again yet (see "Still open"). |
 | 2026-11-20 | 6 | Counter Parry and Power Parry. Unit tests 639 **PASS** (24 new), BasHarness 150 **PASS** (new `player-parry swing=`). Harness `step6-parry` **PASS** first time: measured hand 0.00 m/s → `TooSlow`; 1.50 → counter, NPC `LightAndMedium` stagger, keeps its sword; 5.01 with Power Parry off → counter only; Parry off → nothing; 5.01 → power parry, sword knocked away; Clash On: slow block at the star → lock + `TakenByClash`, 5.03 m/s at the star → `a power parry, not a clash`, no lock. A real NPC swing on the player's sword reached the handler as `TooSlow` (real event). Full suite, run one scenario per call (so OBNG could get gaps): 16/18 in that pass; step1-c failed only because separate calls give each scenario a fresh prefix (step1-b + step1-c together: **PASS**); step5b section 1b failed once: the block came before the strike's first frames, so no swing plane was known (`angle n/a`) and it locked instead of `WrongAngle`, a race in the scenario, not new code (the block now waits for the strike start; 2/2 **PASS**). Before (red): the same two parries filmed on c706503 change nothing, NPC keeps its sword, no DMCS line. Films with side, eye and hand views. |
 | 2026-11-20 | 7 | Skill tree gate and flash sounds DMCS 2–4. Unit tests 665 (26 new), BasHarness 153 (`player-skill`). `step7-skill-tree` on the deployed build 28366c4 (built from a worktree): **FAIL** at step 3/62 (no DMCS skill in the catalog, 127 options); on the new build **PASS** (62/62, 39 s): the five skills in Body tiers 1/1/2/2/3 at the game's own prices 3/3/6/6/9, gate on without the skill → Parry off while the menu keeps Enabled, `player-skill DMCS_Parry true/false` → on/off, bought before the gate → on at once. Full suite **19/19 PASS** in one run (20261120-202248); `step5a` played DMCS 2 (1.60 s), 3 (4.50 s) and 4 (3.00 s). The tree itself (orbs, crystals) is not in the Arena: headset. |
 | 2026-11-22 | 8 | Adrenaline magic (Fire, Lightning, Gravity) and the headset fixes, on top of the Windows branch `fix/metal-rubbing-loop` (8 Clash/Disarm commits, fast-forwarded; written on Windows, its harness changes never run). Unit tests 777, BasHarness 191 (`player-cast`). `step8-adrenaline-magic` failed three times on the harness side, then **PASS**: the fireball started 0.24 m before the chest and never reported a hit (now launched 1.5 m before it); the gravity push starts at the caster's Orb, which the mock headset leaves ~14 m away (the harness moves it 1.2 m before the chest for the push); the spell gets 5 frames to settle after `LoadSpell`. Magic in game: Fire burned the target up (heat 100) and set the neighbour on fire (heat 50), NPC dead; the bolt jumped to 3 NPCs, target dead; the push flung 5 NPCs at 12 m/s, the nearest dead; ElementOff and MagicOff refused. Films `magic-film` before (0be9ffd: plain spell hits) and after. Full suite **16/20** first: `step1-a` (156 options, not the estimated 152), `step4c` (the hit NPC stood at 3.0 m, the edge of Kneel Max Distance, and an older nearer NPC knelt: scenario NPCs now at 2.5 m), `step3` (Windows section 7 waited for a reaction that section 6 never starts; removed), `step5c` (Windows section 5: section 4's enemy flashed first while player-parry blocks the newest NPC: it is killed first; then the 2.75 m/s sweep read 3.06 m/s, a power parry: Power Parry Min Speed 5 in that section). Reruns: all four **PASS**; `step3` once failed at line 90 (the game's own push=1 hit did not stagger the fighting NPC; old section, passed in the runs before and after). |
@@ -1100,6 +1103,84 @@ a real physical weapon hit (held-weapon attribution) and how the stagger *feels*
 | 2026-11-16 | 3 | Harness: all five scenarios **PASS** (3 min). First run found: with Drops Both Hands off, the no-regrab check also emptied the hand that was not hit → only the disarmed hands are kept empty now. Also: a fighting brain may put its left-hand item away for a rock throw (`BrainModuleThrow`), so the scenario gives the left dagger right before the hit. |
 | 2026-11-16 | 2b | Presets (Gamey/Realistic/Custom), chance, min swing speed, thrown/spells, second hit knocks down. Harness: all four scenarios **PASS** (2.5 min). |
 | 2026-11-16 | 2 | Harness: all four scenarios **PASS** (2 min). Found on the way: a fighting NPC (`HumanMedium`) lands real hits whose own pushes blur the result → scenario uses `HumanDummy`; runs into a wall stop the player → runs go back and forth. |
+
+## No flicker: frame watch and fixes (2026-11-30)
+
+Nadi asked to scan the code for anything that could still flicker and fix it (rule "State changes without glitches",
+2026-11-28). The state-change audit below only read the code; this round fixes what shows on screen or in the ears and
+adds a check that runs every frame.
+
+### Frame watch
+
+- `FrameWatch` (on while *Debug Logging* is on) runs in `Application.onBeforeRender`: after every Update and LateUpdate,
+  after the objects destroyed this frame are gone, just before the frame is drawn. It reads from the scene what DMCS
+  shows and plays: the vignette's alpha and texture, the heartbeat's volume, the alpha of the wrist rings and glows, the
+  clash stars. Each feature reports its things through `Observe`.
+- `GlitchWatch` (Core) judges them: a thing may appear no faster than its fade-in and drop or vanish no faster than its
+  fade-out (`WatchedFades`); a rise while it is visible is not judged (meter gains, the flare, the pulse). A vignette
+  shown without a frame texture is reported as unprepared. Findings go to `Player.log` as `glitch: ...`, at most 20 a
+  second.
+- Wanted jumps are announced: feature off and level unload (`FrameWatch.Expect`), and options that switch or dim a
+  thing (`GlitchWatch.MayJump`, through the game's `ModOption.ValueChanged`). Other options are judged: moving
+  *Vignette Size* must not make the vignette blink.
+- `DMCS_FRAME_TRACE=1` in the environment adds one `frame:` line per frame while anything is visible (levels and
+  `Time.timeScale`), for harness runs. Proton passes the variable through.
+- Harness: `step10-a-no-flicker` (fill, *Vignette Size* moved, weapon dropped and taken, the critical, a Double
+  Fatality, 30 s of a sword fighter's stars; `expect-no-log glitch:` after each) and `step10-b-vignette-first-frames`
+  (vignette switched on just before the meter fills; needs 10a before it in the same run).
+
+### What flickered and what it does now
+
+| # | What | Before | Now |
+|---|---|---|---|
+| 1 | Vignette before its frames exist (audit finding 1) | The cap was built active; without frames it drew the material's white default, additive, over the view | Built hidden; shown only after its texture and colour are set; it fades in from nothing once it can show (`VignetteRule`, own fade 0.25 s / 0.3 s) |
+| 2 | *Vignette Size* moved while it shows (finding 8) | The setter destroyed the cap; a new one came in a later update | The mesh is swapped on the same object; a new head camera takes the cap over |
+| 3 | Heartbeat when the window opens | The build-up stopped counting the moment the window opened: 0.48 → 0.04 of the volume, then back up over 0.25 s | `GaugeRule.Heartbeat`: the louder of build-up and the window's fade, so it only rises |
+| 4 | Hand glow of the open window (finding 6) | Only the hands that held something when the window opened glowed, until it closed | Checked each frame per hand: a weapon taken glows, a hand that lets go stops (the effect's own fade) |
+| 5 | Wrist ring and glows (built 2026-11-28, after the audit) | Appeared at full strength and vanished in one frame: at the first gain, at the critical, when the window ran out, when a weapon was taken or dropped, when the ring moved to the other hand | `GaugeDisplay` fades the display in (0.25 s) and out (0.6 s) with its last look (the full, pulsing ring does not turn pale and empty first); each ring or glow fades in (0.2 s) and out where it is (0.3 s) on its own |
+| 6 | Clash star | Vanished in one frame at the end of each swing, the clash or a new wind-up; jumped to the crossed blades at the lock; in the duel its colour switched between green and gold whenever the push direction wavered, and snapped back to white at each new round | Fades out where it is (0.15 s, `Glint.FadeOut`); glides to the crossed blades (0.12 s, `Glint.Glide`); the duel colour and size are eased (`DuelStarLook`, 0.08 s) |
+| 7 | Second critical in the first one's slow-motion (finding 2; read in `TimeManager`: ending sets `Stopping` at once) | The first slow-motion was ended and the second refused ("another one runs (Stopping)"): time came back at the second fatality | `SlowMotionRules.Start`: ours is extended, in the mode it runs in |
+| 8 | Slow-motion due to end while the game is paused (finding 3; the game pauses on headset removal and the pause combo, `TimeManager.Pause`) | Time scale 0 looked like someone else's slow-motion: ours was let go and ran on after the pause | `SlowMotionRules.End`: waits for the pause to end, then eases back (critical and clash) |
+| 9 | The player dies with a full meter (finding 7) | Vignette, heartbeat and the ring ran on for the rest of the window over the game's death screen | `PossessedBody.AdrenalineEnds`: the meter empties and the windows close; everything fades out the usual way |
+| 10 | Ring and glows when the meter fills (found by the watch) | The pulse ran on the game's clock, so it started at a random phase: the ring fell from 0.60 to 0.34 in the frame the meter filled | The pulse starts at full brightness when the meter fills (`GaugeDisplay.ReadySeconds`) |
+
+### Evidence
+
+- Unit tests 1069 **PASS** (88 new: `GlitchWatchTests`, `NoFlickerTests`, the gauge pulse tests). Every new rule has its
+  flows covered, and the fades are checked frame by frame against the watch's own limits.
+- Harness, before: the watch alone on top of a5d0577 (commit 51ce911, worktree build), `step10-a` without its
+  expectations so every section runs, then `step10-b`: **22 glitches**. After: `step10-a` and `step10-b` with
+  `expect-no-log glitch:` after every section: **PASS, 0 glitches** (run 20261130-100254).
+
+| Section | Before (measured) | After |
+|---|---|---|
+| Meter fills | ring pops in 0 → 0.60; heartbeat 0.30 → 0.04 when the window opens; ring 0.60 → 0.34 (pulse phase) | 0 |
+| *Vignette Size* 50 → 30 → 50 | vignette 1.00 → 0 for one frame, twice (snap-off and pop-in each) | 0 |
+| Weapon dropped, new one taken | weapon glow 0.59 → 0, then 0 → 0.49 | 0; the hand glow ends and starts with the weapon |
+| The critical | ring and weapon glow 0.49 → 0 in one frame | 0; both fade over 0.6 s |
+| Double Fatality | ring pops in, heartbeat dip, ring and glow snap off; the second critical ended the slow-motion at once ("another one runs (Stopping)"): 1.21 s of slow-motion | 0; "slow-motion extended", time back to normal 3.00 s after the second critical: 4.24 s |
+| 30 s of a sword fighter's stars | 3 stars 0.80 → 0 at the swing's end | 0; each fades out over 0.15 s |
+| `step10-b` (vignette switched on just before the meter fills) | ring pop-in, heartbeat dip, pulse jump, ring snap-off when the window ran out | 0 |
+
+- Films (hand and eye views, before and after) of the fill, the critical and the vignette's first show are in the run
+  folders and on the evidence page.
+- Not reached in the harness: the vignette without frames (finding 1). Switched on 0.15 s before the meter filled, its
+  frames were already there in the before run too (streaks from the first frame on the film, no white); the logs do not
+  show when they were built. The fix is unit-tested; the watch reports it as "shows before it is ready" if it ever
+  happens in a headset log. The pause (finding 3) and the player's death (finding 7) are unit-tested only: the harness
+  cannot pause the game or kill the player.
+
+### Still open
+
+- Audit findings 4, 5, 9, 10, 12 and 13 are side effects that do not flicker (death clips left on an NPC, kneel flags on a
+  despawned NPC, Twist Disarm handlers over unload, endless burning on bystanders, the battle-cry listener, objects
+  outliving the script). Finding 11 is half done: both features share `SlowMotionRules`, but each still keeps its own
+  ownership flags.
+- The adrenaline window counts real time, so it runs out during a pause.
+- Not checked in the headset: how the fades look and feel, the glow lines against the blade and the wrist (soft edges,
+  possible z-fighting), the star's glide.
+- The other harness scenarios that touch the changed code (`step4a`–`step4e`, `step5a`–`step5c`, `step8`, `step9`) were
+  not run again in this round.
 
 ## State-change audit (2026-11-28)
 

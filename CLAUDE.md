@@ -27,6 +27,7 @@ Blade & Sorcery (VR) mod built with the official B&S SDK (Unity + C#, `ThunderRo
 - Changes must apply **live** without restarting the game or reloading the level. Toggling a feature off mid-fight must cleanly stop it (e.g. restore `Time.timeScale`, remove screen effects, stop bleed-out coroutines if desired).
 - Settings must persist between sessions (via the mod options system's own saving, or a JSON fallback if not supported).
 - Global extras per mod: `Debug Logging` toggle (logs clash start/end, stagger, disarm, meter changes to the console) and a `Reset to Defaults` option if the SDK supports buttons.
+- **Frame watch (built 2026-11-30):** with Debug Logging on, `FrameWatch` reads everything DMCS shows or plays right before each frame is drawn and logs a pop-in, a snap-off or a thing shown before it is ready as `glitch: ...` (rule "State changes without glitches", global CLAUDE.md). New visuals and sounds report themselves to it (`Observe`); wanted jumps are announced (`FrameWatch.Expect`, `GlitchWatch.MayJump`). Harness: `step10-a-no-flicker`, `step10-b-vignette-first-frames`; docs/IMPLEMENTATION.md "No flicker".
 - Sub-effects get their own toggles too, e.g. Adrenaline: `Slow-Mo`, `Dismemberment`, `Knockback`, `Screen Distortion`, `Heartbeat Sound`, `Vignette`, `Weapon Glow` each individually switchable.
 
 ---

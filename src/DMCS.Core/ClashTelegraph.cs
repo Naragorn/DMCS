@@ -272,7 +272,7 @@ namespace DMCS.Core
         /// is not at our value yet. Once running, only at our scale.
         /// </summary>
         public static bool StillOurSlowMotion(bool starting, float timeScale, float ourScale) =>
-            starting || Math.Abs(timeScale - ourScale) <= 0.01f;
+            SlowMotionRules.StillOurs(starting, timeScale, ourScale);
 
         /// <summary>
         /// A block of the flashing blade (the NPC's swing hit the player's weapon) locks the blades when the player holds

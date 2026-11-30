@@ -36,8 +36,10 @@ namespace DMCS
         private const float FlareBoost = 1.5f;
 
         private static readonly SignalFader Fader = new SignalFader(FadeIn, FadeOut);
+        private static readonly SignalFader VignetteFade = new SignalFader(VignetteRule.FadeInSeconds, VignetteRule.FadeOutSeconds);
         private static readonly SignalFlare FlareLevel = new SignalFlare(FlareSeconds);
-        private static readonly List<EffectInstance> Glows = new List<EffectInstance>();
+        private static readonly HandGlow GlowLeft = new HandGlow("left");
+        private static readonly HandGlow GlowRight = new HandGlow("right");
 
         private static GameObject _audioHost;
         private static AudioSource _readySource;
@@ -45,6 +47,9 @@ namespace DMCS
         private static AudioClip _readyClip;
         private static bool _heartbeatLoading;
         private static GameObject _vignette;
+
+        /// <summary>The Vignette Size the cap's mesh was built for (the cap is rebuilt in place when it differs).</summary>
+        private static float _capSize;
         private static Material _material;
         private static Texture2D[] _frames;
         private static VignetteSpec _framesSpec;
@@ -162,15 +167,8 @@ namespace DMCS
         public static float VignetteSize
         {
             get => _vignetteSize;
-            set
-            {
-                _vignetteSize = value;
-                if (_vignette != null)
-                {
-                    UnityEngine.Object.Destroy(_vignette);
-                    _vignette = null;
-                }
-            }
+            // The cap takes the new size in its next update, on the same object (EnsureVignette): no frame without it.
+            set => _vignetteSize = value;
         }
 
         [ModOption(name = AdrenalineSettings.VignetteFrameRateName, tooltip = "How fast the streaks flicker (frames per second).", valueSourceName = nameof(FrameRateValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.AdrenalineOrder * 100 + 52)]
@@ -331,7 +329,8 @@ namespace DMCS
                 }
                 UpdateHeartbeat(on, level, featureEnabled ? fraction : 0f);
                 UpdateHaptics(on, now, level);
-                UpdateVignette(now, level, flare);
+                UpdateGlows();
+                UpdateVignette(now, level, flare, Time.unscaledDeltaTime);
             }
             catch (Exception ex)
             {
@@ -349,8 +348,10 @@ namespace DMCS
             }
             _active = false;
             Fader.Reset();
+            VignetteFade.Reset();
             FlareLevel.Reset();
-            EndGlows();
+            GlowLeft.End();
+            GlowRight.End();
             if (_heartbeatSource != null)
             {
                 _heartbeatSource.Stop();
@@ -390,18 +391,13 @@ namespace DMCS
         {
             _active = true;
             _activeSince = Time.unscaledTime;
-            if (WeaponGlowOn)
-            {
-                StartGlows();
-            }
             Dmcs.Log.Debug(Channel, "signals on: heartbeat " + OnOff(HeartbeatOn) + ", haptics " + OnOff(HapticsOn)
-                + ", glow " + Glows.Count + " hand(s), vignette " + OnOff(VignetteOn));
+                + ", glow " + OnOff(WeaponGlowOn) + ", vignette " + OnOff(VignetteOn));
         }
 
         private static void End()
         {
             _active = false;
-            EndGlows();
             Dmcs.Log.Debug(Channel, "signals off");
         }
 
@@ -429,11 +425,11 @@ namespace DMCS
             return source;
         }
 
-        /// <summary>Full while a window is open; before that, from half full on, quieter and slower (GaugeRule: Adrenaline Heartbeat Builds Up).</summary>
+        /// <summary>Full while a window is open; before that, from half full on, quieter and slower (GaugeRule.Heartbeat: Adrenaline Heartbeat Builds Up).</summary>
         private static void UpdateHeartbeat(bool on, float level, float fraction)
         {
-            var build = on ? 0f : GaugeRule.HeartbeatVolume(fraction, AdrenalineGauge.HeartbeatBuildsUp);
-            var want = HeartbeatOn && (on || build > 0f);
+            var mix = GaugeRule.Heartbeat(on, level, fraction, AdrenalineGauge.HeartbeatBuildsUp);
+            var want = HeartbeatOn && mix.Wanted;
             if (!want && (_heartbeatSource == null || !_heartbeatSource.isPlaying))
             {
                 return;
@@ -443,8 +439,8 @@ namespace DMCS
             {
                 return;
             }
-            _heartbeatSource.volume = HeartbeatVolume * (HeartbeatOn ? Mathf.Max(level, build) : 0f);
-            _heartbeatSource.pitch = on || level >= build ? 1f : GaugeRule.HeartbeatPitch(fraction);
+            _heartbeatSource.volume = HeartbeatVolume * (HeartbeatOn ? mix.Volume : 0f);
+            _heartbeatSource.pitch = mix.Pitch;
             if (want && !_heartbeatSource.isPlaying)
             {
                 _heartbeatSource.Play();
@@ -530,44 +526,76 @@ namespace DMCS
             player.handRight?.HapticTick(pulse);
         }
 
-        private static void StartGlows()
+        /// <summary>Each hand glows while the window is open and it holds something; a weapon taken or dropped during the window counts at once.</summary>
+        private static void UpdateGlows()
         {
-            EndGlows();
-            var player = CurrentPlayer.Body;
-            var data = Catalog.GetData<EffectData>(GlowEffectId);
-            if (player == null || data == null)
+            var player = _active && WeaponGlowOn ? CurrentPlayer.Body : null;
+            GlowLeft.Update(player != null ? player.handLeft : null, _active, WeaponGlowOn);
+            GlowRight.Update(player != null ? player.handRight : null, _active, WeaponGlowOn);
+        }
+
+        /// <summary>The game's "HyperfocusHand" effect on one hand, placed as SkillHyperFocus does; ended with the effect's own fade.</summary>
+        private sealed class HandGlow
+        {
+            private readonly string _side;
+            private EffectInstance _effect;
+            private RagdollHand _hand;
+
+            public HandGlow(string side)
             {
-                return;
+                _side = side;
             }
-            foreach (var hand in new[] { player.handLeft, player.handRight })
+
+            public void Update(RagdollHand hand, bool active, bool glowOn)
             {
-                if (hand == null || hand.grabbedHandle == null)
+                var wanted = hand != null && AdrenalineSignalRule.HandGlows(active, glowOn, hand.grabbedHandle != null);
+                if (_effect != null && (!wanted || hand != _hand))
                 {
-                    continue;
+                    End();
                 }
-                var effect = data.Spawn(hand.transform.position + (hand.PointDir * 0.05f), Quaternion.LookRotation(hand.PalmDir), hand.transform,
+                if (!wanted || _effect != null)
+                {
+                    return;
+                }
+                var data = Catalog.GetData<EffectData>(GlowEffectId, false);
+                if (data == null)
+                {
+                    return;
+                }
+                _effect = data.Spawn(hand.transform.position + (hand.PointDir * 0.05f), Quaternion.LookRotation(hand.PalmDir), hand.transform,
                     null, true, null, false, 1f, 1f);
-                if (effect != null)
+                if (_effect == null)
                 {
-                    effect.Play();
-                    Glows.Add(effect);
+                    return;
                 }
+                _hand = hand;
+                _effect.Play();
+                Dmcs.Log.Debug(Channel, "signal: glow on the " + _side + " hand");
             }
-        }
 
-        private static void EndGlows()
-        {
-            foreach (var g in Glows)
+            public void End()
             {
-                g?.End();
+                if (_effect == null)
+                {
+                    return;
+                }
+                _effect.End();
+                _effect = null;
+                _hand = null;
+                Dmcs.Log.Debug(Channel, "signal: glow on the " + _side + " hand ended");
             }
-            Glows.Clear();
         }
 
-        private static void UpdateVignette(float now, float level, float flare)
+        /// <summary>
+        /// Prepare, then show (VignetteRule): the cap becomes visible only after its frame texture and colour are set, and
+        /// fades in from nothing from the moment it can show (its own fade on top of the window's).
+        /// </summary>
+        private static void UpdateVignette(float now, float level, float flare, float dt)
         {
-            var visible = VignetteOn && (level > 0f || flare > 0f);
-            if (!visible)
+            var wanted = VignetteOn && (level > 0f || flare > 0f);
+            var shown = VignetteRule.Show(wanted, wanted && EnsureVignette()) == VignetteShow.Shown;
+            var fade = VignetteFade.Update(shown, dt);
+            if (fade <= 0f || _frames == null || _vignette == null)
             {
                 if (_vignette != null && _vignette.activeSelf)
                 {
@@ -575,27 +603,27 @@ namespace DMCS
                 }
                 return;
             }
-            if (!EnsureVignette())
-            {
-                return;
-            }
-            if (!_vignette.activeSelf)
-            {
-                _vignette.SetActive(true);
-                _shownFrame = -1;
-            }
+            var hidden = !_vignette.activeSelf;
             var frame = VignetteFlipbook.FrameAt(now - _activeSince, VignetteFrameRate, _frames.Length);
-            if (frame != _shownFrame)
+            if (frame != _shownFrame || hidden)
             {
                 _material.SetTexture("_BaseMap", _frames[frame]);
                 _shownFrame = frame;
             }
             var boost = 1f + (FlareBoost * flare);
-            var alpha = Mathf.Clamp01(VignetteIntensity * Mathf.Max(level, flare));
+            var alpha = Mathf.Clamp01(VignetteIntensity * Mathf.Max(level, flare) * fade);
             _material.SetColor("_BaseColor", new Color(boost, boost, boost, alpha));
+            if (hidden)
+            {
+                _vignette.SetActive(true);
+            }
         }
 
-        /// <summary>Builds (or rebuilds after a slider change) the frames, the material and the head-locked cap.</summary>
+        /// <summary>
+        /// Builds (or rebuilds after a slider change) the frames, the material and the head-locked cap; false while the
+        /// frames are not ready (the cap is then not even built). The cap is built hidden and keeps its object for life:
+        /// a new size swaps its mesh, a new head camera takes it over.
+        /// </summary>
         private static bool EnsureVignette()
         {
             var cam = Player.local != null && Player.local.head != null ? Player.local.head.cam : null;
@@ -619,15 +647,33 @@ namespace DMCS
                 Dmcs.Log.Debug(Channel, "signal: vignette shader " + shader.name);
             }
             EnsureFrames();
-            if (_vignette == null || _vignette.transform.parent != cam.transform)
+            if (_frames == null)
             {
-                if (_vignette != null)
-                {
-                    UnityEngine.Object.Destroy(_vignette);
-                }
+                return false;
+            }
+            if (_vignette == null)
+            {
                 _vignette = NewCap(cam);
             }
-            return _frames != null;
+            else if (_vignette.transform.parent != cam.transform)
+            {
+                _vignette.transform.SetParent(cam.transform, false);
+                _vignette.layer = VisibleLayer(cam);
+                Dmcs.Log.Debug(Channel, "signal: vignette cap moved to camera '" + cam.name + "'");
+            }
+            if (VignetteRule.Rebuild(_capSize, VignetteSize))
+            {
+                var filter = _vignette.GetComponent<MeshFilter>();
+                var old = filter.sharedMesh;
+                filter.sharedMesh = CapMesh(VignetteSize);
+                _capSize = VignetteSize;
+                if (old != null)
+                {
+                    UnityEngine.Object.Destroy(old);
+                }
+                Dmcs.Log.Debug(Channel, "signal: vignette cap rebuilt in place, " + VignetteSize.ToString("0", CultureInfo.InvariantCulture) + "° to the edge");
+            }
+            return true;
         }
 
         /// <summary>Additive transparent setup of URP Particles/Unlit, as its editor GUI would set it (URP ParticlesUnlit.shader).</summary>
@@ -763,8 +809,23 @@ namespace DMCS
         private static GameObject NewCap(Camera cam)
         {
             var go = new GameObject("DMCS Adrenaline Vignette");
+            // Hidden until UpdateVignette has set its texture and colour.
+            go.SetActive(false);
             go.transform.SetParent(cam.transform, false);
             go.layer = VisibleLayer(cam);
+            go.AddComponent<MeshFilter>().sharedMesh = CapMesh(VignetteSize);
+            _capSize = VignetteSize;
+            var renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = _material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            Dmcs.Log.Debug(Channel, "signal: vignette cap on camera '" + cam.name + "', layer " + go.layer + ", "
+                + VignetteSize.ToString("0", CultureInfo.InvariantCulture) + "° to the edge");
+            return go;
+        }
+
+        private static Mesh CapMesh(float size)
+        {
             var n = CapSegments + 1;
             var vertices = new Vector3[n * n];
             var uvs = new Vector2[n * n];
@@ -775,8 +836,8 @@ namespace DMCS
                 {
                     var u = (float)x / CapSegments;
                     var v = (float)y / CapSegments;
-                    var yaw = ((u * 2f) - 1f) * VignetteSize;
-                    var pitch = ((v * 2f) - 1f) * VignetteSize;
+                    var yaw = ((u * 2f) - 1f) * size;
+                    var pitch = ((v * 2f) - 1f) * size;
                     vertices[(y * n) + x] = Quaternion.Euler(-pitch, yaw, 0f) * Vector3.forward * CapRadius;
                     uvs[(y * n) + x] = new Vector2(u, v);
                     // The frames' corners are lit (Dark Messiah's too), so the cap's square border would show as a hard
@@ -802,14 +863,7 @@ namespace DMCS
             }
             var mesh = new Mesh { name = "DMCS Vignette Cap", vertices = vertices, uv = uvs, colors = colors, triangles = triangles };
             mesh.bounds = new Bounds(Vector3.forward * CapRadius, Vector3.one * CapRadius * 4f);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = go.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = _material;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            Dmcs.Log.Debug(Channel, "signal: vignette cap on camera '" + cam.name + "', layer " + go.layer + ", "
-                + VignetteSize.ToString("0", CultureInfo.InvariantCulture) + "° to the edge");
-            return go;
+            return mesh;
         }
 
         /// <summary>The Default layer if the camera draws it, else the lowest layer it draws.</summary>

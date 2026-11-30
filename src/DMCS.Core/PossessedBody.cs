@@ -8,5 +8,13 @@ namespace DMCS.Core
     public static class PossessedBody
     {
         public static bool IsPlayer(bool exists, bool possessed) => exists && possessed;
+
+        /// <summary>
+        /// The player's body is gone (death) while the meter holds something or an execution window is open: the meter
+        /// empties and the windows close, so the vignette and the heartbeat fade out instead of running on over the
+        /// game's death screen for the rest of the window (state-change audit 2026-11-28, finding 7).
+        /// </summary>
+        public static bool AdrenalineEnds(bool hasBody, bool meterEmpty, bool executionWindow) =>
+            !hasBody && (!meterEmpty || executionWindow);
     }
 }

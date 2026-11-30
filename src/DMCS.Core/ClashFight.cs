@@ -184,12 +184,20 @@ namespace DMCS.Core
         /// The star's colour for an advantage from −1 (the enemy is ahead) to 1 (the player is); ahead it is green, or gold
         /// while the player pushes sideways.
         /// </summary>
-        public static (float R, float G, float B) Tint(float advantage, bool sideways = false)
+        public static (float R, float G, float B) Tint(float advantage, bool sideways = false) => Tint(advantage, sideways ? 1f : 0f);
+
+        /// <summary>
+        /// As <see cref="Tint(float, bool)"/>, with the share of the push that goes sideways (0 = green, 1 = gold) blended,
+        /// so the colour changes smoothly when the push direction wavers (<see cref="DuelStarLook"/>).
+        /// </summary>
+        public static (float R, float G, float B) Tint(float advantage, float sideways)
         {
             var a = Clamp(advantage);
-            var to = a >= 0f ? (sideways ? AheadSideways : Ahead) : Behind;
+            var w = Math.Max(0f, Math.Min(1f, sideways));
+            var ahead = (Lerp(Ahead.R, AheadSideways.R, w), Lerp(Ahead.G, AheadSideways.G, w), Lerp(Ahead.B, AheadSideways.B, w));
+            var to = a >= 0f ? ahead : Behind;
             var t = Math.Abs(a);
-            return (Lerp(Even.R, to.R, t), Lerp(Even.G, to.G, t), Lerp(Even.B, to.B, t));
+            return (Lerp(Even.R, to.Item1, t), Lerp(Even.G, to.Item2, t), Lerp(Even.B, to.Item3, t));
         }
 
         /// <summary>The star's size factor (1 when even).</summary>
@@ -287,6 +295,44 @@ namespace DMCS.Core
     }
 
     /// <summary>
+    /// What the duel star shows, eased over a few frames: who is ahead (the round's advantage) and how much of the push
+    /// goes sideways (green to gold). The round's own values jump: the push direction flips between sideways and forward
+    /// from one frame to the next when the controller moves diagonally or hovers at the dead zone, and every new round
+    /// starts even. Shown raw, the star flickered between green and gold and snapped back to white at each round
+    /// (2026-11-30). A step without a push keeps the last direction.
+    /// </summary>
+    public sealed class DuelStarLook
+    {
+        /// <summary>Time constant of the easing: 63 % of a change shows after this, 95 % after three times it.</summary>
+        public const float Seconds = 0.08f;
+
+        public float Advantage { get; private set; }
+
+        /// <summary>0 = pushing forward (green), 1 = sideways (gold).</summary>
+        public float Sideways { get; private set; }
+
+        public void Reset(float advantage = 0f, float sideways = 0f)
+        {
+            Advantage = advantage;
+            Sideways = sideways;
+        }
+
+        public void Update(float dt, float advantage, bool pushing, bool sideways)
+        {
+            if (dt <= 0f)
+            {
+                return;
+            }
+            var k = 1f - (float)Math.Exp(-dt / Seconds);
+            Advantage += (advantage - Advantage) * k;
+            if (pushing)
+            {
+                Sideways += ((sideways ? 1f : 0f) - Sideways) * k;
+            }
+        }
+    }
+
+    /// <summary>
     /// The rounds of one lock (user 2026-11-18; return phase dropped 2026-11-22). In each round the enemy's push swells and
     /// ebbs once (a half sine); the player holds the round when the summed lead of the controller (beyond the dead zone) is
     /// at least the enemy's summed push, and the next round starts at once. The last held round wins. Every round counts on
@@ -367,6 +413,9 @@ namespace DMCS.Core
         /// <summary>The last step pushed (beyond the dead zone) and mostly sideways: the star shows it in gold.</summary>
         public bool PushingSideways { get; private set; }
 
+        /// <summary>The last step pushed beyond the dead zone (either way).</summary>
+        public bool Pushing { get; private set; }
+
         private float _forwardSum;
         private float _sideSum;
         private float _signedSideSum;
@@ -385,6 +434,7 @@ namespace DMCS.Core
             var to = Math.Min(_pushSeconds, from + dt);
             var push = PlayerPush(ClashPush.Effective(forward, side)) * (to - from);
             PlayerSum += push;
+            Pushing = push > 0f;
             PushingSideways = push > 0f && ClashPush.IsSideways(forward, side);
             if (push > 0f)
             {

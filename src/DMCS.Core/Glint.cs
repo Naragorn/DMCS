@@ -26,6 +26,25 @@ namespace DMCS.Core
         /// <summary>The star turns slowly so its rays glitter.</summary>
         public const float SpinDegreesPerSecond = 40f;
 
+        /// <summary>
+        /// Seconds the star takes to fade out where it is when its swing ends, the clash ends or the enemy lets go (before
+        /// 2026-11-30 it vanished in one frame).
+        /// </summary>
+        public const float FadeOutSeconds = 0.15f;
+
+        /// <summary>Seconds the star takes to move from the blade's middle to the crossed blades when they lock (it jumped before).</summary>
+        public const float GlideSeconds = 0.12f;
+
+        /// <summary>Brightness factor <paramref name="seconds"/> after the star began to fade out: 1, falling evenly to 0.</summary>
+        public static float FadeOut(float seconds) => Math.Max(0f, 1f - (Math.Max(0f, seconds) / FadeOutSeconds));
+
+        /// <summary>How far along (0–1) the star is on its way to the crossed blades, eased at both ends.</summary>
+        public static float Glide(float seconds)
+        {
+            var t = Math.Max(0f, Math.Min(1f, seconds / GlideSeconds));
+            return t * t * (3f - (2f * t));
+        }
+
         /// <summary>RGBA pixels, row by row: white, the shape in alpha.</summary>
         public static byte[] Pixels(int size)
         {

@@ -199,7 +199,7 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 
 | Option | Default | What it does |
 |---|---|---|
-| Debug Logging | off | Writes stagger, disarm and meter events to `Player.log` (for bug reports) |
+| Debug Logging | off | Writes stagger, disarm and meter events to `Player.log` (for bug reports). It also checks every frame for flicker and logs anything that pops in or cuts off (`glitch:`) |
 | Reset To Defaults | – | Sets every DMCS option back to its default |
 
 **Clash of Might**

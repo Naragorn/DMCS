@@ -337,6 +337,11 @@ namespace DMCS
         public static void Update()
         {
             PendingCritical.Clear();
+            if (Toggle.Enabled && PossessedBody.AdrenalineEnds(CurrentPlayer.Body != null,
+                Meter.State == AdrenalineState.Filling && Meter.Value <= 0f, AdrenalineCritical.HasExecutionWindow))
+            {
+                EndWithoutBody();
+            }
             AdrenalineMagic.Update();
             AdrenalineCritical.Update();
             var fraction = Toggle.Enabled ? GaugeRule.Fraction(Meter.Value, MeterMax, IsReady) : 0f;
@@ -362,6 +367,20 @@ namespace DMCS
             {
                 Dmcs.Log.Debug(Channel, "meter drained to 0");
             }
+        }
+
+        /// <summary>
+        /// The player died (Player.ReleaseCreature): the meter empties and the windows close; the vignette, the heartbeat
+        /// and the ring then fade out the usual way instead of running on over the game's death screen.
+        /// </summary>
+        private static void EndWithoutBody()
+        {
+            Meter.Reset();
+            Arming.Reset();
+            Kneel.WindowClosed();
+            HitCreatures.Clear();
+            AdrenalineCritical.StopAll();
+            Dmcs.Log.Debug(Channel, "the player's body is gone: meter emptied, windows closed");
         }
 
         private static void OnToggle(bool enabled)

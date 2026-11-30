@@ -44,6 +44,9 @@ namespace DMCS
 
         private static readonly ClashTelegraph<int> Telegraph = new ClashTelegraph<int>(ClashSettings.JudgeWindow);
         private static readonly Dictionary<int, Flash> Flashes = new Dictionary<int, Flash>();
+
+        /// <summary>Stars whose swing or clash is over, fading out where they are (Glint.FadeOut).</summary>
+        private static readonly List<FadingStar> Fading = new List<FadingStar>();
         private static readonly ClashLock Lock = new ClashLock();
 
         /// <summary>Whether the blades are locked now, and where (for diagnostics and probes).</summary>
@@ -64,6 +67,7 @@ namespace DMCS
         private static Texture2D _texture;
         private static bool _shaderMissingLogged;
         private static bool _timeOwned;
+        private static bool _waitLogged;
         private static float _timeScale;
         private static float _timeEndsAt;
         private const int SoundRate = 48000;
@@ -331,14 +335,19 @@ namespace DMCS
             EndLock(Lock.Break(), "reset");
             foreach (var id in Telegraph.Clear())
             {
-                RemoveFlash(id);
+                RemoveFlash(id, fade: false);
             }
             foreach (var id in Flashes.Keys.ToList())
             {
-                RemoveFlash(id);
+                RemoveFlash(id, fade: false);
             }
+            foreach (var star in Fading)
+            {
+                star.Destroy();
+            }
+            Fading.Clear();
             CueTicks.Clear();
-            EndTime(force: true);
+            EndTime();
         }
 
         public static void Update()
@@ -347,14 +356,18 @@ namespace DMCS
             PlayCueTicks();
             if (_timeOwned && Time.unscaledTime >= _timeEndsAt)
             {
-                Dmcs.Log.Debug(Channel, "slow-motion cap reached");
-                EndTime(force: false);
+                if (!_waitLogged)
+                {
+                    Dmcs.Log.Debug(Channel, "slow-motion cap reached");
+                }
+                EndTime();
             }
+            var cam = Player.local != null && Player.local.head != null ? Player.local.head.cam : null;
+            UpdateFading(cam);
             if (Flashes.Count == 0)
             {
                 return;
             }
-            var cam = Player.local != null && Player.local.head != null ? Player.local.head.cam : null;
             foreach (var pair in Flashes.ToList())
             {
                 var flash = pair.Value;
@@ -372,19 +385,34 @@ namespace DMCS
                         Show(flash);
                     }
                 }
-                var age = flash.ShownAt.HasValue ? Time.unscaledTime - flash.ShownAt.Value : 0f;
-                // In a lock the star moves to the crossed blades and shows who is ahead in the round (Clash Duel Star).
+                var now = Time.unscaledTime;
+                var age = flash.ShownAt.HasValue ? now - flash.ShownAt.Value : 0f;
+                // In a lock the star glides to the crossed blades and shows who is ahead in the round (Clash Duel Star),
+                // eased over a few frames (DuelStarLook): the round's own values jump.
                 var duel = DuelStar && Lock.IsLocked && pair.Key == _lockNpc && _rounds != null;
-                var advantage = duel ? _rounds.Advantage : 0f;
-                flash.Glint.transform.position = duel ? LockPointNow() : flash.Point;
-                flash.Glint.transform.localScale = Vector3.one * (GlintSize * Glint.Scale(age) * (duel ? ClashDuelSignal.Size(advantage) : 1f));
-                if (cam != null)
+                if (duel && !flash.DuelSince.HasValue)
                 {
-                    flash.Glint.transform.rotation = Quaternion.LookRotation(flash.Glint.transform.position - cam.transform.position)
-                        * Quaternion.Euler(0f, 0f, Glint.SpinDegrees(age));
+                    flash.DuelSince = now;
+                    flash.Look.Reset();
                 }
-                var (r, g, b) = ClashDuelSignal.Tint(advantage, duel && _rounds.PushingSideways);
-                flash.Renderer.material.SetColor("_BaseColor", new Color(r, g, b, duel ? 1f : Glint.Pulse(age)));
+                else if (!duel)
+                {
+                    flash.DuelSince = null;
+                }
+                var glide = duel ? Glint.Glide(now - flash.DuelSince.Value) : 0f;
+                if (duel)
+                {
+                    flash.Look.Update(Time.unscaledDeltaTime, _rounds.Advantage, _rounds.Pushing, _rounds.PushingSideways);
+                }
+                var advantage = duel ? flash.Look.Advantage : 0f;
+                flash.Glint.transform.position = duel ? Vector3.Lerp(flash.Point, LockPointNow(), glide) : flash.Point;
+                flash.Glint.transform.localScale = Vector3.one * (GlintSize * Glint.Scale(age) * (duel ? ClashDuelSignal.Size(advantage) : 1f));
+                Face(flash.Glint.transform, cam, age);
+                var (r, g, b) = ClashDuelSignal.Tint(advantage, duel ? flash.Look.Sideways : 0f);
+                // In a lock the star is at full brightness: it rises from where its pulse was over the glide.
+                var alpha = duel ? Mathf.Lerp(Glint.Pulse(age), 1f, glide) : Glint.Pulse(age);
+                flash.Colour = new Color(r, g, b, alpha);
+                flash.Renderer.material.SetColor("_BaseColor", flash.Colour);
             }
         }
 
@@ -398,6 +426,41 @@ namespace DMCS
                     var a = flash.Glint.activeInHierarchy && flash.Renderer != null ? flash.Renderer.material.GetColor("_BaseColor").a : 0f;
                     watch.See(flash.Glint.GetInstanceID(), "clash star", a, WatchedFades.GlintRise, WatchedFades.GlintFall);
                 }
+            }
+            foreach (var star in Fading)
+            {
+                if (star.Glint != null)
+                {
+                    var a = star.Glint.activeInHierarchy && star.Renderer != null ? star.Renderer.material.GetColor("_BaseColor").a : 0f;
+                    watch.See(star.Glint.GetInstanceID(), "clash star", a, WatchedFades.GlintRise, WatchedFades.GlintFall);
+                }
+            }
+        }
+
+        /// <summary>The star faces the camera and turns slowly so its rays glitter.</summary>
+        private static void Face(Transform star, Camera cam, float age)
+        {
+            if (cam != null)
+            {
+                star.rotation = Quaternion.LookRotation(star.position - cam.transform.position) * Quaternion.Euler(0f, 0f, Glint.SpinDegrees(age));
+            }
+        }
+
+        private static void UpdateFading(Camera cam)
+        {
+            var now = Time.unscaledTime;
+            for (var i = Fading.Count - 1; i >= 0; i--)
+            {
+                var star = Fading[i];
+                var level = Glint.FadeOut(now - star.Since);
+                if (star.Glint == null || level <= 0f)
+                {
+                    star.Destroy();
+                    Fading.RemoveAt(i);
+                    continue;
+                }
+                Face(star.Glint.transform, cam, now - star.ShownAt);
+                star.Renderer.material.SetColor("_BaseColor", new Color(star.Colour.r, star.Colour.g, star.Colour.b, star.Colour.a * level));
             }
         }
 
@@ -467,7 +530,7 @@ namespace DMCS
                         }
                         if (Telegraph.Ended(id))
                         {
-                            EndTime(force: false);
+                            EndTime();
                         }
                         RemoveFlash(id);
                         break;
@@ -483,7 +546,7 @@ namespace DMCS
         {
             if (Telegraph.Ended(id))
             {
-                EndTime(force: false);
+                EndTime();
             }
             RemoveFlash(id);
             if (target == null || !target.isPlayer)
@@ -719,17 +782,33 @@ namespace DMCS
             Dmcs.Log.Debug(Channel, "block ready against " + flash.NpcName + "'s swing (" + flash.LastDetail + "): slow-motion " + F(_timeScale) + "x");
         }
 
-        private static void EndTime(bool force)
+        /// <summary>
+        /// Ends our slow-motion (SlowMotionRules.End): eased back when it is still ours (the player's Focus, a critical or
+        /// the game's death slow-motion may have taken over); kept while the game is paused and ended right after the pause
+        /// (Update tries again each frame).
+        /// </summary>
+        private static void EndTime()
         {
             if (!_timeOwned)
             {
                 return;
             }
-            _timeOwned = false;
-            var playerDead = CurrentPlayer.Body == null || CurrentPlayer.Body.isKilled;
-            // Only end our own slow-motion: the player's Focus, a critical or the game's death slow-motion may have taken over.
+            var playerGone = CurrentPlayer.Body == null || CurrentPlayer.Body.isKilled;
             var starting = TimeManager.slowMotionState == TimeManager.SlowMotionState.Starting;
-            if (playerDead || (!force && !ClashRules.StillOurSlowMotion(starting, Time.timeScale, _timeScale)))
+            var verdict = SlowMotionRules.End(TimeManager.isPaused, playerGone, ClashRules.StillOurSlowMotion(starting, Time.timeScale, _timeScale));
+            if (verdict == SlowMotionEnd.Wait)
+            {
+                _timeEndsAt = Mathf.Min(_timeEndsAt, Time.unscaledTime);
+                if (!_waitLogged)
+                {
+                    _waitLogged = true;
+                    Dmcs.Log.Debug(Channel, "slow-motion due to end while the game is paused: it ends after the pause");
+                }
+                return;
+            }
+            _timeOwned = false;
+            _waitLogged = false;
+            if (verdict == SlowMotionEnd.LeaveToOther)
             {
                 Dmcs.Log.Debug(Channel, "slow-motion over; another slow-motion took over, left running");
                 return;
@@ -795,7 +874,7 @@ namespace DMCS
         /// </summary>
         private static void SimpleDisarm(int id, Flash flash, CollisionInstance hit, string detail)
         {
-            EndTime(force: false);
+            EndTime();
             var npc = flash.Npc;
             var away = AwayFromPlayer(npc);
             Spark(hit.contactPoint);
@@ -814,7 +893,7 @@ namespace DMCS
 
         private static void StartLock(int id, Flash flash, Item item, RagdollHand hand, string detail, Vector3 contact)
         {
-            EndTime(force: false);
+            EndTime();
             _lockNpc = id;
             _lockFlash = flash;
             _lockItem = item;
@@ -1550,16 +1629,29 @@ namespace DMCS
             return go;
         }
 
-        private static void RemoveFlash(int id)
+        /// <summary>
+        /// The flash is over (its swing ended, the clash ended, a new wind-up): its star fades out where it is
+        /// (Glint.FadeOut); at once only when everything stops (feature off, level unload).
+        /// </summary>
+        private static void RemoveFlash(int id, bool fade = true)
         {
-            if (Flashes.TryGetValue(id, out var flash))
+            if (!Flashes.TryGetValue(id, out var flash))
             {
-                if (flash.Glint != null)
-                {
-                    UnityEngine.Object.Destroy(flash.Renderer.material);
-                    UnityEngine.Object.Destroy(flash.Glint);
-                }
-                Flashes.Remove(id);
+                return;
+            }
+            Flashes.Remove(id);
+            if (flash.Glint == null)
+            {
+                return;
+            }
+            var star = new FadingStar(flash.Glint, flash.Renderer, flash.Colour, Time.unscaledTime, flash.ShownAt ?? Time.unscaledTime);
+            if (fade && flash.Colour.a > 0f)
+            {
+                Fading.Add(star);
+            }
+            else
+            {
+                star.Destroy();
             }
         }
 
@@ -1605,6 +1697,14 @@ namespace DMCS
             /// <summary>Real time the flash appeared; null while it waits for the swing top.</summary>
             public float? ShownAt { get; set; }
 
+            /// <summary>The colour the star was given this frame (its fade-out starts from it).</summary>
+            public Color Colour { get; set; }
+
+            /// <summary>Real time the blades locked with this star's swing (it glides to them from then); null outside a lock.</summary>
+            public float? DuelSince { get; set; }
+
+            public DuelStarLook Look { get; } = new DuelStarLook();
+
             /// <summary>The blade tip's height above the NPC's feet.</summary>
             public float? TipHeight()
             {
@@ -1616,6 +1716,37 @@ namespace DMCS
             /// <summary>The swing plane's normal from the strike start (null until read).</summary>
 
             public Vector3 Point => Weapon.transform.TransformPoint(Local);
+        }
+
+        private sealed class FadingStar
+        {
+            public FadingStar(GameObject glint, MeshRenderer renderer, Color colour, float since, float shownAt)
+            {
+                Glint = glint;
+                Renderer = renderer;
+                Colour = colour;
+                Since = since;
+                ShownAt = shownAt;
+            }
+
+            public GameObject Glint { get; }
+            public MeshRenderer Renderer { get; }
+            public Color Colour { get; }
+            public float Since { get; }
+            public float ShownAt { get; }
+
+            public void Destroy()
+            {
+                if (Glint == null)
+                {
+                    return;
+                }
+                if (Renderer != null)
+                {
+                    UnityEngine.Object.Destroy(Renderer.material);
+                }
+                UnityEngine.Object.Destroy(Glint);
+            }
         }
     }
 }

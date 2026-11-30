@@ -7,6 +7,45 @@ namespace DMCS.Core
     {
         public static bool Active(bool featureEnabled, bool adrenalineWindowOpen, bool executionWindowOpen) =>
             featureEnabled && (adrenalineWindowOpen || executionWindowOpen);
+
+        /// <summary>
+        /// A hand glows (the game's Hyperfocus hand effect) while the window is open and it holds something; checked every
+        /// frame, so a weapon taken during the window glows and a hand that lets go stops (before 2026-11-30 only the hands
+        /// holding something when the window opened glowed, until it closed).
+        /// </summary>
+        public static bool HandGlows(bool active, bool glowOn, bool holds) => active && glowOn && holds;
+    }
+
+    public enum VignetteShow
+    {
+        Hidden,
+
+        /// <summary>Wanted, but its frames are still being drawn: nothing shows yet.</summary>
+        Waiting,
+
+        Shown,
+    }
+
+    /// <summary>Prepare, then show: the vignette's cap is drawn only with a frame texture and its colour set.</summary>
+    public static class VignetteRule
+    {
+        /// <summary>
+        /// Its own fade, on top of the window's: it rises only while the vignette can show (wanted and its frames ready),
+        /// so a vignette that waited for its frames, or was switched on during the window, fades in from nothing instead
+        /// of appearing at the window's full level; switched off, it fades out.
+        /// </summary>
+        public const float FadeInSeconds = 0.25f;
+
+        public const float FadeOutSeconds = 0.3f;
+
+        public static VignetteShow Show(bool wanted, bool framesReady) =>
+            !wanted ? VignetteShow.Hidden : framesReady ? VignetteShow.Shown : VignetteShow.Waiting;
+
+        /// <summary>
+        /// The size slider moved: the cap's mesh is swapped on the same object, so no frame goes without it (before
+        /// 2026-11-30 the setter destroyed the cap and a new one came in the next update).
+        /// </summary>
+        public static bool Rebuild(float builtFor, float size) => Math.Abs(builtFor - size) > 0.001f;
     }
 
     /// <summary>A level 0..1 that follows on/off with linear fades (seconds; 0 = at once).</summary>

@@ -41,12 +41,50 @@ public class AdrenalineGaugeTests
     }
 
     [Fact]
-    public void While_filling_nothing_pulses_and_when_ready_it_pulses_between_dim_and_full()
+    public void While_filling_nothing_pulses_and_when_ready_it_pulses_between_full_and_dim()
     {
+        // The pulse starts at full brightness, the level it had while filling (harness 2026-11-30: started at the
+        // phase of the game's clock, the ring jumped from 0.60 to 0.34 in the frame the meter filled).
         Assert.Equal(1f, GaugeRule.Pulse(false, 0.3f));
-        Assert.Equal(GaugeRule.PulseLow, GaugeRule.Pulse(true, 0f), 4);
-        Assert.Equal(1f, GaugeRule.Pulse(true, 0.5f / GaugeRule.PulseHz), 4);
-        Assert.Equal(GaugeRule.PulseLow, GaugeRule.Pulse(true, 1f / GaugeRule.PulseHz), 3);
+        Assert.Equal(1f, GaugeRule.Pulse(true, 0f), 4);
+        Assert.Equal(GaugeRule.PulseLow, GaugeRule.Pulse(true, 0.5f / GaugeRule.PulseHz), 4);
+        Assert.Equal(1f, GaugeRule.Pulse(true, 1f / GaugeRule.PulseHz), 3);
+    }
+
+    [Fact]
+    public void From_filling_into_the_pulse_the_ring_never_snaps()
+    {
+        const float frame = 1f / 90f;
+        var display = new GaugeDisplay();
+        var watch = new FadeWatch(WatchedFades.GaugeRise, WatchedFades.GaugeFall);
+        watch.Step(1f, frame, judged: false);
+        display.Update(true, 0.9f, false, 1f);
+        for (var i = 0; i < 180; i++)
+        {
+            display.Update(true, i < 30 ? 0.9f : 1f, i >= 30, frame);
+            Assert.Equal(GlitchKind.None, watch.Step(GaugeRule.Pulse(display.Ready, display.ReadySeconds), frame));
+        }
+    }
+
+    [Fact]
+    public void The_display_counts_the_seconds_since_the_meter_became_full()
+    {
+        var d = new GaugeDisplay();
+        d.Update(true, 0.5f, false, 1f);
+        Assert.Equal(0f, d.ReadySeconds);
+
+        d.Update(true, 1f, true, 0.1f);
+        Assert.Equal(0f, d.ReadySeconds);
+        d.Update(true, 1f, true, 0.1f);
+        Assert.Equal(0.1f, d.ReadySeconds, 4);
+
+        // Spent: it fades out with its last look and keeps pulsing.
+        d.Update(false, 0f, false, 0.1f);
+        Assert.Equal(0.2f, d.ReadySeconds, 4);
+
+        // Filling again: no pulse.
+        d.Update(true, 0.25f, false, 0.1f);
+        Assert.Equal(0f, d.ReadySeconds);
     }
 
     [Fact]

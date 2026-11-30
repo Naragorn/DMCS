@@ -41,6 +41,7 @@ namespace DMCS
 
 
         private static bool _timeOwned;
+        private static bool _waitLogged;
         private static bool _playerBuffed;
         private static float _timeScale;
         private static float _timeEndsAt;
@@ -262,7 +263,7 @@ namespace DMCS
             var now = Time.unscaledTime;
             if (_timeOwned && now >= _timeEndsAt)
             {
-                EndTime(force: false);
+                EndTime();
             }
             for (var i = FlyingHeads.Count - 1; i >= 0; i--)
             {
@@ -426,7 +427,7 @@ namespace DMCS
         /// <summary>Feature off, level unload, script stop: time back, buffs off, every NPC's death data back.</summary>
         public static void StopAll()
         {
-            EndTime(force: true);
+            EndTime();
             foreach (var id in Swapped.Keys.ToList())
             {
                 Restore(id);
@@ -627,24 +628,39 @@ namespace DMCS
             speak.Play("attackmelee", false, false);
         }
 
+        /// <summary>
+        /// The critical's slow-motion (SlowMotionRules): a new one when none runs; ours extended when one more critical lands
+        /// in it (Double Fatality, the chest-stab finish), in the mode it runs in; another one is left alone.
+        /// </summary>
         private static void StartTime()
         {
-            if (_timeOwned)
-            {
-                EndTime(force: true);
-            }
-            if (TimeManager.slowMotionState != TimeManager.SlowMotionState.Disabled)
-            {
-                Dmcs.Log.Debug(Channel, "no slow-motion: another one runs (" + TimeManager.slowMotionState + ")");
-                return;
-            }
             var hyperfocus = CriticalTimeModes.BuffsPlayer(TimeMode);
-            _timeScale = hyperfocus ? HyperfocusScale : SlowTimeScale;
             var duration = hyperfocus ? HyperfocusDuration : SlowTimeDuration;
+            var now = Time.unscaledTime;
+            var ours = _timeOwned && StillOurs();
+            switch (SlowMotionRules.Start(ours, TimeManager.slowMotionState == TimeManager.SlowMotionState.Disabled))
+            {
+                case SlowMotionStart.Extend:
+                    _timeEndsAt = SlowMotionRules.ExtendedEnd(_timeEndsAt, now, duration);
+                    Dmcs.Log.Debug(Channel, "slow-motion extended: " + _timeScale.ToString("0.00", CultureInfo.InvariantCulture) + "× for "
+                        + (_timeEndsAt - now).ToString("0.0", CultureInfo.InvariantCulture) + " s more");
+                    return;
+                case SlowMotionStart.Busy:
+                    if (_timeOwned)
+                    {
+                        // Ours was taken over (the player's Focus, the game's death slow-motion): let go of it.
+                        RemoveBuffs();
+                        _timeOwned = false;
+                    }
+                    Dmcs.Log.Debug(Channel, "no slow-motion: another one runs (" + TimeManager.slowMotionState + ")");
+                    return;
+            }
+            _timeScale = hyperfocus ? HyperfocusScale : SlowTimeScale;
             var effect = Catalog.GetData<EffectData>(hyperfocus ? "Hyperfocus" : "SpellSlowTime", false);
             TimeManager.SetSlowMotion(true, _timeScale, AnimationCurve.EaseInOut(0f, 0f, 0.25f, 1f), effect);
             _timeOwned = true;
-            _timeEndsAt = Time.unscaledTime + duration;
+            _waitLogged = false;
+            _timeEndsAt = now + duration;
             var player = CurrentPlayer.Body;
             if (hyperfocus && player != null && player.currentLocomotion != null)
             {
@@ -658,38 +674,64 @@ namespace DMCS
                 + "× for " + duration.ToString("0.0", CultureInfo.InvariantCulture) + " s" + (_playerBuffed ? ", you keep your speed" : ""));
         }
 
-        private static void EndTime(bool force)
+        /// <summary>
+        /// Ends our slow-motion (SlowMotionRules.End): eased back when it is still ours; let go when another one took over
+        /// or the player is gone (the game's death slow-motion; a level load stops every slow-motion itself); kept while
+        /// the game is paused and ended right after the pause (Update tries again each frame).
+        /// </summary>
+        private static void EndTime()
         {
-            if (_playerBuffed)
-            {
-                _playerBuffed = false;
-                var player = CurrentPlayer.Body;
-                if (player != null)
-                {
-                    player.RemoveJointForceMultiplier(Handler);
-                    if (player.currentLocomotion != null)
-                    {
-                        player.currentLocomotion.RemoveSpeedModifier(Handler);
-                        player.currentLocomotion.RemovePhysicModifier(Handler);
-                        // As the game's Hyperfocus does when it ends (SpellPowerSlowTime.DebuffPlayer, maxSpeedCap 10).
-                        player.currentLocomotion.velocity = Vector3.ClampMagnitude(player.currentLocomotion.velocity, 10f);
-                    }
-                }
-            }
             if (!_timeOwned)
             {
+                RemoveBuffs();
                 return;
             }
+            var playerGone = CurrentPlayer.Body == null || CurrentPlayer.Body.isKilled;
+            var verdict = SlowMotionRules.End(TimeManager.isPaused, playerGone, StillOurs());
+            if (verdict == SlowMotionEnd.Wait)
+            {
+                _timeEndsAt = Mathf.Min(_timeEndsAt, Time.unscaledTime);
+                if (!_waitLogged)
+                {
+                    _waitLogged = true;
+                    Dmcs.Log.Debug(Channel, "slow-motion due to end while the game is paused: it ends after the pause");
+                }
+                return;
+            }
+            RemoveBuffs();
             _timeOwned = false;
-            var playerDead = CurrentPlayer.Body == null || CurrentPlayer.Body.isKilled;
-            // Only end our own slow-motion: the player's Focus or the game's death slow-motion may have taken over.
-            if (playerDead || (!force && Mathf.Abs(Time.timeScale - _timeScale) > 0.01f))
+            if (verdict == SlowMotionEnd.LeaveToOther)
             {
                 Dmcs.Log.Debug(Channel, "slow-motion over; another slow-motion took over, left running");
                 return;
             }
             TimeManager.SetSlowMotion(false, _timeScale, AnimationCurve.EaseInOut(0f, 0f, 0.25f, 1f));
             Dmcs.Log.Debug(Channel, "slow-motion over: time back to normal");
+        }
+
+        private static bool StillOurs() =>
+            SlowMotionRules.StillOurs(TimeManager.slowMotionState == TimeManager.SlowMotionState.Starting, Time.timeScale, _timeScale);
+
+        private static void RemoveBuffs()
+        {
+            if (!_playerBuffed)
+            {
+                return;
+            }
+            _playerBuffed = false;
+            var player = CurrentPlayer.Body;
+            if (player == null)
+            {
+                return;
+            }
+            player.RemoveJointForceMultiplier(Handler);
+            if (player.currentLocomotion != null)
+            {
+                player.currentLocomotion.RemoveSpeedModifier(Handler);
+                player.currentLocomotion.RemovePhysicModifier(Handler);
+                // As the game's Hyperfocus does when it ends (SpellPowerSlowTime.DebuffPlayer, maxSpeedCap 10).
+                player.currentLocomotion.velocity = Vector3.ClampMagnitude(player.currentLocomotion.velocity, 10f);
+            }
         }
 
         private static ModOptionFloat[] Floats(SliderSpec spec, string format, string unit) =>

@@ -1,0 +1,110 @@
+# Step 10a: nothing DMCS shows or plays flickers (rule "State changes without glitches", Nadi 2026-11-28). With Debug
+# Logging on, the frame watch reads the vignette, the heartbeat, the wrist ring, the glows and the clash stars right
+# before every frame is drawn and logs each pop-in, snap-off and thing shown before it is ready as "glitch: ...".
+# Every section below provokes one kind of change and expects no glitch. Run it with DMCS_FRAME_TRACE=1 for one
+# "frame:" line per frame (levels and Time.timeScale). Step 10b needs this scenario before it in the same run.
+
+wait-level
+press DMCS "Reset To Defaults"
+set-option DMCS "Debug Logging" true
+frame-rate 90
+set-option DMCS "Kneel And Execution" false
+set-option DMCS "Adrenaline Window" 10
+set-option DMCS "Adrenaline Per Hit" 25
+# Slow Time (0.5x): the second critical of a Double Fatality is armed 0.25 s of game time after the first
+set-option DMCS "Critical Time Mode" "Slow Time"
+player-grab SwordShortCommon
+spawn-npc HumanMale distance=2.5 angle=0 brain=HumanDummy
+
+# 1. The meter fills hit by hit: ring and weapon glow appear, the heartbeat builds up from half full, the window opens
+mark
+record-start step10a-fill fps=60 views=hand,first
+hit-npc Torso velocity=2
+wait 0.5
+hit-npc Torso velocity=2
+wait 0.5
+hit-npc Torso velocity=2
+wait 0.5
+hit-npc Torso velocity=2
+expect-log meter full: window open for 10 s
+wait 1
+record-stop
+expect-log display on: ring Weapon Hand
+expect-log signal: heartbeat playing
+expect-log signal: glow on the right hand
+expect-no-log glitch:
+
+# 2. Vignette Size changed while the vignette shows: it is rebuilt without a frame missing
+mark
+set-option DMCS "Adrenaline Vignette Size" 30
+wait 0.3
+set-option DMCS "Adrenaline Vignette Size" 50
+wait 0.3
+expect-log 30° to the edge
+expect-no-log glitch:
+
+# 3. The weapon leaves the hand and a new one comes during the window: the glows follow without popping (the hand
+#    glow of the open window stayed on the empty hand before; a weapon taken later got none)
+mark
+player-release
+wait 0.5
+expect-log signal: glow on the right hand ended
+expect-no-log glitch:
+mark
+player-grab SwordShortCommon
+wait 0.5
+expect-log signal: glow on the right hand
+expect-no-log glitch:
+
+# 4. The critical: the meter is spent; ring, glows, vignette and heartbeat fade out
+wait 0.3
+mark
+record-start step10a-critical fps=60 views=hand,first
+hit-npc Torso velocity=6
+expect-log CRITICAL on HumanMale
+wait 2
+record-stop
+expect-no-log glitch:
+
+# 5. Double Fatality: the second critical in the first one's slow-motion keeps it going (it ended it before)
+set-option DMCS "Double Fatality" true
+spawn-npc HumanMale distance=2.5 angle=30 brain=HumanDummy
+hit-npc Torso velocity=2
+wait 0.3
+hit-npc Torso velocity=2
+wait 0.3
+hit-npc Torso velocity=2
+wait 0.3
+hit-npc Torso velocity=2
+expect-log meter full: window open for 10 s
+wait 0.3
+mark
+hit-npc Torso velocity=6
+expect-log CRITICAL on HumanMale
+expect-log double fatality: the meter stays full
+expect-log slow-motion Slow Time
+spawn-npc HumanMale distance=2.5 angle=-30 brain=HumanDummy
+wait 0.8
+mark
+hit-npc Torso velocity=6
+expect-log CRITICAL on HumanMale
+expect-no-log no slow-motion: another one runs
+expect-log slow-motion extended
+wait 4
+expect-log slow-motion over: time back to normal
+expect-no-log glitch:
+set-option DMCS "Double Fatality" false
+
+# 6. Clash stars: a sword fighter swings at the player for 30 s; every star bursts in and fades out
+set-option DMCS "Adrenaline Enabled" false
+player-invincible true
+spawn-npc HumanMale distance=1.5 angle=0 container=CivilianMeleeSword
+mark
+wait 30
+expect-log flashes at the swing top (
+expect-no-log glitch:
+
+# For step 10b: the next launch starts with the vignette off, so no frames are built at level load
+set-option DMCS "Adrenaline Enabled" true
+set-option DMCS "Adrenaline Vignette" false
+save-options

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using DMCS.Core;
 using ThunderRoad;
@@ -81,23 +82,70 @@ namespace DMCS
         public static ModOptionFloat[] BrightnessValues() =>
             GaugeSettings.Brightness.Values().Select(v => new ModOptionFloat(v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), v)).ToArray();
 
+        /// <summary>
+        /// One thing the display draws (the ring on a hand, a hand glow, a weapon glow), with its own fade: it fades in when
+        /// it comes and out where it is when it goes (a weapon taken or dropped, the ring moving to the other hand, the body
+        /// gone). Before 2026-11-30 each one appeared and vanished in one frame.
+        /// </summary>
+        private sealed class Element
+        {
+            public Element(GameObject go, string name)
+            {
+                Go = go;
+                Name = name;
+            }
+
+            public GameObject Go { get; }
+
+            /// <summary>For the frame watch and the log.</summary>
+            public string Name { get; }
+
+            public SignalFader Fade { get; } = new SignalFader(GaugeRule.ElementFadeIn, GaugeRule.ElementFadeOut);
+
+            /// <summary>Its lines and their colours before the fades: set every frame while it is wanted, kept while it leaves.</summary>
+            public List<LineRenderer> Lines { get; } = new List<LineRenderer>(2);
+
+            public List<Color> LineColours { get; } = new List<Color>(2);
+
+            public Renderer Quad { get; set; }
+
+            public Color QuadColour { get; set; }
+
+            public bool Alive => Go != null;
+        }
+
         private sealed class HandSide
         {
-            public GameObject RingRoot;
+            public HandSide(string side)
+            {
+                RingName = "ring " + side;
+                HandGlowName = "hand glow " + side;
+                WeaponGlowName = "weapon glow " + side;
+            }
+
+            public string RingName { get; }
+            public string HandGlowName { get; }
+            public string WeaponGlowName { get; }
+
+            public Element Ring;
+            public Transform RingHand;
             public LineRenderer Track;
             public LineRenderer Fill;
             public float FillFraction = -1f;
             public GaugeRingShape Shape;
-            public GameObject HandGlow;
-            public Renderer HandGlowRenderer;
+            public Element HandGlow;
+            public Transform GlowHand;
+            public Element WeaponGlow;
             public Item Weapon;
-            public GameObject WeaponGlow;
-            public LineRenderer Blade;
-            public Renderer HeadGlowRenderer;
         }
 
-        private static readonly HandSide Left = new HandSide();
-        private static readonly HandSide Right = new HandSide();
+        private static readonly HandSide Left = new HandSide("left");
+        private static readonly HandSide Right = new HandSide("right");
+        private static readonly GaugeDisplay Display = new GaugeDisplay();
+
+        /// <summary>Elements on their way out, fading where they are.</summary>
+        private static readonly List<Element> Leaving = new List<Element>();
+
         private static Material _lineMaterial;
         private static Material _spriteMaterial;
         private static MaterialPropertyBlock _block;
@@ -109,9 +157,12 @@ namespace DMCS
         {
             try
             {
+                var dt = Time.unscaledDeltaTime;
                 var player = enabled ? CurrentPlayer.Body : null;
                 var anything = Ring != GaugeSettings.RingOff || WeaponGlowBuildsUp || HandGlowBuildsUp;
-                if (player == null || fraction <= 0f || !anything || !EnsureMaterials())
+                // Shown while the meter holds something; it fades out with its last look when the meter empties.
+                Display.Update(player != null && fraction > 0f && anything && EnsureMaterials(), fraction, ready, dt);
+                if (!Display.Visible)
                 {
                     Hide();
                     return;
@@ -121,19 +172,36 @@ namespace DMCS
                     _shown = true;
                     Dmcs.Log.Debug(Channel, "display on: ring " + Ring + ", weapon glow " + (WeaponGlowBuildsUp ? "on" : "off") + ", hand glow " + (HandGlowBuildsUp ? "on" : "off"));
                 }
-                var colour = GaugeRule.Colour(fraction);
-                var pulse = GaugeRule.Pulse(ready, Time.unscaledTime) * Brightness;
+                var look = Display.Fraction;
+                var colour = GaugeRule.Colour(look);
+                var pulse = GaugeRule.Pulse(Display.Ready, Display.ReadySeconds) * Brightness;
                 var line = new Color(colour.R, colour.G, colour.B, pulse);
-                var glow = new Color(colour.R, colour.G, colour.B, pulse * GaugeRule.GlowLevel(fraction));
+                var glow = new Color(colour.R, colour.G, colour.B, pulse * GaugeRule.GlowLevel(look));
                 var camera = Player.local != null && Player.local.head != null ? Player.local.head.cam : null;
-                var left = player.handLeft;
-                var right = player.handRight;
-                var leftItem = left != null && left.grabbedHandle != null ? left.grabbedHandle.item : null;
-                var rightItem = right != null && right.grabbedHandle != null ? right.grabbedHandle.item : null;
-                var hands = GaugeRule.RingHands(Ring, left != null && left.grabbedHandle != null, right != null && right.grabbedHandle != null);
-                UpdateSide(Right, right, hands.Right, rightItem, fraction, line, glow, camera);
-                // One weapon in both hands glows once.
-                UpdateSide(Left, left, hands.Left, leftItem == rightItem ? null : leftItem, fraction, line, glow, camera);
+                if (player == null)
+                {
+                    // The body is gone (the player died): ring and glows fade out where they are.
+                    Retire(Right);
+                    Retire(Left);
+                }
+                else
+                {
+                    var left = player.handLeft;
+                    var right = player.handRight;
+                    var leftItem = left != null && left.grabbedHandle != null ? left.grabbedHandle.item : null;
+                    var rightItem = right != null && right.grabbedHandle != null ? right.grabbedHandle.item : null;
+                    var hands = GaugeRule.RingHands(Ring, left != null && left.grabbedHandle != null, right != null && right.grabbedHandle != null);
+                    UpdateSide(Right, right, hands.Right, rightItem, look, line, glow, dt);
+                    // One weapon in both hands glows once.
+                    UpdateSide(Left, left, hands.Left, leftItem == rightItem ? null : leftItem, look, line, glow, dt);
+                }
+                FadeLeaving(dt);
+                Paint(Right, camera);
+                Paint(Left, camera);
+                foreach (var e in Leaving)
+                {
+                    Paint(e, camera);
+                }
             }
             catch (Exception ex)
             {
@@ -145,27 +213,37 @@ namespace DMCS
         /// <summary>Frame watch: ring and glows as they are in the scene right before the frame is drawn.</summary>
         internal static void Observe(GlitchWatch watch)
         {
-            Observe(watch, Right, "ring right", "hand glow right", "weapon glow right");
-            Observe(watch, Left, "ring left", "hand glow left", "weapon glow left");
+            Observe(watch, Right);
+            Observe(watch, Left);
+            foreach (var e in Leaving)
+            {
+                Observe(watch, e);
+            }
         }
 
-        private static void Observe(GlitchWatch watch, HandSide s, string ring, string hand, string weapon)
+        private static void Observe(GlitchWatch watch, HandSide s)
         {
-            if (s.RingRoot != null)
+            Observe(watch, s.Ring);
+            Observe(watch, s.HandGlow);
+            Observe(watch, s.WeaponGlow);
+        }
+
+        private static void Observe(GlitchWatch watch, Element e)
+        {
+            if (e == null || !e.Alive)
             {
-                var a = s.RingRoot.activeInHierarchy ? Mathf.Max(Alpha(s.Fill), Alpha(s.Track)) : 0f;
-                watch.See(s.RingRoot.GetInstanceID(), ring, a, WatchedFades.GaugeRise, WatchedFades.GaugeFall);
+                return;
             }
-            if (s.HandGlow != null)
+            var a = 0f;
+            if (e.Go.activeInHierarchy)
             {
-                var a = s.HandGlow.activeInHierarchy ? Alpha(s.HandGlowRenderer) : 0f;
-                watch.See(s.HandGlow.GetInstanceID(), hand, a, WatchedFades.GaugeRise, WatchedFades.GaugeFall);
+                foreach (var line in e.Lines)
+                {
+                    a = Mathf.Max(a, Alpha(line));
+                }
+                a = Mathf.Max(a, Alpha(e.Quad));
             }
-            if (s.WeaponGlow != null)
-            {
-                var a = s.WeaponGlow.activeInHierarchy ? (s.Blade != null ? Alpha(s.Blade) : Alpha(s.HeadGlowRenderer)) : 0f;
-                watch.See(s.WeaponGlow.GetInstanceID(), weapon, a, WatchedFades.GaugeRise, WatchedFades.GaugeFall);
-            }
+            watch.See(e.Go.GetInstanceID(), e.Name, a, WatchedFades.GaugeRise, WatchedFades.GaugeFall);
         }
 
         private static float Alpha(LineRenderer line) =>
@@ -182,111 +260,212 @@ namespace DMCS
             return _probe.isEmpty ? renderer.sharedMaterial.GetColor("_BaseColor").a : _probe.GetColor("_BaseColor").a;
         }
 
-        /// <summary>Feature off, level unload: everything is removed.</summary>
+        /// <summary>Feature off, level unload: everything is removed at once.</summary>
         public static void StopAll()
         {
-            Remove(Left);
-            Remove(Right);
+            Display.Reset();
+            RemoveAll();
             _shown = false;
         }
 
+        /// <summary>The display has faded out: what is left (all at alpha 0 now) goes.</summary>
         private static void Hide()
         {
+            RemoveAll();
             if (!_shown)
             {
                 return;
             }
             _shown = false;
+            Dmcs.Log.Debug(Channel, "display off");
+        }
+
+        private static void RemoveAll()
+        {
             Remove(Left);
             Remove(Right);
-            Dmcs.Log.Debug(Channel, "display off");
+            foreach (var e in Leaving)
+            {
+                Destroy(e);
+            }
+            Leaving.Clear();
         }
 
         private static void Remove(HandSide s)
         {
-            Destroy(ref s.RingRoot);
-            Destroy(ref s.HandGlow);
-            Destroy(ref s.WeaponGlow);
+            Destroy(s.Ring);
+            Destroy(s.HandGlow);
+            Destroy(s.WeaponGlow);
+            Clear(s);
+        }
+
+        private static void Clear(HandSide s)
+        {
+            s.Ring = null;
+            s.RingHand = null;
             s.Track = null;
             s.Fill = null;
             s.FillFraction = -1f;
-            s.HandGlowRenderer = null;
+            s.Shape = default;
+            s.HandGlow = null;
+            s.GlowHand = null;
+            s.WeaponGlow = null;
             s.Weapon = null;
-            s.Blade = null;
-            s.HeadGlowRenderer = null;
         }
 
-        private static void Destroy(ref GameObject go)
+        private static void Destroy(Element e)
         {
-            if (go != null)
+            if (e != null && e.Alive)
             {
-                UnityEngine.Object.Destroy(go);
+                UnityEngine.Object.Destroy(e.Go);
             }
-            go = null;
         }
 
-        private static void UpdateSide(HandSide s, RagdollHand hand, bool ring, Item weapon, float fraction, Color line, Color glow, Camera camera)
+        /// <summary>All of a hand's elements start to fade out where they are.</summary>
+        private static void Retire(HandSide s)
+        {
+            Retire(s.Ring);
+            Retire(s.HandGlow);
+            Retire(s.WeaponGlow);
+            Clear(s);
+        }
+
+        private static void Retire(Element e)
+        {
+            if (e != null && e.Alive)
+            {
+                Leaving.Add(e);
+            }
+        }
+
+        private static void FadeLeaving(float dt)
+        {
+            for (var i = Leaving.Count - 1; i >= 0; i--)
+            {
+                var e = Leaving[i];
+                e.Fade.Update(false, dt);
+                if (!e.Alive || e.Fade.Level <= 0f)
+                {
+                    Destroy(e);
+                    Leaving.RemoveAt(i);
+                }
+            }
+        }
+
+        /// <summary>Colours as set for this frame, times the display's fade and the element's own.</summary>
+        private static void Paint(HandSide s, Camera camera)
+        {
+            Paint(s.Ring, camera);
+            Paint(s.HandGlow, camera);
+            Paint(s.WeaponGlow, camera);
+        }
+
+        private static void Paint(Element e, Camera camera)
+        {
+            if (e == null || !e.Alive)
+            {
+                return;
+            }
+            var factor = Display.Level * e.Fade.Level;
+            for (var i = 0; i < e.Lines.Count; i++)
+            {
+                if (e.Lines[i] != null)
+                {
+                    SetColour(e.Lines[i], Faded(e.LineColours[i], factor));
+                }
+            }
+            if (e.Quad != null)
+            {
+                Face(e.Quad.transform, camera);
+                SetColour(e.Quad, Faded(e.QuadColour, factor));
+            }
+        }
+
+        private static Color Faded(Color c, float factor) => new Color(c.r, c.g, c.b, c.a * factor);
+
+        private static void UpdateSide(HandSide s, RagdollHand hand, bool ring, Item weapon, float look, Color line, Color glow, float dt)
         {
             if (hand == null)
             {
-                Remove(s);
+                Retire(s);
                 return;
             }
-            UpdateRing(s, hand, ring, fraction, line);
-            UpdateHandGlow(s, hand, glow, camera);
-            UpdateWeaponGlow(s, hand, WeaponGlowBuildsUp ? weapon : null, glow, camera);
+            UpdateRing(s, hand, ring, look, line, dt);
+            UpdateHandGlow(s, hand, glow, dt);
+            UpdateWeaponGlow(s, WeaponGlowBuildsUp ? weapon : null, glow, dt);
         }
 
-        private static void UpdateRing(HandSide s, RagdollHand hand, bool wanted, float fraction, Color line)
+        private static void UpdateRing(HandSide s, RagdollHand hand, bool wanted, float look, Color line, float dt)
         {
+            if (s.Ring != null && (!wanted || !s.Ring.Alive || s.RingHand != hand.transform))
+            {
+                Retire(s.Ring);
+                s.Ring = null;
+                s.RingHand = null;
+                s.Track = null;
+                s.Fill = null;
+                s.FillFraction = -1f;
+                s.Shape = default;
+            }
             if (!wanted)
             {
-                Destroy(ref s.RingRoot);
                 return;
             }
-            // A slider moved in the menu: the ring is built again, so the change shows at once.
-            var shape = new GaugeRingShape(RingDistance, RingRadius, RingWidth, RingPalmOffset, RingThumbOffset);
-            if (s.RingRoot == null || s.RingRoot.transform.parent != hand.transform || !s.Shape.Equals(shape))
+            if (s.Ring == null)
             {
-                Destroy(ref s.RingRoot);
-                s.Shape = shape;
-                s.RingRoot = NewRingRoot(hand, shape);
-                s.Track = NewLine(s.RingRoot.transform, "Track", shape.Width, true);
-                s.Track.positionCount = RingSegments;
-                for (var i = 0; i < RingSegments; i++)
-                {
-                    s.Track.SetPosition(i, RingPoint(i * 360f / RingSegments, shape.Radius));
-                }
-                s.Fill = NewLine(s.RingRoot.transform, "Fill", shape.Width * 1.6f, false);
-                s.FillFraction = -1f;
+                var root = new GameObject("DMCS Adrenaline Ring");
+                root.transform.SetParent(hand.transform, false);
+                s.Ring = new Element(root, s.RingName);
+                s.RingHand = hand.transform;
+                s.Fill = NewLine(root.transform, "Fill", 0f, false);
+                s.Track = NewLine(root.transform, "Track", 0f, true);
+                s.Ring.Lines.Add(s.Fill);
+                s.Ring.LineColours.Add(Color.clear);
+                s.Ring.Lines.Add(s.Track);
+                s.Ring.LineColours.Add(Color.clear);
             }
-            if (Mathf.Abs(fraction - s.FillFraction) > 0.002f)
+            // A slider moved in the menu: the ring takes its new place and size in place, so the change shows at once.
+            var shape = new GaugeRingShape(RingDistance, RingRadius, RingWidth, RingPalmOffset, RingThumbOffset);
+            if (!s.Shape.Equals(shape))
             {
-                s.FillFraction = fraction;
-                var points = GaugeRule.RingPoints(fraction, RingSegments);
+                PlaceRing(s, hand, shape);
+            }
+            if (Mathf.Abs(look - s.FillFraction) > 0.002f)
+            {
+                s.FillFraction = look;
+                var points = GaugeRule.RingPoints(look, RingSegments);
                 s.Fill.positionCount = points;
                 for (var i = 0; i < points; i++)
                 {
-                    s.Fill.SetPosition(i, RingPoint(GaugeRule.RingAngle(i, fraction, RingSegments), shape.Radius));
+                    s.Fill.SetPosition(i, RingPoint(GaugeRule.RingAngle(i, look, RingSegments), shape.Radius));
                 }
             }
-            SetColour(s.Fill, line);
-            SetColour(s.Track, new Color(line.r, line.g, line.b, line.a * TrackAlpha));
+            s.Ring.LineColours[0] = line;
+            s.Ring.LineColours[1] = new Color(line.r, line.g, line.b, line.a * TrackAlpha);
+            s.Ring.Fade.Update(true, dt);
         }
 
         /// <summary>The hand bone's -X points along the fingers (RagdollHand.PointDir), so the wrist is at +X; the ring lies in its YZ plane.</summary>
-        private static GameObject NewRingRoot(RagdollHand hand, GaugeRingShape shape)
+        private static void PlaceRing(HandSide s, RagdollHand hand, GaugeRingShape shape)
         {
-            var root = new GameObject("DMCS Adrenaline Ring");
-            root.transform.SetParent(hand.transform, false);
+            var root = s.Ring.Go.transform;
             var scale = hand.transform.lossyScale.x;
             var unscale = Mathf.Abs(scale) > 1e-4f ? 1f / scale : 1f;
-            root.transform.localScale = Vector3.one * unscale;
+            root.localScale = Vector3.one * unscale;
             var centre = GaugeRule.RingCentre(shape.Distance, shape.PalmOffset, shape.ThumbOffset, hand.side == Side.Right);
-            root.transform.localPosition = new Vector3(centre.X, centre.Y, centre.Z) * unscale;
+            root.localPosition = new Vector3(centre.X, centre.Y, centre.Z) * unscale;
+            s.Track.widthMultiplier = shape.Width;
+            s.Track.positionCount = RingSegments;
+            for (var i = 0; i < RingSegments; i++)
+            {
+                s.Track.SetPosition(i, RingPoint(i * 360f / RingSegments, shape.Radius));
+            }
+            s.Fill.widthMultiplier = shape.Width * 1.6f;
+            s.Shape = shape;
+            // The arc follows the new radius.
+            s.FillFraction = -1f;
             Dmcs.Log.Debug(Channel, "display: ring on the " + hand.side + " hand: distance " + Cm(shape.Distance) + ", radius " + Cm(shape.Radius) + ", line " + Cm(shape.Width)
                 + ", palm offset " + Cm(shape.PalmOffset) + ", thumb offset " + Cm(shape.ThumbOffset));
-            return root;
         }
 
         private static Vector3 RingPoint(float degrees, float radius)
@@ -297,47 +476,51 @@ namespace DMCS
 
         private static string Cm(float metres) => (metres * 100f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " cm";
 
-        private static void UpdateHandGlow(HandSide s, RagdollHand hand, Color glow, Camera camera)
+        private static void UpdateHandGlow(HandSide s, RagdollHand hand, Color glow, float dt)
         {
+            if (s.HandGlow != null && (!HandGlowBuildsUp || !s.HandGlow.Alive || s.GlowHand != hand.transform))
+            {
+                Retire(s.HandGlow);
+                s.HandGlow = null;
+                s.GlowHand = null;
+            }
             if (!HandGlowBuildsUp)
             {
-                Destroy(ref s.HandGlow);
                 return;
             }
-            if (s.HandGlow == null || s.HandGlow.transform.parent != hand.transform)
+            if (s.HandGlow == null)
             {
-                Destroy(ref s.HandGlow);
-                s.HandGlow = NewSprite(hand.transform, hand.transform.position, HandGlowSize, out s.HandGlowRenderer);
+                var go = NewSprite(hand.transform, hand.transform.position, HandGlowSize, out var renderer);
+                s.HandGlow = new Element(go, s.HandGlowName) { Quad = renderer };
+                s.GlowHand = hand.transform;
             }
-            Face(s.HandGlow.transform, camera);
-            SetColour(s.HandGlowRenderer, glow);
+            s.HandGlow.QuadColour = glow;
+            s.HandGlow.Fade.Update(true, dt);
         }
 
-        private static void UpdateWeaponGlow(HandSide s, RagdollHand hand, Item weapon, Color glow, Camera camera)
+        private static void UpdateWeaponGlow(HandSide s, Item weapon, Color glow, float dt)
         {
+            if (s.WeaponGlow != null && (weapon == null || s.Weapon != weapon || !s.WeaponGlow.Alive))
+            {
+                Retire(s.WeaponGlow);
+                s.WeaponGlow = null;
+                s.Weapon = null;
+            }
             if (weapon == null)
             {
-                Destroy(ref s.WeaponGlow);
-                s.Weapon = null;
                 return;
             }
-            if (s.Weapon != weapon || s.WeaponGlow == null)
+            if (s.WeaponGlow == null)
             {
-                Destroy(ref s.WeaponGlow);
-                s.Blade = null;
-                s.HeadGlowRenderer = null;
+                s.WeaponGlow = NewWeaponGlow(s.WeaponGlowName, weapon);
                 s.Weapon = weapon;
-                s.WeaponGlow = NewWeaponGlow(s, weapon);
             }
-            if (s.Blade != null)
+            for (var i = 0; i < s.WeaponGlow.LineColours.Count; i++)
             {
-                SetColour(s.Blade, glow);
+                s.WeaponGlow.LineColours[i] = glow;
             }
-            else if (s.HeadGlowRenderer != null)
-            {
-                Face(s.HeadGlowRenderer.transform, camera);
-                SetColour(s.HeadGlowRenderer, glow);
-            }
+            s.WeaponGlow.QuadColour = glow;
+            s.WeaponGlow.Fade.Update(true, dt);
         }
 
         /// <summary>
@@ -349,10 +532,11 @@ namespace DMCS
         /// furthest damager, which is empty while that collider is off, the line pointed off the blade: one katana gave
         /// 0.12 to 0.74 m.)
         /// </summary>
-        private static GameObject NewWeaponGlow(HandSide s, Item weapon)
+        private static Element NewWeaponGlow(string name, Item weapon)
         {
             var root = new GameObject("DMCS Adrenaline Weapon Glow");
             root.transform.SetParent(weapon.transform, false);
+            var element = new Element(root, name);
             var edge = ClashOfMight.BladeColliders(weapon);
             var what = "nothing (no damager)";
             var axis = -1;
@@ -369,10 +553,12 @@ namespace DMCS
                 var to = from;
                 from[axis] = min[axis];
                 to[axis] = max[axis];
-                s.Blade = NewLine(root.transform, "Edge", BladeGlowWidth, false);
-                s.Blade.positionCount = 2;
-                s.Blade.SetPosition(0, from);
-                s.Blade.SetPosition(1, to);
+                var blade = NewLine(root.transform, "Edge", BladeGlowWidth, false);
+                blade.positionCount = 2;
+                blade.SetPosition(0, from);
+                blade.SetPosition(1, to);
+                element.Lines.Add(blade);
+                element.LineColours.Add(Color.clear);
                 what = "edge " + (max[axis] - min[axis]).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " m along its " + "xyz"[axis];
             }
             else
@@ -387,12 +573,13 @@ namespace DMCS
                         centre += corner;
                         n++;
                     }
-                    NewSprite(root.transform, centre / n, HeadGlowSize, out s.HeadGlowRenderer);
+                    NewSprite(root.transform, centre / n, HeadGlowSize, out var head);
+                    element.Quad = head;
                     what = "head (no edge)";
                 }
             }
             Dmcs.Log.Debug(Channel, "display: weapon glow on " + (weapon.data != null ? weapon.data.id : weapon.name) + ": " + what);
-            return root;
+            return element;
         }
 
         /// <summary>The box around the colliders' own corners, in <paramref name="space"/>'s local coordinates.</summary>
