@@ -272,6 +272,10 @@ namespace DMCS
 
         public static void Update()
         {
+            if (_shoutPicked >= 0)
+            {
+                TryShout(ShoutClips(out _));
+            }
             var now = Time.unscaledTime;
             if (_timeOwned && now >= _timeEndsAt)
             {
@@ -624,35 +628,93 @@ namespace DMCS
         private static readonly int AttackMeleeHash = Animator.StringToHash("attackmelee");
         private static GameObject _shoutHost;
         private static AudioSource _shout;
+        private static int _shoutPicked = -1;
+        private static float _shoutSince = float.NegativeInfinity;
+
+        /// <summary>The player's attack shouts (their voice's "attackmelee" dialog), or null.</summary>
+        private static System.Collections.Generic.List<AudioClip> ShoutClips(out string voice)
+        {
+            voice = null;
+            var speak = CurrentPlayer.Body?.brain?.instance?.GetModule<BrainModuleSpeak>(false);
+            if (speak == null || speak.voiceData == null)
+            {
+                return null;
+            }
+            voice = speak.voiceData.id;
+            return speak.voiceData.TryGetDialog(AttackMeleeHash, out var dialog) ? dialog?.audioContainer?.sounds : null;
+        }
 
         /// <summary>
-        /// The battle cry: one of the attack shouts of the player's own voice (its "attackmelee" dialog), played on DMCS's
-        /// own 2D source. Headset runs 2026-11-30 and 2026-12-01: the game's BrainModuleSpeak.Play reported Success on
-        /// all 14 criticals and Nadi heard none ("kommt gar kein battle cry vom player"). The game plays a voice as a 3D
-        /// sound on the jaw through the Voice mixer group, and the critical's slow-motion starts in the same frame with
-        /// the game's slow-motion mixer snapshot (TimeManager.SetSlowMotion). Which of those swallowed it is not measured;
-        /// played here outside the mixer and at the listener it does not depend on either.
+        /// The meter is full: the player's attack shouts start loading now, so the critical's cry has one ready (headset
+        /// run 2026-12-01: 18 of 20 cries were played while their clip was still loading, and none was heard).
+        /// </summary>
+        public static void PrepareBattleCry()
+        {
+            if (!BattleCry)
+            {
+                return;
+            }
+            var clips = ShoutClips(out _);
+            if (clips == null)
+            {
+                return;
+            }
+            var started = 0;
+            foreach (var clip in clips)
+            {
+                if (clip != null && clip.loadState == AudioDataLoadState.Unloaded)
+                {
+                    clip.LoadAudioData();
+                    started++;
+                }
+            }
+            if (started > 0)
+            {
+                Dmcs.Log.Debug(Channel, "battle cry: loading " + started + " of " + clips.Count + " shouts");
+            }
+        }
+
+        /// <summary>
+        /// The battle cry: one of the attack shouts of the player's own voice, played on DMCS's own 2D source (the game's
+        /// voice playback reported Success on all 14 criticals of the runs of 2026-11-30 and 2026-12-01 and none was
+        /// heard: a 3D sound on the jaw through the Voice mixer, with the slow-motion snapshot starting in the same
+        /// frame). A loaded clip plays at once; if none is loaded yet the cry waits for one, at most BattleCryRule.MaxWait.
         /// </summary>
         private static void Shout()
         {
-            var player = CurrentPlayer.Body;
-            var speak = player?.brain?.instance?.GetModule<BrainModuleSpeak>(false);
-            if (speak == null || speak.voiceData == null)
+            var clips = ShoutClips(out var voice);
+            if (clips == null || clips.Count == 0)
             {
-                Dmcs.Log.Debug(Channel, "battle cry: the player has no voice");
+                Dmcs.Log.Debug(Channel, "battle cry: the player has no attack shout" + (voice != null ? " (" + voice + ")" : string.Empty));
                 return;
             }
-            if (!speak.voiceData.TryGetDialog(AttackMeleeHash, out var dialog) || dialog?.audioContainer == null)
+            PrepareBattleCry();
+            _shoutPicked = UnityEngine.Random.Range(0, clips.Count);
+            _shoutSince = Time.unscaledTime;
+            TryShout(clips);
+        }
+
+        /// <summary>Plays the waiting cry if a shout is loaded; gives it up after BattleCryRule.MaxWait.</summary>
+        private static void TryShout(System.Collections.Generic.List<AudioClip> clips)
+        {
+            if (_shoutPicked < 0 || clips == null)
             {
-                Dmcs.Log.Debug(Channel, "battle cry: the player's voice " + speak.voiceData.id + " has no attack shout");
                 return;
             }
-            var clip = dialog.audioContainer.PickAudioClip();
-            if (clip == null)
+            var loaded = clips.Select(c => c != null && c.loadState == AudioDataLoadState.Loaded).ToArray();
+            var index = BattleCryRule.Pick(loaded, _shoutPicked);
+            if (index < 0)
             {
-                Dmcs.Log.Debug(Channel, "battle cry: no clip in " + dialog.audioGroupAddress);
+                if (!BattleCryRule.StillWaits(_shoutSince, Time.unscaledTime))
+                {
+                    Dmcs.Log.Debug(Channel, "battle cry: no shout loaded within " + BattleCryRule.MaxWait.ToString("0.0", CultureInfo.InvariantCulture) + " s, none");
+                    _shoutPicked = -1;
+                }
                 return;
             }
+            var waited = Time.unscaledTime - _shoutSince;
+            _shoutPicked = -1;
+            var clip = clips[index];
             if (_shout == null)
             {
                 _shoutHost = new GameObject("DMCS Battle Cry");
@@ -662,16 +724,14 @@ namespace DMCS
                 _shout.playOnAwake = false;
                 _shout.loop = false;
             }
-            if (clip.loadState == AudioDataLoadState.Unloaded)
-            {
-                clip.LoadAudioData();
-            }
             _shout.Stop();
             _shout.clip = clip;
             _shout.volume = 1f;
             _shout.pitch = 1f;
             _shout.Play();
-            Dmcs.Log.Debug(Channel, "battle cry: " + clip.name + " (" + speak.voiceData.id + ", " + clip.length.ToString("0.00", CultureInfo.InvariantCulture) + " s, load " + clip.loadState + ") on DMCS's own source");
+            Dmcs.Log.Debug(Channel, "battle cry: " + clip.name + " (" + clip.length.ToString("0.00", CultureInfo.InvariantCulture) + " s"
+                + (waited > 0.001f ? ", after " + waited.ToString("0.00", CultureInfo.InvariantCulture) + " s of loading" : string.Empty)
+                + ") on DMCS's own source, playing " + _shout.isPlaying);
         }
 
         /// <summary>

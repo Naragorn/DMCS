@@ -621,6 +621,7 @@ namespace DMCS
                 Kneel.WindowOpened(Time.unscaledTime);
                 Dmcs.Log.Debug(Channel, "meter full: window open for " + WindowDuration.ToString("0", CultureInfo.InvariantCulture) + " s");
                 AdrenalineSignals.WindowOpened();
+                AdrenalineCritical.PrepareBattleCry();
             }
             return true;
         }
