@@ -37,6 +37,7 @@ namespace DMCS
             Parry.Start();
             Finisher.Start();
             SkillGate.Start();
+            SoundSniffer.Start();
             FrameWatch.Start(LoadedMod);
             Dmcs.Log.Debug("Script", "ScriptEnable");
         }
@@ -52,6 +53,7 @@ namespace DMCS
             Parry.Stop();
             Finisher.Stop();
             SkillGate.Stop();
+            SoundSniffer.Stop();
             FrameWatch.Stop();
             Dmcs.Log.Debug("Script", "ScriptDisable");
         }
@@ -66,6 +68,7 @@ namespace DMCS
             ClashOfMight.Stop();
             Parry.Stop();
             Finisher.Stop();
+            SoundSniffer.Stop();
             SkillGate.Stop();
             FrameWatch.Stop();
             Dmcs.Log.Debug("Script", "ScriptUnload");
@@ -81,6 +84,7 @@ namespace DMCS
             Adrenaline.Update();
             ClashOfMight.Update();
             Parry.Update();
+            SoundSniffer.Update();
             HitInfo.EndFrame();
         }
 
