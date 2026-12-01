@@ -10,7 +10,8 @@ public class ClashModeTests
     [Fact]
     public void Default_IsSimple_AndTheListIsOffSimpleOn()
     {
-        Assert.Equal(ClashModes.Simple, ClashModes.Default);
+        // Nadi 2026-12-01, after the headset run: "standard wird ..."
+        Assert.Equal(ClashModes.On, ClashModes.Default);
         Assert.Equal(new[] { "Off", "Simple", "On" }, ClashModes.All);
     }
 
@@ -18,8 +19,9 @@ public class ClashModeTests
     [InlineData("Off", false, false)]
     [InlineData("Simple", true, false)]
     [InlineData("On", true, true)]
-    [InlineData("whatever", true, false)]
-    [InlineData(null, true, false)]
+    // An unknown value is the default, On since 2026-12-01.
+    [InlineData("whatever", true, true)]
+    [InlineData(null, true, true)]
     public void Mode_DecidesActiveAndLock(string mode, bool active, bool locks)
     {
         Assert.Equal(active, ClashModes.IsActive(mode));
@@ -52,7 +54,8 @@ public class ClashModeTests
         Assert.Equal(20f, ClashFightSettings.LoseDamage.Default);
         Assert.Equal(ClashLoseOutcomes.DisarmAndHit, ClashFightSettings.DefaultLoseOutcome);
         // 2026-11-22: a forward win no longer disarms by default; a sideways win always does (Clash Side Push).
-        Assert.False(ClashFightSettings.DefaultWinDisarms);
+        // Nadi 2026-12-01, after the headset run: "standard wird ..."
+        Assert.True(ClashFightSettings.DefaultWinDisarms);
         Assert.True(ClashFightSettings.DefaultSidePush);
         Assert.True(ClashFightSettings.DefaultScalesWithHeight);
         Assert.True(ClashFightSettings.DefaultScalesWithGender);

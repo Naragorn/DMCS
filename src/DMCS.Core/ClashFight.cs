@@ -13,7 +13,8 @@ namespace DMCS.Core
         public const string Simple = "Simple";
 
         public const string ModeName = "Clash of Might Mode";
-        public const string Default = Simple;
+        /// <summary>Nadi 2026-12-01: On (was Simple).</summary>
+        public const string Default = On;
 
         public static readonly string[] All = { Off, Simple, On };
 
@@ -79,7 +80,8 @@ namespace DMCS.Core
         /// A forward win disarms too. Off since 2026-11-22: a sideways win always disarms, so the push direction decides
         /// (forward: the enemy staggers or kneels; sideways: its sword flies to that side).
         /// </summary>
-        public const bool DefaultWinDisarms = false;
+        /// <summary>Nadi 2026-12-01: on (was off).</summary>
+        public const bool DefaultWinDisarms = true;
         public const bool DefaultDarkMessiahSounds = false;
         public const string DefaultLoseOutcome = ClashLoseOutcomes.DisarmAndHit;
 

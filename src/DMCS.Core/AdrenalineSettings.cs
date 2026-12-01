@@ -19,7 +19,8 @@ namespace DMCS.Core
 
         /// <summary>Seconds the full meter waits for the critical (real time).</summary>
         /// <summary>Seconds the full meter waits for the critical (headset 2026-11-22: 6 s was too short; 12 s is a guess).</summary>
-        public static readonly SliderSpec WindowDuration = new SliderSpec(WindowDurationName, 2f, 30f, 1f, 12f);
+        /// <summary>Seconds the window stays open. Nadi 2026-12-01: 16 (was 12).</summary>
+        public static readonly SliderSpec WindowDuration = new SliderSpec(WindowDurationName, 2f, 30f, 1f, 16f);
 
         /// <summary>Points per second a filling meter loses; 0 = never drains.</summary>
         public static readonly SliderSpec DecayPerSecond = new SliderSpec(DecayPerSecondName, 0f, 20f, 0.5f, 2f);
@@ -60,8 +61,8 @@ namespace DMCS.Core
         /// <summary>Damage taken takes "Per Damage Taken" points off instead of adding them.</summary>
         public const bool DefaultDamageTakenLowers = true;
 
-        /// <summary>Off for now (user, 2026-11-16: off while testing).</summary>
-        public const bool DefaultDecayEnabled = false;
+        /// <summary>On since Nadi 2026-12-01 (off from 2026-11-16 while testing).</summary>
+        public const bool DefaultDecayEnabled = true;
 
         public const string CriticalTimeModeName = "Critical Time Mode";
         public const string HyperfocusScaleName = "Critical Hyperfocus Time Scale";
@@ -84,7 +85,8 @@ namespace DMCS.Core
 
         public const string DefaultTimeMode = CriticalTimeModes.Hyperfocus;
         public const bool DefaultNeedsHardSwing = true;
-        public const bool DefaultRangedCounts = false;
+        /// <summary>Thrown weapons and spells can be the critical too: Nadi 2026-12-01 (was off).</summary>
+        public const bool DefaultRangedCounts = true;
         public const bool DefaultKills = true;
         public const bool DefaultDismember = true;
 

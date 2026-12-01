@@ -168,7 +168,8 @@ public class AdrenalineGaugeTests
     [Fact]
     public void Defaults()
     {
-        Assert.Equal(GaugeSettings.RingWeaponHand, GaugeSettings.DefaultRing);
+        // Nadi 2026-12-01, after the headset run: "standard wird ..."
+        Assert.Equal(GaugeSettings.RingRight, GaugeSettings.DefaultRing);
         Assert.False(GaugeSettings.DefaultHandGlow);
         Assert.True(GaugeSettings.DefaultWeaponGlow);
         Assert.True(GaugeSettings.DefaultHeartbeatBuildUp);

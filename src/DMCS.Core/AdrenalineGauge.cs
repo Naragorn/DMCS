@@ -19,7 +19,8 @@ namespace DMCS.Core
 
         public static readonly string[] RingChoices = { RingOff, RingWeaponHand, RingLeft, RingRight, RingBoth };
 
-        public const string DefaultRing = RingWeaponHand;
+        /// <summary>Nadi 2026-12-01: Right (was Weapon Hand).</summary>
+        public const string DefaultRing = RingRight;
 
         /// <summary>Off by default: it sits where the ring is and where the weapon glow starts.</summary>
         public const bool DefaultHandGlow = false;

@@ -205,7 +205,7 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 
 | Option | Default | Range | What it does |
 |---|---|---|---|
-| Clash of Might Mode | Simple | Off, Simple, On | Simple: a block of the flashing blade knocks the enemy's sword away. On: the blades lock and you push over a few rounds |
+| Clash of Might Mode | On | Off, Simple, On | Simple: a block of the flashing blade knocks the enemy's sword away. On: the blades lock and you push over a few rounds |
 | Clash Only Swords | on | | Only enemies with a sword flash; off: any blade that cuts |
 | Clash Min Wind Up | 0.45 s | 0.2–0.8 s | How long an enemy must wind up for its swing to flash |
 | Clash Slow Motion | on | | Time slows when your blade is ready to block a flashing swing |
@@ -222,7 +222,7 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 | Clash Max Rounds | 5 | 1–10 | Most rounds of a lock |
 | Clash Fewer Rounds Against Weaker | 1 | 0–5 | Rounds fewer against a smaller or female enemy (at least one stays) |
 | Clash Side Push | on | | Pushing to your right or left counts too; a lock won mostly sideways always knocks the enemy's sword to that side |
-| Clash Win Disarms | off | | A lock won pushing forward knocks the enemy's sword away too |
+| Clash Win Disarms | on | | A lock won pushing forward knocks the enemy's sword away too |
 | Clash Win Kneel Chance | 25 % | 0–100 % | Chance a beaten enemy kneels for an execution instead of staggering |
 | Clash Lose Outcome | Disarm + Hit | Disarm + Hit, Disarm, Hit, None | What a lost lock costs you |
 | Clash Lose Damage | 20 | 0–100 | Health the hit costs (you have 100) |
@@ -269,8 +269,8 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 | Option | Default | Range | What it does |
 |---|---|---|---|
 | Enabled | on | | The meter and everything below |
-| Adrenaline Window | 12 s | 2–30 s | How long a full meter waits for your critical |
-| Adrenaline Decay | off | | The meter drains over time |
+| Adrenaline Window | 16 s | 2–30 s | How long a full meter waits for your critical |
+| Adrenaline Decay | on | | The meter drains over time |
 | Adrenaline Decay Per Second | 2 | 0–20 | How fast it drains |
 | Adrenaline Decay Delay | 0 s | 0–30 s | Seconds after the last gain before it drains |
 | Damage Taken Lowers Adrenaline | on | | Hits you take drain instead of fill |
@@ -279,7 +279,7 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 | Critical Slow Time Duration | 3 s | 0.5–10 s | How long Slow Time lasts |
 | Critical Needs Hard Swing | on | | Only a hard hit is the critical |
 | Critical Min Swing Speed | 4.5 m/s | 0–10 m/s | How hard "hard" is |
-| Critical Thrown And Spells | off | | Thrown weapons and spells can be the critical |
+| Critical Thrown And Spells | on | | Thrown weapons and spells can be the critical |
 | Critical Kills | on | | The critical always kills |
 | Critical Dismember | on | | A critical with a cutting edge cuts off the hit head, arm or leg (a hit on the hand takes the forearm). Maces, pommels, stabs, fists and kicks kill without a cut |
 | Critical Dismember Chance | 100 % | 0–100 % | Chance that such a critical cuts something off. Lower it for fewer severed limbs |
@@ -302,7 +302,7 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 | Adrenaline Vignette Intensity | 1 | 0–1 | Brightness |
 | Adrenaline Vignette Size | 50° | 30–70° | Smaller = further into view |
 | Adrenaline Vignette Flare | on | | The streaks flare up on the critical |
-| Adrenaline Wrist Ring | Weapon Hand | Off, Weapon Hand, Left, Right, Both | A ring around your wrist shows the meter while it fills: it fills like a clock and pulses when full |
+| Adrenaline Wrist Ring | Right | Off, Weapon Hand, Left, Right, Both | A ring around your wrist shows the meter while it fills: it fills like a clock and pulses when full |
 | Adrenaline Weapon Glow Builds Up | on | | Your weapon glows more and more as the meter fills (along its edge; a mace at its head) |
 | Adrenaline Hand Glow Builds Up | off | | Your hands glow more and more as the meter fills |
 | Adrenaline Heartbeat Builds Up | on | | From half full on you hear your heartbeat, louder and faster as the meter fills |

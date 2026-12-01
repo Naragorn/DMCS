@@ -309,7 +309,8 @@ public class AdrenalineSettingsTests
     {
         Assert.Equal(100f, AdrenalineSettings.MeterMax.Default);
         // Headset 2026-11-22: "6 s ist zu wenig". 12 s is a guess.
-        Assert.Equal(12f, AdrenalineSettings.WindowDuration.Default);
+        // Nadi 2026-12-01, after the headset run: "standard wird ..."
+        Assert.Equal(16f, AdrenalineSettings.WindowDuration.Default);
         Assert.Equal(2f, AdrenalineSettings.DecayPerSecond.Default);
         Assert.Equal(0f, AdrenalineSettings.DecayDelay.Default);
     }
@@ -393,7 +394,8 @@ public class AdrenalineLoseTests
     public void NewDefaults_DamageLowers_DecayOff()
     {
         Assert.True(AdrenalineSettings.DefaultDamageTakenLowers);
-        Assert.False(AdrenalineSettings.DefaultDecayEnabled);
+        // Nadi 2026-12-01, after the headset run: "standard wird ..."
+        Assert.True(AdrenalineSettings.DefaultDecayEnabled);
     }
 }
 
@@ -544,7 +546,8 @@ public class CriticalTimeModeTests
     public void CriticalToggleDefaults_MatchTheSpec()
     {
         Assert.True(AdrenalineSettings.DefaultNeedsHardSwing);
-        Assert.False(AdrenalineSettings.DefaultRangedCounts);
+        // Nadi 2026-12-01, after the headset run: "standard wird ..."
+        Assert.True(AdrenalineSettings.DefaultRangedCounts);
         Assert.True(AdrenalineSettings.DefaultKills);
         Assert.True(AdrenalineSettings.DefaultBattleCry);
         Assert.True(AdrenalineSettings.DefaultChestStabKneels);
