@@ -42,7 +42,7 @@ With the default settings:
   - A one-handed block, or a blow that lands on your hilt or handle, is a normal parry.
 - **Adrenaline:** the meter fills as you fight: hits, blocks, staggers, disarms, dodges, catching a knocked-away weapon
   in the air, and clash wins. Hits you take drain it. When it is full, you hear a roar and the screen edges turn red.
-  - Your next hard hit, at 3 m/s or faster, is a fatality: slow motion, the hit limb comes off, the enemy dies.
+  - Your next hard hit, at 4.5 m/s or faster, is a fatality: slow motion, the hit limb comes off, the enemy dies.
   - Land no hard hit for 2 s, or only 2 light hits, and an enemy near you (within 3 m) kneels. Hit it to execute it.
 - **Adrenaline Magic:** with a full meter, hit an enemy with a spell. Fire burns it up and sets enemies near it on
   fire. Lightning jumps to nearby enemies. Gravity flings everyone around you away. Telekinesis lets you grab an enemy

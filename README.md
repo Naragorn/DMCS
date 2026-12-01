@@ -278,10 +278,11 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 | Critical Hyperfocus Duration | 3 s | 0.5–10 s | How long Hyperfocus lasts |
 | Critical Slow Time Duration | 3 s | 0.5–10 s | How long Slow Time lasts |
 | Critical Needs Hard Swing | on | | Only a hard hit is the critical |
-| Critical Min Swing Speed | 3 m/s | 0–10 m/s | How hard "hard" is |
+| Critical Min Swing Speed | 4.5 m/s | 0–10 m/s | How hard "hard" is |
 | Critical Thrown And Spells | off | | Thrown weapons and spells can be the critical |
 | Critical Kills | on | | The critical always kills |
 | Critical Dismember | on | | A critical with a cutting edge cuts off the hit head, arm or leg (a hit on the hand takes the forearm). Maces, pommels, stabs, fists and kicks kill without a cut |
+| Critical Dismember Chance | 100 % | 0–100 % | Chance that such a critical cuts something off. Lower it for fewer severed limbs |
 | Critical Battle Cry | on | | You shout on the critical |
 | Chest Stab Kneels | on | | A critical chest stab makes the enemy kneel and die |
 | Kneel And Execution | on | | A full meter without hard hits makes the enemy kneel |

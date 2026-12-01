@@ -194,6 +194,7 @@ namespace DMCS
                     UpdateSide(Right, right, hands.Right, rightItem, look, line, glow, dt);
                     // One weapon in both hands glows once.
                     UpdateSide(Left, left, hands.Left, leftItem == rightItem ? null : leftItem, look, line, glow, dt);
+                    LogWhatGlowsWhenFull(leftItem, rightItem);
                 }
                 FadeLeaving(dt);
                 Paint(Right, camera);
@@ -382,6 +383,35 @@ namespace DMCS
         }
 
         private static Color Faded(Color c, float factor) => new Color(c.r, c.g, c.b, c.a * factor);
+
+        private static string _fullState;
+
+        /// <summary>
+        /// While the meter is full: one line each time what glows changes (Nadi 2026-12-01: "volles adrenaline aber das
+        /// schwert leuchtet nicht", a few times; the log of that run could not show which weapon glowed when).
+        /// </summary>
+        private static void LogWhatGlowsWhenFull(Item leftItem, Item rightItem)
+        {
+            if (!Display.Ready)
+            {
+                _fullState = null;
+                return;
+            }
+            var state = "right hand " + Held(rightItem) + " (glow " + Glows(Right) + "), left hand " + Held(leftItem) + " (glow " + Glows(Left) + ")";
+            if (state == _fullState)
+            {
+                return;
+            }
+            _fullState = state;
+            Dmcs.Log.Debug(Channel, "display at full: " + state);
+        }
+
+        private static string Held(Item item) => item == null ? "empty" : (item.data != null ? item.data.id : item.name);
+
+        private static string Glows(HandSide s) =>
+            !WeaponGlowBuildsUp ? "off in the menu"
+            : s.WeaponGlow == null || !s.WeaponGlow.Alive ? "none"
+            : s.WeaponGlow.Lines.Count > 0 ? "edge line" : s.WeaponGlow.Quad != null ? "head light" : "nothing to draw";
 
         private static void UpdateSide(HandSide s, RagdollHand hand, bool ring, Item weapon, float look, Color line, Color glow, float dt)
         {

@@ -125,6 +125,9 @@ namespace DMCS.Core
         /// </summary>
         public static bool Cuts(bool dismember, bool hasPart, bool slash, bool bluntByEdge) => dismember && hasPart && (slash || bluntByEdge);
 
+        /// <summary>A critical that may cut does by its chance: <paramref name="roll"/> in [0, 1) under the percent.</summary>
+        public static bool CutRolls(int chancePercent, float roll) => roll * 100f < chancePercent;
+
         /// <summary>The hit was Blunt and the weapon part that touched is one of its slash damagers' colliders.</summary>
         public static bool BluntByEdge(bool blunt, bool touchesEdge) => blunt && touchesEdge;
 

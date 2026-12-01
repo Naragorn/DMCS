@@ -581,7 +581,9 @@ public class FinishRuleTests
     [Fact]
     public void ConfirmedDefaults()
     {
-        Assert.Equal(3f, AdrenalineSettings.MinSwingSpeed.Default);
+        // Nadi 2026-12-01: set to 4.5 in the headset, "das soll default werden" (was 3).
+        Assert.Equal(4.5f, AdrenalineSettings.MinSwingSpeed.Default);
+        Assert.Equal(100, AdrenalineSettings.DefaultDismemberChance);
         Assert.Equal(5f, AdrenalineSettings.ExecutionWindow.Default);
     }
 }

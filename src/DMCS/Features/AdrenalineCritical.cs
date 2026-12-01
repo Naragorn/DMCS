@@ -81,6 +81,10 @@ namespace DMCS
         [ModOption(name = AdrenalineSettings.DismemberName, tooltip = "A critical with a cutting edge (a slash) cuts off the hit head, arm or leg (where the game allows it). Blunt hits, stabs, fists and kicks kill without a cut.", category = DmcsCategories.Adrenaline, categoryOrder = DmcsCategories.AdrenalineOrder, order = 26)]
         public static bool Dismember { get; set; } = AdrenalineSettings.DefaultDismember;
 
+        [ModOption(name = AdrenalineSettings.DismemberChanceName, tooltip = "Chance (%) that a critical with a cutting edge cuts something off. Lower it for fewer severed limbs.", valueSourceName = nameof(DismemberChanceValues), category = DmcsCategories.Adrenaline, categoryOrder = DmcsCategories.AdrenalineOrder, order = 27)]
+        [ModOptionSlider]
+        public static int DismemberChance { get; set; } = AdrenalineSettings.DefaultDismemberChance;
+
         [ModOption(name = AdrenalineSettings.KnockbackName, tooltip = "How hard (m/s) the critical throws the enemy along the hit. 0 = no throw.", valueSourceName = nameof(KnockbackValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.AdrenalineOrder * 100 + 27)]
         [ModOptionSlider]
         public static float Knockback { get; set; } = AdrenalineSettings.Knockback.Default;
@@ -125,6 +129,8 @@ namespace DMCS
 
         public static ModOptionInt[] KneelDeathChanceValues() =>
             DisarmStrikeSettings.ChanceValues().Select(v => new ModOptionInt(v.ToString(CultureInfo.InvariantCulture) + " %", v)).ToArray();
+
+        public static ModOptionInt[] DismemberChanceValues() => KneelDeathChanceValues();
 
         public static ModOptionString[] TimeModeValues() => CriticalTimeModes.Names.Select(n => new ModOptionString(n, null, n)).ToArray();
 
@@ -203,7 +209,13 @@ namespace DMCS
             var touched = "no weapon";
             var edge = weapon != null && ClashOfMight.Touching(hit, weapon, out touched);
             var bluntByEdge = CriticalRule.BluntByEdge(type == DamageType.Blunt, edge);
-            if (CriticalRule.Cuts(Dismember, part != null, type == DamageType.Slash, bluntByEdge))
+            var mayCut = CriticalRule.Cuts(Dismember, part != null, type == DamageType.Slash, bluntByEdge);
+            var roll = (float)Dice.NextDouble();
+            if (mayCut && !CriticalRule.CutRolls(DismemberChance, roll))
+            {
+                Dmcs.Log.Debug(Channel, "no cut (Critical Dismember Chance " + DismemberChance + " %, rolled " + Mathf.RoundToInt(roll * 100f) + ")");
+            }
+            else if (mayCut)
             {
                 var cut = Cut(part, out var where);
                 Dmcs.Log.Debug(Channel, cut
@@ -609,23 +621,57 @@ namespace DMCS
                 ? hit.impactVelocity.normalized
                 : (target.transform.position - Player.local.transform.position).normalized;
 
+        private static readonly int AttackMeleeHash = Animator.StringToHash("attackmelee");
+        private static GameObject _shoutHost;
+        private static AudioSource _shout;
+
+        /// <summary>
+        /// The battle cry: one of the attack shouts of the player's own voice (its "attackmelee" dialog), played on DMCS's
+        /// own 2D source. Headset runs 2026-11-30 and 2026-12-01: the game's BrainModuleSpeak.Play reported Success on
+        /// all 14 criticals and Nadi heard none ("kommt gar kein battle cry vom player"). The game plays a voice as a 3D
+        /// sound on the jaw through the Voice mixer group, and the critical's slow-motion starts in the same frame with
+        /// the game's slow-motion mixer snapshot (TimeManager.SetSlowMotion). Which of those swallowed it is not measured;
+        /// played here outside the mixer and at the listener it does not depend on either.
+        /// </summary>
         private static void Shout()
         {
             var player = CurrentPlayer.Body;
             var speak = player?.brain?.instance?.GetModule<BrainModuleSpeak>(false);
-            if (speak == null)
+            if (speak == null || speak.voiceData == null)
             {
-                Dmcs.Log.Debug(Channel, "battle cry: the player has no voice module");
+                Dmcs.Log.Debug(Channel, "battle cry: the player has no voice");
                 return;
             }
-            BrainModuleSpeak.TrySpeak report = null;
-            report = (abnormal, hash, dialog, clip, clipHash, status) =>
+            if (!speak.voiceData.TryGetDialog(AttackMeleeHash, out var dialog) || dialog?.audioContainer == null)
             {
-                speak.OnTrySpeak -= report;
-                Dmcs.Log.Debug(Channel, "battle cry: " + status + (clip != null ? " (" + clip.name + ")" : ""));
-            };
-            speak.OnTrySpeak += report;
-            speak.Play("attackmelee", false, false);
+                Dmcs.Log.Debug(Channel, "battle cry: the player's voice " + speak.voiceData.id + " has no attack shout");
+                return;
+            }
+            var clip = dialog.audioContainer.PickAudioClip();
+            if (clip == null)
+            {
+                Dmcs.Log.Debug(Channel, "battle cry: no clip in " + dialog.audioGroupAddress);
+                return;
+            }
+            if (_shout == null)
+            {
+                _shoutHost = new GameObject("DMCS Battle Cry");
+                UnityEngine.Object.DontDestroyOnLoad(_shoutHost);
+                _shout = _shoutHost.AddComponent<AudioSource>();
+                _shout.spatialBlend = 0f;
+                _shout.playOnAwake = false;
+                _shout.loop = false;
+            }
+            if (clip.loadState == AudioDataLoadState.Unloaded)
+            {
+                clip.LoadAudioData();
+            }
+            _shout.Stop();
+            _shout.clip = clip;
+            _shout.volume = 1f;
+            _shout.pitch = 1f;
+            _shout.Play();
+            Dmcs.Log.Debug(Channel, "battle cry: " + clip.name + " (" + speak.voiceData.id + ", " + clip.length.ToString("0.00", CultureInfo.InvariantCulture) + " s, load " + clip.loadState + ") on DMCS's own source");
         }
 
         /// <summary>

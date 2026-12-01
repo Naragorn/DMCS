@@ -352,6 +352,7 @@ public class ModOptionMetadataTests
                 (AdrenalineSettings.RangedCountsName, "System.Boolean", "ArrowList"),
                 (AdrenalineSettings.KillsName, "System.Boolean", "ArrowList"),
                 (AdrenalineSettings.DismemberName, "System.Boolean", "ArrowList"),
+                (AdrenalineSettings.DismemberChanceName, "System.Int32", "Slider"),
                 (AdrenalineSettings.BattleCryName, "System.Boolean", "ArrowList"),
                 (AdrenalineSettings.ChestStabKneelsName, "System.Boolean", "ArrowList"),
                 (AdrenalineSettings.KneelEnabledName, "System.Boolean", "ArrowList"),

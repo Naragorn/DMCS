@@ -68,3 +68,22 @@ public class CriticalCutTests
         Assert.Equal(CutAt.None, CriticalRule.CutTarget(partSliceable: false, hasParent: false, parentSliceable: true));
     }
 }
+
+/// <summary>Nadi 2026-12-01: the cut's chance in the menu, so players can choose fewer severed limbs (more realism).</summary>
+public class DismemberChanceTests
+{
+    [Theory]
+    [InlineData(100, 0.999f, true)]
+    [InlineData(100, 0f, true)]
+    [InlineData(0, 0f, false)]
+    [InlineData(0, 0.5f, false)]
+    [InlineData(50, 0.49f, true)]
+    [InlineData(50, 0.5f, false)]
+    [InlineData(25, 0.2f, true)]
+    [InlineData(25, 0.3f, false)]
+    public void The_cut_happens_by_its_chance(int chancePercent, float roll, bool cuts)
+    {
+        Assert.Equal(cuts, CriticalRule.CutRolls(chancePercent, roll));
+    }
+}
+

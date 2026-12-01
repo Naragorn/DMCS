@@ -73,6 +73,7 @@ namespace DMCS.Core
         public const string RangedCountsName = "Critical Thrown And Spells";
         public const string KillsName = "Critical Kills";
         public const string DismemberName = "Critical Dismember";
+        public const string DismemberChanceName = "Critical Dismember Chance";
         public const string KnockbackName = "Critical Knockback";
         public const string BattleCryName = "Critical Battle Cry";
         public const string ChestStabKneelsName = "Chest Stab Kneels";
@@ -86,6 +87,9 @@ namespace DMCS.Core
         public const bool DefaultRangedCounts = false;
         public const bool DefaultKills = true;
         public const bool DefaultDismember = true;
+
+        /// <summary>Percent of the criticals that may cut which do (Nadi 2026-12-01: adjustable for realism); 100 = every one, as before.</summary>
+        public const int DefaultDismemberChance = 100;
         public const bool DefaultBattleCry = true;
         public const bool DefaultChestStabKneels = true;
 
@@ -100,8 +104,11 @@ namespace DMCS.Core
 
         public static readonly SliderSpec SlowTimeDuration = new SliderSpec(SlowTimeDurationName, 0.5f, 10f, 0.5f, 3f);
 
-        /// <summary>m/s of the hit (user, 2026-11-16: 3, as Charge Stagger's Realistic preset; 1 let nearly every hit count).</summary>
-        public static readonly SliderSpec MinSwingSpeed = new SliderSpec(MinSwingSpeedName, 0f, 10f, 0.25f, 3f);
+        /// <summary>
+        /// m/s of the hit. 4.5 since Nadi set it in the headset on 2026-12-01 ("das soll default werden"); before, 3 (user,
+        /// 2026-11-16, as Charge Stagger's Realistic preset; 1 let nearly every hit count).
+        /// </summary>
+        public static readonly SliderSpec MinSwingSpeed = new SliderSpec(MinSwingSpeedName, 0f, 10f, 0.25f, 4.5f);
 
         /// <summary>m/s every ragdoll part gets along the hit; 0 = none (a first guess).</summary>
         public static readonly SliderSpec Knockback = new SliderSpec(KnockbackName, 0f, 20f, 1f, 8f);
