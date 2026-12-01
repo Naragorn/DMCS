@@ -1372,3 +1372,51 @@ comes from reading the code. Not checked:
 - Not read in full: `SkillGate.cs` (only searched for subscriptions), `HandSpeeds.cs`, `DarkMessiahAssets.cs`,
   `HitInfo.cs`, the option classes, and most of `DisarmStrike.cs` and `ChargeStagger.cs` outside their reset paths.
 - Interplay with other mods that use slow-motion or the same creatures.
+
+## Clash of Might rewrite: wind the blade, beat the arm's 90° (spec, not built, 2026-12-01)
+
+Nadi 2026-12-01: "ich finde wir sollten es erlauben die klinge des gegners einzukreiseln und rauszudrehen zum entwaffnen.
+und auch wenn man über die 90 grad die sein arm mit klinge bieten kann dann hat man gewonnen. das erstmal nur in die specs
+für morgen". For tomorrow: decide the open points below, then build.
+
+**The wish.** In the lock (mode On) the fight is decided by the blades, not only by pushing forward in rounds:
+1. **Wind and twist out (disarm):** with blade on blade, the player circles around the enemy's blade (the point of the
+   player's blade travels around the enemy's blade, as in a fencing bind / "Winden") and turns it out of the enemy's hand.
+2. **Beat the arm's 90°:** the enemy holds the bind with his arm and blade; if the player forces the enemy's blade more than
+   90° away from where the enemy holds it, the enemy's arm can no longer hold it and the player has won the clash.
+
+**What exists and is reused.**
+- The lock itself (5b): frozen enemy animator, heavy player weapon, contact at the flash point.
+- `ClashGeometry.ControllerTravel` (2026-11-24): controller movement since the lock, in the rig's space.
+- Twist Disarm (3c): `HandSpeeds` / `RollMeter` measure the wrist's roll around the blade's own axis; `TwistRule` decides.
+- `DisarmStrike.DisarmAlong`: the disarm with fling, no-regrab and stand-still; the win outcomes of 5c (kneel chance,
+  stagger, `+25 ClashWin`).
+
+**Proposed mechanics (to decide).**
+- **Wind:** track the angle of the player's blade around the enemy blade's long axis while the blades touch (the contact
+  point's direction from the enemy blade's axis, in the enemy blade's own space, accumulated frame by frame). A full circle
+  (or *Clash Wind Angle*, a first guess 270°) within *Clash Wind Time* (first guess 1.5 s) while staying in contact = the
+  enemy's blade is wound out: `DisarmAlong` along the winding direction, counted as a clash win.
+- **90°:** the enemy blade's angle now against its angle at the lock, measured around the enemy's wrist (the hand bone
+  holding it). Over *Clash Leverage Angle* (default 90°, as Nadi said) = won. The enemy's frozen pose resists through its
+  pins; how far the blade can be pressed at all against a frozen animator is **not measured** (5c already notes that the
+  frozen blade may not resist a press, the fallback being a kinematic enemy blade during the lock).
+- Both run beside the push rounds (any of them can decide the lock), or replace them: **Nadi's choice** (see open points).
+- Enemy strength (`ClashStrength.Factor`: difficulty, height, female) scales how much angle or circle is needed.
+
+**Open points for Nadi.**
+1. Replace the push rounds, or add wind and 90° as further ways to win next to them?
+2. Wind: one full circle, or less (e.g. three quarters)? Either direction?
+3. 90°: measured from the enemy's grip at the lock (as above), or from his forearm's line?
+4. Does losing stay as it is (the enemy wins his rounds by pushing), or can the enemy also wind?
+
+**Unknowns (engine, measure first).**
+- Whether the frozen enemy blade resists the player's blade at all, and how its angle moves when pressed (5c: not measured).
+- Whether blade-on-blade contact stays continuous while circling (the game's collision events per contact; the 20× weight).
+- The contact point's stability on thin blades (katana) for the winding angle.
+
+**Cost.** Medium: the angle trackers are new pure logic (Core, unit-tested: circle accumulation, contact gaps, direction,
+the 90° measure, strength scaling); the game side reads contact points and the enemy's hand bone each frame during the lock
+and reuses `DisarmAlong` and the win outcomes. Risk: the engine unknowns above (one harness probe with a frozen blade pressed
+and circled answers the first two), feel in the headset. Model: Opus 5.5, high (physics interplay in the lock, new geometry,
+the existing round logic to keep or replace).
