@@ -1452,7 +1452,7 @@ Grace: every player parry (any non-quiet ParryDecision) starts a per-enemy windo
 
 FSParry compatibility (Mod Menu "FSParry Compatibility", Parry, default on): FSParry Rekindled 1.0 answers a parry with its own animation and, for that animation's first second, calls BrainModuleHitReaction.StopStagger every frame; a stagger still running after that drops its animation into a ragdoll (read in its decompiled PoseCoroutine). DMCS's counter stagger, pushed the next frame, fights it. With the compatibility on, DMCS checks in that next frame whether FSParry stamped animationLockTimestamps for this parry (the same reading as AdrenalineFsParry) and then pushes no stagger; the counter window for disarms still counts. Nadi's save has FSParry's "Use Mod" off (index 0) on 2026-12-02; with it off nothing changes.
 
-Not tested in the headset. Unit flows: ParryGraceTests, FsParryCompatTests. Harness scenario `step6b-parry-disarm-grace` (written 2026-12-02, not run yet): grace 1.5 s refuses a hand hit and a body hit right after a counter parry, the hand hit 2 s later disarms, grace 0 disarms at once; the twist's refusal stays unit-tested only.
+Not tested in the headset. Unit flows: ParryGraceTests, FsParryCompatTests. Harness scenario `step6b-parry-disarm-grace` (PASS 2026-12-02 on Windows, game 1.4.0, run `20261202-184835`): grace 1.5 s refuses a hand hit and a body hit right after a counter parry, the hand hit 2 s later disarms, grace 0 disarms at once; the twist's refusal stays unit-tested only.
 
 ## Game 1.4.0: battle cry, FSParry (2026-12-02)
 
@@ -1465,3 +1465,14 @@ FSParry Rekindled 1.0 is broken on 1.4.0 (Nadi: the Sekiro deathblow never came)
 Same log, the disarm grace of 84146e3 at work: 8 twists and 2 hand hits refused as ParryGrace right after a counter parry; power parries disarmed as before.
 
 FSParry patched locally (Nadi, 2026-12-02: "ja patch fsparry lokal"). The mod already switches Ragdoll.ik off and on; the two extra blocks for Ragdoll.humanoidIk were removed from its DLL (14 IL instructions each, in LockCreatureForAnimation and RestoreCreatureSprings) with `D:\Modding\BasModCheck` (Mono.Cecil; `strip-field`). The original 1.0.1 DLL is kept in its `backup` folder; the patched one sits in Vortex's staging folder, so a reinstall or update in Vortex undoes it. Not for redistribution. `BasModCheck verify <Managed> <dll>...` resolves every type, method and field a mod DLL uses against the game's assemblies: before the patch it named exactly these two uses, after it none; DMCS, Achilles, Throat Balls and Slam Disarm as deployed resolve fully against 1.4.0. It also named HJ_Ethnicity and HJ_SheathFramework (Common.get_IsAndroid, gone in 1.4.0; Player.log shows the same MissingMethodException in their ScriptLoaded). Not seen in the headset yet: FSParry's animations on 1.4.0.
+
+## Harness suite on Windows, game 1.4.0 (2026-12-02)
+
+First full run of the 24 scenarios through BasHarness's Windows runner, DMCS 4c70464, runs `20261202-183912`, `-184409`, `-184835` and repeats up to `-190114`.
+
+- 20 of 24 pass at the first go, among them every adrenaline scenario adapted to the defaults of 2026-12-01 and the new `step6b`.
+- `step8-adrenaline-magic`: failed on a stale default (spells count as an ordinary critical since 2026-12-01, so the fireball of the element-off case killed the NPC); the scenario now switches *Critical Thrown And Spells* off and passes.
+- `step5c-clash-fight`: failed once (the third NPC did not attack within 30 s, the other two took the turns), passed on the repeat. The AI's choice, not the mod.
+- `step3c-twist-disarm`: fails 5 of 5 (the player's blade touches the NPC's during the approach of `player-strike-weapon`). Passed on Linux with game 1.3.2; whether Windows or 1.4.0 changed it is not separated.
+- `step3-disarm-strike`: 1 pass in 3 (once the run-up ran into the NPC, 2.05 instead of 6 m/s; once the disarmed NPC drew its buckler before `holding false` was read).
+- Seen in `step8`, not fixed: the telekinesis throw's impact window (*Magic Telekinesis Impact Time*, 3 s) runs in real time while the critical's Hyperfocus slows the world to 0.1x for 3 s. The impact came 1.58, 2.51 and 2.51 s after the throw and once not within the window (Linux, 1.3.2: 0.75 s). In the headset a thrown enemy can still be in the air when the window closes.
