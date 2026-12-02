@@ -7,12 +7,20 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 HARNESS=${BAS_HARNESS_DIR:-$ROOT/../BasHarness}
-export DOTNET_ROOT=${DOTNET_ROOT:-$HOME/.dotnet}
-export PATH="$DOTNET_ROOT:$PATH" DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+PYTHON=python3
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)  # Windows (Git Bash): dotnet is on the PATH, and python3 there is the Store's stub
+    PYTHON=python
+    : "${BAS_GAME_DIR:?set BAS_GAME_DIR to the Blade & Sorcery folder}" ;;
+  *)
+    export DOTNET_ROOT=${DOTNET_ROOT:-$HOME/.dotnet}
+    export PATH="$DOTNET_ROOT:$PATH" ;;
+esac
 dotnet build "$ROOT/src/DMCS/DMCS.csproj" -c Release -nologo -v q
 if [ $# -eq 0 ]; then
   set -- "$ROOT"/harness/*.txt
 fi
-exec python3 "$HARNESS/runner/bas_harness.py" \
+exec "$PYTHON" "$HARNESS/runner/bas_harness.py" \
   --mod "$ROOT/src/DMCS/bin/Release/net472" \
   --artifacts "$ROOT/artifacts/harness" --fresh-prefix "$@"
