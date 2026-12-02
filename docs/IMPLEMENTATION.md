@@ -1373,11 +1373,32 @@ comes from reading the code. Not checked:
   `HitInfo.cs`, the option classes, and most of `DisarmStrike.cs` and `ChargeStagger.cs` outside their reset paths.
 - Interplay with other mods that use slow-motion or the same creatures.
 
-## Clash of Might rewrite: wind the blade, beat the arm's 90° (spec, not built, 2026-12-01)
+## Clash of Might rewrite: wind the blade, beat the arm's 90° (spec 2026-12-01, built 2026-12-02)
 
 Nadi 2026-12-01: "ich finde wir sollten es erlauben die klinge des gegners einzukreiseln und rauszudrehen zum entwaffnen.
 und auch wenn man über die 90 grad die sein arm mit klinge bieten kann dann hat man gewonnen. das erstmal nur in die specs
 für morgen". For tomorrow: decide the open points below, then build.
+
+**Built 2026-12-02 (Nadi: "1. ersetzen. 2. beide, reicht whl. 3. unterarm whl 4. er kann auch"; then "lass die waffe
+massiv schwerer werden", "ohne" time limit, "einfach bauen ich teste auf windows"):**
+- The push rounds are gone (`ClashRounds`, `ClashPush`, the options Min/Max/Fewer Rounds, Enemy Push, Push Dead Zone,
+  Push Phase, Side Push). `ClashBind` (Core) decides the lock, no time limit.
+- **Wind:** each frame the player blade's direction around the enemy blade's axis, both in the enemy weapon's own space
+  (`ClashWind.Azimuth`, reference fixed at the lock), the short way round (`ClashWind.Delta`), summed with sign. |sum| ≥
+  *Clash Wind Angle* (270°, either way) while the blades touch (`ClashWind.SegmentDistance` ≤ *Clash Contact Distance*
+  0.1 m; a parting up to *Clash Contact Grace* 0.3 s is forgiven, a longer one starts the sum over) = wound out:
+  `DisarmAlong` along the winding (square to the enemy blade), a clash win.
+- **Lever:** the enemy blade's angle to its forearm (`RagdollHand.lowerArmPart` → hand), its change since the lock ≥
+  *Clash Lever Angle* (90°) = won (Win Disarms: sword away, else stagger or kneel chance).
+- **Enemy winds:** *Clash Enemy Wind Speed* (60°/s at difficulty 50) × `ClashStrength.Factor` (difficulty, height,
+  female); every degree the player winds takes a degree off; it reaching the wind angle = lost (Lose Outcome). Seen and
+  felt as a torque on the enemy's weapon around the player's blade (*Clash Enemy Wind Force* 20 N·m, scaled the same; a
+  guess, whether it moves a frozen enemy's blade is not measured), haptics grow with its progress, the duel star shows
+  `ClashBind.Advantage`.
+- *Clash Weapon Weight* 100× (was 20×), slider up to 200×.
+- Not measured: whether the frozen enemy blade can be forced 90° at all, whether the 100× blade can be circled, the
+  torque's effect. Harness: `step5c` (the enemy winds the player out; at speed 0 the lock holds), `step5b`; the player's
+  win needs a circling controller (no harness verb): unit tests and the headset.
 
 **The wish.** In the lock (mode On) the fight is decided by the blades, not only by pushing forward in rounds:
 1. **Wind and twist out (disarm):** with blade on blade, the player circles around the enemy's blade (the point of the

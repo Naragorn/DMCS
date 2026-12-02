@@ -40,26 +40,15 @@ namespace DMCS.Core
         public static bool Hits(string outcome) => outcome == DisarmAndHit || outcome == Hit;
     }
 
-    /// <summary>Settings of the lock rounds (step 5c, user 2026-11-18). Every value but the female strength is a guess for the headset.</summary>
+    /// <summary>Settings of the lock (step 5c, user 2026-11-18; the push rounds were replaced by the bind 2026-12-02, ClashBind). Every value but the female strength is a guess for the headset.</summary>
     public static class ClashFightSettings
     {
         public const string DifficultyName = "Clash Difficulty";
         public const string ScalesWithHeightName = "Clash Difficulty Scales With Height";
         public const string ScalesWithGenderName = "Clash Difficulty Scales With Gender";
         public const string FemaleStrengthName = "Clash Female Strength Reduction";
-        public const string MinRoundsName = "Clash Min Rounds";
-        public const string MaxRoundsName = "Clash Max Rounds";
-        public const string FewerRoundsName = "Clash Fewer Rounds Against Weaker";
-        public const string EnemyPushName = "Clash Enemy Push";
-        public const string DeadZoneName = "Clash Push Dead Zone";
-        public const string PushPhaseName = "Clash Push Phase";
-        public const string SidePushName = "Clash Side Push";
         public const string WinDisarmsName = "Clash Win Disarms";
 
-        /// <summary>
-        /// Pushing to the player's right or left counts too, and a duel won mostly sideways always disarms (user 2026-11-22).
-        /// </summary>
-        public const bool DefaultSidePush = true;
         public const string WinKneelChanceName = "Clash Win Kneel Chance";
         public const string LoseOutcomeName = "Clash Lose Outcome";
         public const string LoseDamageName = "Clash Lose Damage";
@@ -94,23 +83,6 @@ namespace DMCS.Core
         /// </summary>
         public static readonly SliderSpec FemaleStrength = new SliderSpec(FemaleStrengthName, 0f, 90f, 5f, 50f);
 
-        /// <summary>Rounds of a lock: a random number between min and max (user 2026-11-18: 3–5, each 1–10).</summary>
-        public static readonly SliderSpec MinRounds = new SliderSpec(MinRoundsName, 1f, 10f, 1f, 3f);
-
-        public static readonly SliderSpec MaxRounds = new SliderSpec(MaxRoundsName, 1f, 10f, 1f, 5f);
-
-        /// <summary>Rounds fewer against a smaller or a female enemy, while the matching scaling is on (a guess: 1).</summary>
-        public static readonly SliderSpec FewerRounds = new SliderSpec(FewerRoundsName, 0f, 5f, 1f, 1f);
-
-        /// <summary>The enemy's push at the top of its wave at difficulty 50, as metres the controller must lead the weapon (a guess).</summary>
-        public static readonly SliderSpec EnemyPush = new SliderSpec(EnemyPushName, 0.01f, 0.2f, 0.01f, 0.06f);
-
-        /// <summary>Lead of the controller that is only the heavy weapon's natural lag, not pushing (a guess).</summary>
-        public static readonly SliderSpec DeadZone = new SliderSpec(DeadZoneName, 0f, 0.1f, 0.01f, 0.03f);
-
-        /// <summary>Real seconds of one push round; the enemy's push swells and ebbs once in it (a guess).</summary>
-        public static readonly SliderSpec PushPhase = new SliderSpec(PushPhaseName, 0.5f, 5f, 0.25f, 2f);
-
         public static readonly SliderSpec WinKneelChance = new SliderSpec(WinKneelChanceName, 0f, 100f, 5f, 25f);
 
         /// <summary>Health the player loses in a lost clash (the player has 100, Creature_PlayerDefault*.json).</summary>
@@ -120,7 +92,7 @@ namespace DMCS.Core
 
         public static IEnumerable<SliderSpec> Sliders => new[]
         {
-            Difficulty, FemaleStrength, MinRounds, MaxRounds, FewerRounds, EnemyPush, DeadZone, PushPhase, WinKneelChance,
+            Difficulty, FemaleStrength, WinKneelChance,
             LoseDamage, Haptics,
         };
     }
@@ -145,23 +117,6 @@ namespace DMCS.Core
 
         /// <summary>Metres around the lock point the win sparks are thrown.</summary>
         public const float WinSparkSpread = 0.12f;
-    }
-
-    /// <summary>
-    /// The push in a blade lock (user 2026-11-22): away from the player (forward) and to the player's right or left
-    /// (side) both count; pulling back adds nothing. A duel won mostly sideways always disarms.
-    /// </summary>
-    public static class ClashPush
-    {
-        /// <summary>The push's size: forward (only away from the player) and sideways together.</summary>
-        public static float Effective(float forward, float side)
-        {
-            var f = Math.Max(0f, forward);
-            return (float)Math.Sqrt((f * f) + (side * side));
-        }
-
-        /// <summary>Sideways when the side part is bigger than the forward part (a tie counts as forward).</summary>
-        public static bool IsSideways(float forward, float side) => Math.Abs(side) > Math.Max(0f, forward);
     }
 
     /// <summary>
@@ -253,47 +208,6 @@ namespace DMCS.Core
             }
             return factor;
         }
-
-        /// <summary>A weaker enemy for the round count: smaller than the player (height scaling on) or female (gender scaling on).</summary>
-        public static bool IsWeaker(bool byHeight, float npcHeight, float playerHeight, bool byGender, bool female) =>
-            (byHeight && npcHeight > 0f && playerHeight > 0f && npcHeight < playerHeight) || (byGender && female);
-
-        /// <summary>Rounds of one lock: random between min and max (roll 0..1), fewer against a weaker enemy, at least 1.</summary>
-        public static int Rounds(int min, int max, double roll, bool weaker, int fewer)
-        {
-            var lo = Math.Max(1, Math.Min(min, max));
-            var hi = Math.Max(lo, Math.Max(min, max));
-            var r = Math.Min(0.999999, Math.Max(0.0, roll));
-            var rounds = lo + (int)Math.Floor(r * (hi - lo + 1));
-            if (weaker)
-            {
-                rounds -= Math.Max(0, fewer);
-            }
-            return Math.Max(1, rounds);
-        }
-    }
-
-    public enum ClashPhase
-    {
-        /// <summary>The player pushes; the enemy's push swells and ebbs once per round.</summary>
-        Push,
-
-        /// <summary>The lock is decided.</summary>
-        Over,
-    }
-
-    public enum ClashStep
-    {
-        None,
-
-        /// <summary>A round ended in the player's favour: the next round starts at once (no return phase since 2026-11-22).</summary>
-        PushHeld,
-
-        /// <summary>The last round was held: the player wins.</summary>
-        Won,
-
-        /// <summary>The enemy pushed harder over a round: the player loses.</summary>
-        LostPush,
     }
 
     /// <summary>
@@ -331,155 +245,6 @@ namespace DMCS.Core
             {
                 Sideways += ((sideways ? 1f : 0f) - Sideways) * k;
             }
-        }
-    }
-
-    /// <summary>
-    /// The rounds of one lock (user 2026-11-18; return phase dropped 2026-11-22). In each round the enemy's push swells and
-    /// ebbs once (a half sine); the player holds the round when the summed lead of the controller (beyond the dead zone) is
-    /// at least the enemy's summed push, and the next round starts at once. The last held round wins. Every round counts on
-    /// its own; <see cref="Advantage"/> says who is ahead in the current one.
-    /// </summary>
-    public sealed class ClashRounds
-    {
-        private readonly float _pushSeconds;
-        private readonly float _enemyPeak;
-        private readonly float _deadZone;
-        private float _phaseTime;
-
-        /// <summary>Float steps never add up exactly; a round this close to its end is over.</summary>
-        private const float Epsilon = 0.0001f;
-
-        public ClashRounds(int rounds, float pushSeconds, float enemyPeak, float deadZone)
-        {
-            Rounds = Math.Max(1, rounds);
-            _pushSeconds = Math.Max(0.01f, pushSeconds);
-            _enemyPeak = Math.Max(0f, enemyPeak);
-            _deadZone = Math.Max(0f, deadZone);
-            Round = 1;
-            Phase = ClashPhase.Push;
-        }
-
-        /// <summary>The player's and the enemy's sums of the round that ended last (for the log).</summary>
-        public float LastPlayerSum { get; private set; }
-
-        public float LastEnemySum { get; private set; }
-
-        /// <summary>
-        /// Who is ahead in the current round, from −1 (the enemy) to 1 (the player): the difference of the sums so far over
-        /// what the enemy pushes in a whole round. 0 at the start of every round; with no enemy push, any push is fully ahead.
-        /// </summary>
-        public float Advantage
-        {
-            get
-            {
-                var whole = (float)(2.0 * _enemyPeak * _pushSeconds / Math.PI);
-                if (whole <= Epsilon)
-                {
-                    return PlayerSum > 0f ? 1f : 0f;
-                }
-                return Math.Max(-1f, Math.Min(1f, (PlayerSum - EnemySum) / whole));
-            }
-        }
-
-        public int Rounds { get; }
-
-        /// <summary>The current round, 1-based.</summary>
-        public int Round { get; private set; }
-
-        public ClashPhase Phase { get; private set; }
-
-        /// <summary>The player's summed push (m·s) and the enemy's in the current round.</summary>
-        public float PlayerSum { get; private set; }
-
-        public float EnemySum { get; private set; }
-
-        /// <summary>The enemy's push now (m): a half sine over the round; 0 once the lock is decided.</summary>
-        public float EnemyPush => Phase == ClashPhase.Push ? EnemyPushAt(_phaseTime) : 0f;
-
-        /// <summary>The enemy's push (m) at a time into a push phase.</summary>
-        public float EnemyPushAt(float t) =>
-            t <= 0f || t >= _pushSeconds ? 0f : _enemyPeak * (float)Math.Sin(Math.PI * t / _pushSeconds);
-
-        /// <summary>The player's push from the controller's lead: what lies beyond the dead zone.</summary>
-        public float PlayerPush(float lead) => Math.Max(0f, lead - _deadZone);
-
-        /// <summary>
-        /// The duel was pushed mostly sideways (over all its rounds so far): a sideways win always disarms (user 2026-11-22).
-        /// </summary>
-        public bool Sideways => _sideSum > _forwardSum;
-
-        /// <summary>Which side the sideways push went: 1 = the player's right, −1 = left, 0 = none.</summary>
-        public int SideSign => _signedSideSum > 0f ? 1 : _signedSideSum < 0f ? -1 : 0;
-
-        /// <summary>The last step pushed (beyond the dead zone) and mostly sideways: the star shows it in gold.</summary>
-        public bool PushingSideways { get; private set; }
-
-        /// <summary>The last step pushed beyond the dead zone (either way).</summary>
-        public bool Pushing { get; private set; }
-
-        private float _forwardSum;
-        private float _sideSum;
-        private float _signedSideSum;
-
-        /// <summary>
-        /// One step of dt real seconds. forward = how far the controller pushes ahead of the held weapon away from the player
-        /// (m), side = to the player's right (+) or left (−); both count (<see cref="ClashPush.Effective"/>).
-        /// </summary>
-        public ClashStep Tick(float dt, float forward, float side)
-        {
-            if (Phase == ClashPhase.Over || dt <= 0f)
-            {
-                return ClashStep.None;
-            }
-            var from = _phaseTime;
-            var to = Math.Min(_pushSeconds, from + dt);
-            var push = PlayerPush(ClashPush.Effective(forward, side)) * (to - from);
-            PlayerSum += push;
-            Pushing = push > 0f;
-            PushingSideways = push > 0f && ClashPush.IsSideways(forward, side);
-            if (push > 0f)
-            {
-                if (ClashPush.IsSideways(forward, side))
-                {
-                    _sideSum += push;
-                    _signedSideSum += Math.Sign(side) * push;
-                }
-                else
-                {
-                    _forwardSum += push;
-                }
-            }
-            EnemySum += EnemyIntegral(from, to);
-            _phaseTime = to;
-            if (_phaseTime < _pushSeconds - Epsilon)
-            {
-                return ClashStep.None;
-            }
-            LastPlayerSum = PlayerSum;
-            LastEnemySum = EnemySum;
-            if (PlayerSum < EnemySum)
-            {
-                Phase = ClashPhase.Over;
-                return ClashStep.LostPush;
-            }
-            if (Round >= Rounds)
-            {
-                Phase = ClashPhase.Over;
-                return ClashStep.Won;
-            }
-            Round++;
-            _phaseTime = 0f;
-            PlayerSum = 0f;
-            EnemySum = 0f;
-            return ClashStep.PushHeld;
-        }
-
-        /// <summary>Exact integral of the half sine between two times of the push phase.</summary>
-        private float EnemyIntegral(float from, float to)
-        {
-            var k = Math.PI / _pushSeconds;
-            return (float)(_enemyPeak / k * (Math.Cos(k * from) - Math.Cos(k * to)));
         }
     }
 }

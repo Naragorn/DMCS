@@ -13,8 +13,9 @@ namespace DMCS
     /// AttackStage.WindUp) flashes at the middle of its blade; when the strike starts and the NPC is in reach, the
     /// player's blade near the flash and roughly at a right angle to the swing, time slows down until the swing ends.
     /// A block at the flash point: in the Simple mode the enemy's sword flies away; in the On mode the blades lock and
-    /// the player pushes against the enemy over a few rounds (ClashRounds), then wins (disarm, stagger or kneel,
-    /// Adrenaline) or loses (disarm and/or hit).
+    /// the player winds the enemy's blade out or beats its arm by the lever angle while the enemy winds back (ClashBind,
+    /// Nadi 2026-12-02; replaced the push rounds), then wins (disarm, stagger or kneel, Adrenaline) or loses (disarm
+    /// and/or hit).
     /// </summary>
     public static class ClashOfMight
     {
@@ -27,10 +28,23 @@ namespace DMCS
 
         private static string _mode = ClashModes.Default;
         private static readonly System.Random Dice = new System.Random();
-        private static ClashRounds _rounds;
+        private static ClashBind _bind;
         private static float _lastTick;
         private static float _nextHaptic;
-        private static float _enemyPeak;
+
+        /// <summary>The enemy's winding speed (degrees per second) for this lock, after difficulty, height and gender.</summary>
+        private static float _enemyRate;
+
+        /// <summary>The way the enemy winds: 1 or −1 around the player's blade.</summary>
+        private static float _enemyWindSign = 1f;
+
+        /// <summary>The enemy blade's axis and a reference square to it, in the enemy weapon's own space (the winding is measured there).</summary>
+        private static Vector3 _windAxisLocal;
+        private static Vector3 _windReferenceLocal;
+        private static float? _lastAzimuth;
+
+        /// <summary>The enemy blade's angle to its forearm when the blades locked.</summary>
+        private static float _leverAtLock;
         private static ConfigurableJoint _hold;
         private static Vector3 _lockOnEnemyBlade;
 
@@ -106,48 +120,45 @@ namespace DMCS
 
         public static ModOptionString[] ModeValues() => ClashModes.All.Select(v => new ModOptionString(v, v)).ToArray();
 
-        [ModOption(name = ClashFightSettings.DifficultyName, tooltip = "How hard enemies push back in a blade lock. 0: barely; 50: some; 100: twice as hard; 200: you hardly have a chance.", valueSourceName = nameof(DifficultyValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 23)]
+        [ModOption(name = ClashFightSettings.DifficultyName, tooltip = "How fast and hard enemies wind in a blade lock. 0: not at all; 50: some; 100: twice as fast; 200: you hardly have a chance.", valueSourceName = nameof(DifficultyValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 23)]
         [ModOptionSlider]
         public static float Difficulty { get; set; } = ClashFightSettings.Difficulty.Default;
 
-        [ModOption(name = ClashFightSettings.ScalesWithHeightName, tooltip = "Taller enemies than you push harder, smaller ones weaker (in proportion to their height), and smaller ones last fewer rounds.", category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 24)]
+        [ModOption(name = ClashFightSettings.ScalesWithHeightName, tooltip = "Taller enemies than you wind faster, smaller ones slower (in proportion to their height).", category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 24)]
         public static bool ScalesWithHeight { get; set; } = ClashFightSettings.DefaultScalesWithHeight;
 
-        [ModOption(name = ClashFightSettings.ScalesWithGenderName, tooltip = "Female enemies push weaker (by the reduction below) and last fewer rounds.", category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 25)]
+        [ModOption(name = ClashFightSettings.ScalesWithGenderName, tooltip = "Female enemies wind slower (by the reduction below).", category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 25)]
         public static bool ScalesWithGender { get; set; } = ClashFightSettings.DefaultScalesWithGender;
 
-        [ModOption(name = ClashFightSettings.FemaleStrengthName, tooltip = "How much weaker (percent) a female enemy pushes. Women have about 40-60 % of men's upper-body strength.", valueSourceName = nameof(FemaleStrengthValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 26)]
+        [ModOption(name = ClashFightSettings.FemaleStrengthName, tooltip = "How much weaker (percent) a female enemy winds. Women have about 40-60 % of men's upper-body strength.", valueSourceName = nameof(FemaleStrengthValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 26)]
         [ModOptionSlider]
         public static float FemaleStrength { get; set; } = ClashFightSettings.FemaleStrength.Default;
 
-        [ModOption(name = ClashFightSettings.MinRoundsName, tooltip = "Fewest rounds of a blade lock (each lock picks a random number between min and max).", valueSourceName = nameof(RoundsValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 27)]
+        [ModOption(name = ClashBindSettings.WindAngleName, tooltip = "How far (degrees) you must circle your blade around the enemy's blade, either way, to wind it out of its hand. Keep the blades touching.", valueSourceName = nameof(WindAngleValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 27)]
         [ModOptionSlider]
-        public static float MinRounds { get; set; } = ClashFightSettings.MinRounds.Default;
+        public static float WindAngle { get; set; } = ClashBindSettings.WindAngle.Default;
 
-        [ModOption(name = ClashFightSettings.MaxRoundsName, tooltip = "Most rounds of a blade lock.", valueSourceName = nameof(RoundsValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 28)]
+        [ModOption(name = ClashBindSettings.LeverAngleName, tooltip = "How far (degrees) you must force the enemy's blade away from its forearm to beat its arm and win.", valueSourceName = nameof(LeverAngleValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 28)]
         [ModOptionSlider]
-        public static float MaxRounds { get; set; } = ClashFightSettings.MaxRounds.Default;
+        public static float LeverAngle { get; set; } = ClashBindSettings.LeverAngle.Default;
 
-        [ModOption(name = ClashFightSettings.FewerRoundsName, tooltip = "Rounds fewer against a smaller or a female enemy (while the matching scaling is on); at least one round stays.", valueSourceName = nameof(FewerRoundsValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 29)]
+        [ModOption(name = ClashBindSettings.EnemyWindSpeedName, tooltip = "How fast (degrees per second) the enemy winds your blade at difficulty 50. Winding yourself holds it back. 0: it never winds.", valueSourceName = nameof(EnemyWindSpeedValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 29)]
         [ModOptionSlider]
-        public static float FewerRounds { get; set; } = ClashFightSettings.FewerRounds.Default;
+        public static float EnemyWindSpeed { get; set; } = ClashBindSettings.EnemyWindSpeed.Default;
 
-        [ModOption(name = ClashFightSettings.EnemyPushName, tooltip = "How far (m) your real hand must lead your heavy weapon towards the enemy to match its push at its strongest, at difficulty 50.", valueSourceName = nameof(EnemyPushValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.ClashOfMightOrder * 100 + 30)]
+        [ModOption(name = ClashBindSettings.EnemyWindForceName, tooltip = "How hard (N·m) the enemy turns its weapon while it winds, at difficulty 50: what you feel of it. 0: it only counts.", valueSourceName = nameof(EnemyWindForceValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.ClashOfMightOrder * 100 + 30)]
         [ModOptionSlider]
-        public static float EnemyPush { get; set; } = ClashFightSettings.EnemyPush.Default;
+        public static float EnemyWindForce { get; set; } = ClashBindSettings.EnemyWindForce.Default;
 
-        [ModOption(name = ClashFightSettings.DeadZoneName, tooltip = "How far (m) your hands may move since the lock without it counting as a push: hands are never quite still.", valueSourceName = nameof(DeadZoneValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.ClashOfMightOrder * 100 + 31)]
+        [ModOption(name = ClashBindSettings.ContactDistanceName, tooltip = "The blades count as touching up to this distance (m).", valueSourceName = nameof(ContactDistanceValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.ClashOfMightOrder * 100 + 31)]
         [ModOptionSlider]
-        public static float DeadZone { get; set; } = ClashFightSettings.DeadZone.Default;
+        public static float ContactDistance { get; set; } = ClashBindSettings.ContactDistance.Default;
 
-        [ModOption(name = ClashFightSettings.PushPhaseName, tooltip = "Seconds of one push round; the enemy's push swells and ebbs once in it.", valueSourceName = nameof(PushPhaseValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.ClashOfMightOrder * 100 + 32)]
+        [ModOption(name = ClashBindSettings.ContactGraceName, tooltip = "How long (s) the blades may part without your winding starting over.", valueSourceName = nameof(ContactGraceValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.ClashOfMightOrder * 100 + 32)]
         [ModOptionSlider]
-        public static float PushPhase { get; set; } = ClashFightSettings.PushPhase.Default;
+        public static float ContactGrace { get; set; } = ClashBindSettings.ContactGrace.Default;
 
-        [ModOption(name = ClashFightSettings.SidePushName, tooltip = "Pushing the crossed blades to your right or left counts too. Win a lock pushing mostly sideways and the enemy's sword always flies to that side; the star turns gold while you push sideways.", category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 33)]
-        public static bool SidePush { get; set; } = ClashFightSettings.DefaultSidePush;
-
-        [ModOption(name = ClashFightSettings.WinDisarmsName, tooltip = "Winning a blade lock pushing forward knocks the enemy's sword away too. Off: it staggers or kneels (a sideways win always disarms).", category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 35)]
+        [ModOption(name = ClashFightSettings.WinDisarmsName, tooltip = "Beating the enemy's arm (the lever angle) knocks its sword away too. Off: it staggers or kneels. Winding it out always disarms.", category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 35)]
         public static bool WinDisarms { get; set; } = ClashFightSettings.DefaultWinDisarms;
 
         [ModOption(name = ClashFightSettings.WinKneelChanceName, tooltip = "Chance (percent) that a beaten enemy goes down on its knees and you can execute it. Otherwise it staggers.", valueSourceName = nameof(WinKneelChanceValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 36)]
@@ -161,11 +172,11 @@ namespace DMCS
         [ModOptionSlider]
         public static float LoseDamage { get; set; } = ClashFightSettings.LoseDamage.Default;
 
-        [ModOption(name = ClashFightSettings.HapticsName, tooltip = "Strength of the vibration in your weapon hand during a blade lock (it follows the enemy's push).", valueSourceName = nameof(HapticsValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 39)]
+        [ModOption(name = ClashFightSettings.HapticsName, tooltip = "Strength of the vibration in your weapon hand during a blade lock (it grows as the enemy winds your blade).", valueSourceName = nameof(HapticsValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 39)]
         [ModOptionSlider]
         public static float Haptics { get; set; } = ClashFightSettings.Haptics.Default;
 
-        [ModOption(name = ClashFightSettings.DuelStarName, tooltip = "The star at the crossed blades shows who is ahead in the round: green and bigger when you are, red when the enemy is.", category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 40)]
+        [ModOption(name = ClashFightSettings.DuelStarName, tooltip = "The star at the crossed blades shows who is closer to winning: green and bigger when you are, red when the enemy is.", category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 40)]
         public static bool DuelStar { get; set; } = ClashFightSettings.DefaultDuelStar;
 
         [ModOption(name = ClashFightSettings.OutcomeCuesName, tooltip = "A won blade lock throws sparks with a victory sound and three strong beats in your hand; a lost one gives a dull thud and a long rumble.", category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 41)]
@@ -191,15 +202,17 @@ namespace DMCS
 
         public static ModOptionFloat[] FemaleStrengthValues() => Floats(ClashFightSettings.FemaleStrength, "0", " %");
 
-        public static ModOptionFloat[] RoundsValues() => Floats(ClashFightSettings.MinRounds, "0", "");
+        public static ModOptionFloat[] WindAngleValues() => Floats(ClashBindSettings.WindAngle, "0", "°");
 
-        public static ModOptionFloat[] FewerRoundsValues() => Floats(ClashFightSettings.FewerRounds, "0", "");
+        public static ModOptionFloat[] LeverAngleValues() => Floats(ClashBindSettings.LeverAngle, "0", "°");
 
-        public static ModOptionFloat[] EnemyPushValues() => Floats(ClashFightSettings.EnemyPush, "0.00", " m");
+        public static ModOptionFloat[] EnemyWindSpeedValues() => Floats(ClashBindSettings.EnemyWindSpeed, "0", "°/s");
 
-        public static ModOptionFloat[] DeadZoneValues() => Floats(ClashFightSettings.DeadZone, "0.00", " m");
+        public static ModOptionFloat[] EnemyWindForceValues() => Floats(ClashBindSettings.EnemyWindForce, "0", " N·m");
 
-        public static ModOptionFloat[] PushPhaseValues() => Floats(ClashFightSettings.PushPhase, "0.00", " s");
+        public static ModOptionFloat[] ContactDistanceValues() => Floats(ClashBindSettings.ContactDistance, "0.00", " m");
+
+        public static ModOptionFloat[] ContactGraceValues() => Floats(ClashBindSettings.ContactGrace, "0.00", " s");
 
         public static ModOptionFloat[] WinKneelChanceValues() => Floats(ClashFightSettings.WinKneelChance, "0", " %");
 
@@ -389,7 +402,7 @@ namespace DMCS
                 var age = flash.ShownAt.HasValue ? now - flash.ShownAt.Value : 0f;
                 // In a lock the star glides to the crossed blades and shows who is ahead in the round (Clash Duel Star),
                 // eased over a few frames (DuelStarLook): the round's own values jump.
-                var duel = DuelStar && Lock.IsLocked && pair.Key == _lockNpc && _rounds != null;
+                var duel = DuelStar && Lock.IsLocked && pair.Key == _lockNpc && _bind != null;
                 if (duel && !flash.DuelSince.HasValue)
                 {
                     flash.DuelSince = now;
@@ -402,7 +415,7 @@ namespace DMCS
                 var glide = duel ? Glint.Glide(now - flash.DuelSince.Value) : 0f;
                 if (duel)
                 {
-                    flash.Look.Update(Time.unscaledDeltaTime, _rounds.Advantage, _rounds.Pushing, _rounds.PushingSideways);
+                    flash.Look.Update(Time.unscaledDeltaTime, _bind.Advantage, false, false);
                 }
                 var advantage = duel ? flash.Look.Advantage : 0f;
                 flash.Glint.transform.position = duel ? Vector3.Lerp(flash.Point, LockPointNow(), glide) : flash.Point;
@@ -467,7 +480,12 @@ namespace DMCS
         /// <summary>Each physics step: judge the slow-motion of every swing that just started its strike.</summary>
         public static void FixedUpdate()
         {
-            if (!Toggle.Enabled || Flashes.Count == 0)
+            if (!Toggle.Enabled)
+            {
+                return;
+            }
+            WindEnemyBlade();
+            if (Flashes.Count == 0)
             {
                 return;
             }
@@ -898,7 +916,6 @@ namespace DMCS
             _lockFlash = flash;
             _lockItem = item;
             _lockHand = hand;
-            RememberControllers(item);
             _lockOnEnemyBlade = flash.Weapon.transform.InverseTransformPoint(contact);
             _lockFront = FrontOf(flash.Weapon, contact);
             _letThrough = false;
@@ -919,19 +936,20 @@ namespace DMCS
             var playerHeight = player != null ? player.GetHeight() : 0f;
             var female = flash.Npc.data != null && flash.Npc.data.gender == CreatureData.Gender.Female;
             var factor = ClashStrength.Factor(Difficulty, ScalesWithHeight, npcHeight, playerHeight, ScalesWithGender, female, FemaleStrength);
-            var weaker = ClashStrength.IsWeaker(ScalesWithHeight, npcHeight, playerHeight, ScalesWithGender, female);
-            var rounds = ClashStrength.Rounds(Mathf.RoundToInt(MinRounds), Mathf.RoundToInt(MaxRounds), Dice.NextDouble(), weaker, Mathf.RoundToInt(FewerRounds));
-            _enemyPeak = EnemyPush * factor;
-            _rounds = new ClashRounds(rounds, PushPhase, _enemyPeak, DeadZone);
+            _enemyRate = EnemyWindSpeed * factor;
+            _enemyWindSign = Dice.NextDouble() < 0.5 ? -1f : 1f;
+            _bind = new ClashBind(WindAngle, LeverAngle, _enemyRate, ContactGrace);
+            StartWindMeasure(flash);
             _lastTick = Time.unscaledTime;
             _nextHaptic = 0f;
             Lock.Start(Time.unscaledTime);
             Spark(contact);
             PlayDarkMessiahVersus();
             Dmcs.Log.Debug(Channel, "blades locked with " + flash.NpcName + " (" + detail + "): enemy frozen, your " + item.data?.id + " "
-                + WeaponWeight.ToString("0", CultureInfo.InvariantCulture) + "x heavier" + held + "; " + rounds + " round" + (rounds == 1 ? "" : "s")
-                + " (difficulty " + Difficulty.ToString("0", CultureInfo.InvariantCulture) + ", enemy " + F(npcHeight) + " m vs you " + F(playerHeight) + " m"
-                + (female ? ", female" : "") + (weaker ? ", weaker" : "") + "): enemy push " + F(_enemyPeak) + " m at its peak");
+                + WeaponWeight.ToString("0", CultureInfo.InvariantCulture) + "x heavier" + held + "; wind " + F0(WindAngle) + "° or beat its arm by " + F0(LeverAngle)
+                + "° (its blade at " + F0(_leverAtLock) + "° to its forearm); the enemy winds " + (_enemyWindSign > 0f ? "one" : "the other") + " way at " + F0(_enemyRate)
+                + "°/s (difficulty " + Difficulty.ToString("0", CultureInfo.InvariantCulture) + ", enemy " + F(npcHeight) + " m vs you " + F(playerHeight) + " m"
+                + (female ? ", female" : "") + ")");
         }
 
         private static void UpdateLock()
@@ -979,95 +997,120 @@ namespace DMCS
             }
             var dt = now - _lastTick;
             _lastTick = now;
-            Measure(out var lead, out var side, out var gap);
-            var step = _rounds.Tick(dt, lead, SidePush ? side : 0f);
+            var contact = BladesTouch(out var apart);
+            var windDelta = WindStep();
+            var lever = LeverNow();
+            var step = _bind.Tick(dt, windDelta, contact, lever);
             Feel(now);
             if (Lock.DiagnosticDue(now))
             {
-                LogDiagnostic(now, lead, side, gap, bladeSide);
+                LogDiagnostic(now, apart, contact, lever, bladeSide);
             }
             switch (step)
             {
-                case ClashStep.PushHeld:
-                    Dmcs.Log.Debug(Channel, "round " + (_rounds.Round - 1) + "/" + _rounds.Rounds + " held (you " + F3(_rounds.LastPlayerSum) + " vs the enemy "
-                        + F3(_rounds.LastEnemySum) + " m·s): round " + _rounds.Round + " starts");
-                    Pulse(1f);
-                    Spark(LockPointNow());
-                    PlayDarkMessiahVersus();
+                case ClashBindStep.WoundOut:
+                    Win(wound: true);
                     break;
-                case ClashStep.Won:
-                    Win();
+                case ClashBindStep.Levered:
+                    Win(wound: false);
                     break;
-                case ClashStep.LostPush:
-                    Lose("the enemy pushed harder in round " + _rounds.Round + "/" + _rounds.Rounds + " (you " + F3(_rounds.LastPlayerSum) + " vs the enemy " + F3(_rounds.LastEnemySum) + " m·s)", disarmPlayer: true);
+                case ClashBindStep.EnemyWound:
+                    Lose("the enemy wound your blade out (" + F0(_bind.EnemyWind) + "°, you wound " + F0(Mathf.Abs(_bind.SignedWind)) + "°, its arm at " + F0(_bind.Leverage) + "°)", disarmPlayer: true);
                     break;
             }
         }
 
         /// <summary>
-        /// The push (user 2026-11-24, "Controller-Weg"): how far the player's real controllers (PlayerHand.grip) moved since
-        /// the blades locked, the mean over every hand on the weapon (ClashGeometry.ControllerTravel): along the line from
-        /// the player's head to the lock point (lead), to the player's right (+) or left (−) square to that line (side;
-        /// ClashGeometry.PushComponents) and at all (gap). Read in the player rig's own space, so walking with the stick does
-        /// not count while a real step does. The in-game hand is no input any more (before: controller minus hand, which
-        /// the weight, the hold and the frozen enemy blade moved by 0.1–0.5 m without the player doing anything).
+        /// At the lock: the enemy blade's axis and a reference square to it in its weapon's own space (the winding is
+        /// measured there, so the enemy blade settling does not count as winding), the player blade's start azimuth, and
+        /// the enemy blade's angle to its forearm.
         /// </summary>
-        private static void Measure(out float lead, out float side, out float gap)
+        private static void StartWindMeasure(Flash flash)
         {
-            lead = side = gap = 0f;
-            if (_lockItem == null || Player.local == null || Player.local.head == null)
+            _lastAzimuth = null;
+            _leverAtLock = 0f;
+            if (TryPlayerBlade(flash.Hand, out var e0, out var e1))
             {
-                return;
+                var axis = (e1 - e0).normalized;
+                _windAxisLocal = flash.Weapon.transform.InverseTransformDirection(axis);
+                var any = Mathf.Abs(Vector3.Dot(axis, Vector3.up)) < 0.9f ? Vector3.up : Vector3.forward;
+                _windReferenceLocal = flash.Weapon.transform.InverseTransformDirection(Vector3.Cross(axis, any).normalized);
+                _leverAtLock = BladeToForearm(flash.Hand, axis);
             }
-            var rig = Player.local.transform;
-            var starts = new List<Vec3>(2);
-            var nows = new List<Vec3>(2);
-            foreach (var hand in _lockItem.handlers)
-            {
-                var playerHand = hand != null ? hand.playerHand : null;
-                if (playerHand == null || playerHand.grip == null || hand.creature == null || !hand.creature.isPlayer)
-                {
-                    continue;
-                }
-                var now = rig.InverseTransformPoint(playerHand.grip.position);
-                if (!_lockControllerStart.TryGetValue(hand.side, out var start))
-                {
-                    // A hand that takes the weapon during the lock starts from where it is.
-                    start = now;
-                    _lockControllerStart[hand.side] = start;
-                }
-                starts.Add(V(start));
-                nows.Add(V(now));
-            }
-            if (nows.Count == 0)
-            {
-                return;
-            }
-            var localTravel = ClashGeometry.ControllerTravel(starts, nows);
-            var travel = V(rig.TransformVector(new Vector3(localTravel.X, localTravel.Y, localTravel.Z)));
-            var head = Player.local.head.transform;
-            (lead, side) = ClashGeometry.PushComponents(travel, V(head.position), V(LockPointNow()), V(head.right));
-            gap = travel.Length;
+            _lastAzimuth = PlayerAzimuth();
         }
 
-        /// <summary>Where each player controller on the locked weapon was when the blades locked, in the rig's own space.</summary>
-        private static readonly Dictionary<Side, Vector3> _lockControllerStart = new Dictionary<Side, Vector3>();
-
-        private static void RememberControllers(Item item)
+        /// <summary>Where the player's blade points around the enemy's blade now (degrees), in the enemy weapon's own space.</summary>
+        private static float? PlayerAzimuth()
         {
-            _lockControllerStart.Clear();
-            if (Player.local == null)
+            if (_lockFlash == null || _lockFlash.Weapon == null || !TryPlayerBlade(_lockHand, out var p0, out var p1))
+            {
+                return null;
+            }
+            var local = _lockFlash.Weapon.transform.InverseTransformDirection(p1 - p0);
+            return ClashWind.TryAzimuth(V(local), V(_windAxisLocal), V(_windReferenceLocal));
+        }
+
+        /// <summary>Degrees the player's blade turned around the enemy's blade since the last frame.</summary>
+        private static float WindStep()
+        {
+            var now = PlayerAzimuth();
+            if (!now.HasValue)
+            {
+                return 0f;
+            }
+            var step = _lastAzimuth.HasValue ? ClashWind.Delta(_lastAzimuth.Value, now.Value) : 0f;
+            _lastAzimuth = now;
+            return step;
+        }
+
+        /// <summary>Whether the blades touch (Clash Contact Distance), and how far apart they are.</summary>
+        private static bool BladesTouch(out float apart)
+        {
+            apart = float.NaN;
+            if (_lockFlash == null || !TryPlayerBlade(_lockHand, out var p0, out var p1) || !TryPlayerBlade(_lockFlash.Hand, out var e0, out var e1))
+            {
+                return false;
+            }
+            apart = ClashWind.SegmentDistance(V(p0), V(p1), V(e0), V(e1));
+            return apart <= ContactDistance;
+        }
+
+        /// <summary>The enemy blade's change against its forearm since the lock (degrees).</summary>
+        private static float LeverNow()
+        {
+            if (_lockFlash == null || !TryPlayerBlade(_lockFlash.Hand, out var e0, out var e1))
+            {
+                return 0f;
+            }
+            return ClashWind.Leverage(_leverAtLock, BladeToForearm(_lockFlash.Hand, (e1 - e0).normalized));
+        }
+
+        /// <summary>Angle (degrees) between a blade and the forearm holding it (elbow → wrist).</summary>
+        private static float BladeToForearm(RagdollHand hand, Vector3 bladeAxis)
+        {
+            if (hand == null || hand.lowerArmPart == null)
+            {
+                return 0f;
+            }
+            var forearm = hand.transform.position - hand.lowerArmPart.transform.position;
+            return forearm.sqrMagnitude < 1e-6f ? 0f : Vector3.Angle(forearm, bladeAxis);
+        }
+
+        /// <summary>
+        /// Each physics step of a lock: the enemy turns its weapon around the player's blade, its winding way, with Clash
+        /// Enemy Wind Force (scaled like its speed). What the player feels and sees of the enemy's winding; the count is
+        /// ClashBind's.
+        /// </summary>
+        private static void WindEnemyBlade()
+        {
+            if (!Lock.IsLocked || _bind == null || _lockFlash == null || _lockFlash.Weapon == null || _lockFlash.Weapon.physicBody == null
+                || EnemyWindForce <= 0f || EnemyWindSpeed <= 0f || !TryPlayerBlade(_lockHand, out var p0, out var p1))
             {
                 return;
             }
-            foreach (var hand in item.handlers)
-            {
-                var playerHand = hand != null ? hand.playerHand : null;
-                if (playerHand != null && playerHand.grip != null && hand.creature != null && hand.creature.isPlayer)
-                {
-                    _lockControllerStart[hand.side] = Player.local.transform.InverseTransformPoint(playerHand.grip.position);
-                }
-            }
+            var torque = (p1 - p0).normalized * (_enemyWindSign * EnemyWindForce * (_enemyRate / EnemyWindSpeed));
+            _lockFlash.Weapon.physicBody.AddTorque(torque, ForceMode.Force);
         }
 
         /// <summary>
@@ -1186,14 +1229,14 @@ namespace DMCS
         /// <summary>Where the blades crossed, on the enemy's blade as it is now (the frozen blade still settles a little).</summary>
         private static Vector3 LockPointNow() => _lockFlash.Weapon.transform.TransformPoint(_lockOnEnemyBlade);
 
-        /// <summary>The enemy's push in the weapon hand (haptics), every 0.05 s.</summary>
+        /// <summary>The enemy's winding in the weapon hand (haptics), every 0.05 s: stronger the closer it is to winning.</summary>
         private static void Feel(float now)
         {
-            var enemy = _enemyPeak > 0.0001f ? _rounds.EnemyPush / _enemyPeak : 0f;
+            var enemy = Mathf.Clamp01(_bind.EnemyWind / Mathf.Max(1f, WindAngle));
             if (now >= _nextHaptic)
             {
                 _nextHaptic = now + 0.05f;
-                if (_rounds.Phase == ClashPhase.Push)
+                if (!_bind.Over)
                 {
                     Pulse(0.2f + (0.6f * enemy));
                 }
@@ -1208,15 +1251,12 @@ namespace DMCS
             }
         }
 
-        /// <summary>Headset diagnostic: the round, how far the controllers moved since the lock, the enemy's push, who is ahead, the blades' distance.</summary>
-        private static void LogDiagnostic(float now, float lead, float side, float gap, float? bladeSide)
+        /// <summary>Headset diagnostic: how far each side has wound, the enemy's arm, the blades' distance.</summary>
+        private static void LogDiagnostic(float now, float apart, bool contact, float lever, float? bladeSide)
         {
-            var apart = TryPlayerBlade(_lockHand, out var a, out var b) ? ClashGeometry.DistanceToSegment(V(LockPointNow()), V(a), V(b)) : float.NaN;
-            Dmcs.Log.Debug(Channel, "lock t=" + F(Lock.Elapsed(now)) + " s, round " + _rounds.Round + "/" + _rounds.Rounds
-                + ": controllers moved " + F(gap) + " m (forward " + F(lead) + " m, side " + F(side) + " m" + (_rounds.PushingSideways ? ", sideways" : "")
-                + "), enemy push " + F(_rounds.EnemyPush) + " m, sums you "
-                + F3(_rounds.PlayerSum) + " / enemy " + F3(_rounds.EnemySum) + ", advantage " + F(_rounds.Advantage) + ", blades "
-                + (float.IsNaN(apart) ? "n/a" : F(apart) + " m") + " apart"
+            Dmcs.Log.Debug(Channel, "lock t=" + F(Lock.Elapsed(now)) + " s: you wound " + F0(_bind.SignedWind) + "° of " + F0(WindAngle) + "°, its arm at " + F0(lever) + "° of "
+                + F0(LeverAngle) + "°, the enemy wound " + F0(_bind.EnemyWind) + "°, advantage " + F(_bind.Advantage) + ", blades "
+                + (float.IsNaN(apart) ? "n/a" : F(apart) + " m") + " apart" + (contact ? " (touching)" : " (apart)")
                 + ", your blade " + (!bladeSide.HasValue ? "side n/a" : bladeSide.Value >= 0f ? "in front " + F(bladeSide.Value) + " m" : "BEHIND " + F(-bladeSide.Value) + " m")
                 + (_letThrough ? " (let through)" : string.Empty));
         }
@@ -1274,31 +1314,29 @@ namespace DMCS
         }
 
         /// <summary>
-        /// The player won the lock: the enemy's sword flies away (Win Disarms), then it kneels with the kneel chance (the
-        /// execution window of 4c opens) or staggers; Clash Win adrenaline.
+        /// The player won the lock. Wound out: the enemy's sword flies off the way the player wound it. Beat its arm: the
+        /// sword flies away with Clash Win Disarms, else the enemy kneels (Win Kneel Chance; the execution window of 4c opens)
+        /// or staggers. Clash Win adrenaline either way.
         /// </summary>
-        private static void Win()
+        private static void Win(bool wound)
         {
             var npc = _lockFlash.Npc;
             var hand = _lockFlash.Hand;
             var name = _lockFlash.NpcName;
-            var rounds = _rounds.Rounds;
-            var sideways = SidePush && _rounds.Sideways;
-            var sideSign = _rounds.SideSign;
+            var wind = _bind.SignedWind;
+            var lever = _bind.Leverage;
+            var fling = wound ? WindFling(wind) : AwayFromPlayer(npc);
             Cue(won: true, LockPointNow(), _lockHand);
             EndLock(Lock.Decide(), "you won");
             var away = AwayFromPlayer(npc);
             string outcome;
-            // User 2026-11-22: a duel won mostly sideways always disarms, the sword flung to that side; a forward win
-            // disarms only with Clash Win Disarms. A disarmed enemy gets the disarm reaction, not a stagger on top (a
-            // stagger push would end the game's cowering at once).
-            var disarm = sideways || WinDisarms;
-            var fling = sideways ? SideOf(sideSign) : away;
-            var disarmed = disarm && DisarmStrike.DisarmAlong(npc, hand, fling, sideways ? "won clash sideways" : "won clash");
+            // A disarmed enemy gets the disarm reaction, not a stagger on top (a stagger push would end the game's cowering at once).
+            var disarm = wound || WinDisarms;
+            var disarmed = disarm && DisarmStrike.DisarmAlong(npc, hand, fling, wound ? "wound out in a clash" : "won clash");
             PlayDarkMessiahDisarm(disarmed);
             if (disarmed)
             {
-                outcome = sideways ? "you wrenched its sword aside to the " + (sideSign < 0 ? "left" : "right") : "its sword flies away";
+                outcome = wound ? "you wound its sword out of its hand" : "its sword flies away";
             }
             else
             {
@@ -1309,18 +1347,20 @@ namespace DMCS
                 }
                 outcome = (disarm ? "no sword to knock away, " : "") + (kneels ? "it kneels" : "it staggers");
             }
-            Dmcs.Log.Debug(Channel, "you won the clash against " + name + " after " + rounds + " round" + (rounds == 1 ? "" : "s")
-                + (sideways ? " pushing sideways" : " pushing forward") + ": " + outcome);
+            Dmcs.Log.Debug(Channel, "you won the clash against " + name + (wound ? " winding " + F0(Mathf.Abs(wind)) + "°" : " beating its arm by " + F0(lever) + "°") + ": " + outcome);
             Adrenaline.Add(AdrenalineSource.ClashWin, name);
         }
 
-        /// <summary>The player's right (sign 1) or left (−1), level, a little up: where a sideways win flings the sword.</summary>
-        private static Vector3 SideOf(int sign)
+        /// <summary>The way a wound-out sword flies: along the winding, square to the enemy's blade, a little up.</summary>
+        private static Vector3 WindFling(float signedWind)
         {
-            var head = Player.local != null && Player.local.head != null ? Player.local.head.transform : null;
-            var right = head != null ? head.right : Vector3.right;
-            right.y = 0f;
-            return ((right.normalized * (sign < 0 ? -1f : 1f)) + (Vector3.up * 0.3f)).normalized;
+            if (_lockFlash == null || _lockFlash.Weapon == null || !TryPlayerBlade(_lockHand, out var p0, out var p1))
+            {
+                return AwayFromPlayer(_lockFlash?.Npc);
+            }
+            var axis = _lockFlash.Weapon.transform.TransformDirection(_windAxisLocal);
+            var tangent = Vector3.Cross(axis, (p1 - p0).normalized) * (signedWind >= 0f ? 1f : -1f);
+            return tangent.sqrMagnitude < 1e-6f ? AwayFromPlayer(_lockFlash.Npc) : ((tangent.normalized * 0.8f) + (Vector3.up * 0.3f) + (AwayFromPlayer(_lockFlash.Npc) * 0.4f)).normalized;
         }
 
         /// <summary>The player lost the lock: per Lose Outcome the weapon flies away and/or the player takes the hit; the enemy swings on.</summary>
@@ -1405,8 +1445,8 @@ namespace DMCS
             _lockFlash = null;
             _lockItem = null;
             _lockHand = null;
-            _lockControllerStart.Clear();
-            _rounds = null;
+            _bind = null;
+            _lastAzimuth = null;
         }
 
         /// <summary>
@@ -1659,7 +1699,7 @@ namespace DMCS
 
         private static string F(float v) => v.ToString("0.00", CultureInfo.InvariantCulture);
 
-        private static string F3(float v) => v.ToString("0.000", CultureInfo.InvariantCulture);
+        private static string F0(float v) => v.ToString("0", CultureInfo.InvariantCulture);
 
         private static ModOptionFloat[] Floats(SliderSpec spec, string format, string unit) =>
             spec.Values().Select(v => new ModOptionFloat(v.ToString(format, CultureInfo.InvariantCulture) + unit, v)).ToArray();

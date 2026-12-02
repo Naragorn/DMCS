@@ -93,27 +93,28 @@ of its hand. Those are the two conditions: angle, speed and where along the blad
 or a blow that lands on your hilt or handle, is an ordinary parry. A weapon whose grip takes only one hand cannot clash.
 
 **On, the blade lock:** the same block locks the blades. The enemy freezes in its swing and your weapon turns heavy.
-Your blade stays where the blades met. Then it is strength against strength, over a few rounds (3 to 5 by default):
-- **Push:** move your hands from where they were when the blades locked: away from you (forward, wherever the blades
-  met) or to your right or left. What counts is how far your real hands move, not where the heavy sword ends up.
-  Holding still is no push. The enemy pushes back in a wave, swelling and easing off again; you hold the round if you
-  pushed at least as hard as it did. The next round starts at once.
+Your blade stays where the blades met. Then it is a bind, blade against blade:
+- **Wind it out:** keep the blades touching and circle your blade around the enemy's, either way. Three quarters of a
+  circle (270°) and its sword twists out of its hand and flies off the way you turned.
+- **Beat its arm:** force the enemy's blade 90° away from where it was against its forearm. Its arm cannot hold that,
+  and you win.
+- **The enemy winds too.** If you do nothing, it winds your blade out (about 4.5 s at difficulty 50). Every bit you wind
+  yourself holds it back.
 - **Break it off:** kick or punch the enemy, or hit it with anything but the locked weapon, and the lock ends at once
   with no winner. The fight goes on as usual.
-- **The star at the blades shows who is ahead:** green and bigger while you are, gold while you are ahead pushing
-  sideways, red while the enemy is. Each held round gives a jolt and sparks.
-- **Win** every round: sparks burst, a victory sound plays, three strong beats in your hand. How you pushed decides
-  what happens: mostly sideways, you wrench the enemy's sword out of its hand to that side, every time. Mostly forward,
-  it staggers, or (25 %) drops to its knees for you to execute.
-- **Lose** a round or let go of your weapon: a heavy thud and a long rumble, your weapon flies away and you take a hit
-  (20 health), as set.
-- How hard enemies push is the **Difficulty** (0–200, default 50). Taller enemies push harder and smaller ones weaker;
-  female enemies push 50 % weaker (women have about 40–60 % of men's upper-body strength). Smaller and female enemies
-  also last one round fewer. Each of these can be switched off or changed.
-- You feel the enemy's push in the controller, and sparks fly at the blades with Blade & Sorcery's metal clang (with
-  *Clash Dark Messiah Sounds* also Dark Messiah's blade lock and disarm sounds from your own install).
+- **The star at the blades shows who is closer to winning:** green and bigger while you are, red while the enemy is.
+- **Win:** sparks burst, a victory sound plays, three strong beats in your hand. Wound out, its sword is gone. Arm beaten,
+  its sword flies away too (Clash Win Disarms), or it staggers or (25 %) drops to its knees for you to execute.
+- **Lose** (it wound you out) or let go of your weapon: a heavy thud and a long rumble, your weapon flies away and you
+  take a hit (20 health), as set.
+- How fast enemies wind is the **Difficulty** (0–200, default 50). Taller enemies wind faster and smaller ones slower;
+  female enemies wind 50 % slower (women have about 40–60 % of men's upper-body strength). Each of these can be switched
+  off or changed.
+- You feel the enemy winding in the controller, stronger the closer it gets, and sparks fly at the blades with Blade &
+  Sorcery's metal clang (with *Clash Dark Messiah Sounds* also Dark Messiah's blade lock and disarm sounds from your own
+  install).
 
-How hard the push should be is not tuned in the headset yet; the values may change.
+The bind is new (2026-12-02) and not tuned in the headset yet; the values may change.
 
 ### Parry (testing)
 
@@ -205,7 +206,7 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 
 | Option | Default | Range | What it does |
 |---|---|---|---|
-| Clash of Might Mode | On | Off, Simple, On | Simple: a block of the flashing blade knocks the enemy's sword away. On: the blades lock and you push over a few rounds |
+| Clash of Might Mode | On | Off, Simple, On | Simple: a block of the flashing blade knocks the enemy's sword away. On: the blades lock in a bind: wind the enemy's blade out or beat its arm |
 | Clash Only Swords | on | | Only enemies with a sword flash; off: any blade that cuts |
 | Clash Min Wind Up | 0.45 s | 0.2–0.8 s | How long an enemy must wind up for its swing to flash |
 | Clash Slow Motion | on | | Time slows when your blade is ready to block a flashing swing |
@@ -214,15 +215,14 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 | Clash Flash Sound | DMCS 1 | Off, DMCS 1–4 | The warning sound. DMCS 1: a deep boom with a metallic ring, after Sekiro's perilous-attack cue. DMCS 2: the same, short. DMCS 3: darker and longer. DMCS 4: bright, cuts through the fight |
 | Clash Flash Game Sound | Off | Off, Metal Hit, Focus Ready, Gravity Pulse | One of the game's own sounds on top (Metal Hit also sparks) |
 | Clash Flash Sound Volume | 0.8 | 0–1 | Volume of the DMCS sound |
-| Clash Difficulty | 50 | 0–200 | How hard enemies push back in a lock: 0 barely, 100 twice as hard as 50, 200 you hardly have a chance |
-| Clash Difficulty Scales With Height | on | | Taller enemies push harder, smaller ones weaker (in proportion), and smaller ones last fewer rounds |
-| Clash Difficulty Scales With Gender | on | | Female enemies push weaker and last fewer rounds |
-| Clash Female Strength Reduction | 50 % | 0–90 % | How much weaker a female enemy pushes |
-| Clash Min Rounds | 3 | 1–10 | Fewest rounds of a lock (each lock picks a random number between min and max) |
-| Clash Max Rounds | 5 | 1–10 | Most rounds of a lock |
-| Clash Fewer Rounds Against Weaker | 1 | 0–5 | Rounds fewer against a smaller or female enemy (at least one stays) |
-| Clash Side Push | on | | Pushing to your right or left counts too; a lock won mostly sideways always knocks the enemy's sword to that side |
-| Clash Win Disarms | on | | A lock won pushing forward knocks the enemy's sword away too |
+| Clash Difficulty | 50 | 0–200 | How fast and hard enemies wind in a lock: 0 not at all, 100 twice as fast as 50, 200 you hardly have a chance |
+| Clash Difficulty Scales With Height | on | | Taller enemies wind faster, smaller ones slower (in proportion) |
+| Clash Difficulty Scales With Gender | on | | Female enemies wind slower |
+| Clash Female Strength Reduction | 50 % | 0–90 % | How much weaker a female enemy winds |
+| Clash Wind Angle | 270° | 90–720° | How far you must circle your blade around the enemy's, either way, to wind it out |
+| Clash Lever Angle | 90° | 30–180° | How far you must force the enemy's blade against its forearm to beat its arm |
+| Clash Enemy Wind Speed | 60°/s | 0–360°/s | How fast the enemy winds your blade at difficulty 50 (0: never); your own winding holds it back |
+| Clash Win Disarms | on | | Beating its arm knocks the enemy's sword away too (winding it out always does) |
 | Clash Win Kneel Chance | 25 % | 0–100 % | Chance a beaten enemy kneels for an execution instead of staggering |
 | Clash Lose Outcome | Disarm + Hit | Disarm + Hit, Disarm, Hit, None | What a lost lock costs you |
 | Clash Lose Damage | 20 | 0–100 | Health the hit costs (you have 100) |
@@ -363,7 +363,7 @@ Picking a DMCS vignette style sets *Streaks*, *Streak Length* and *Hue* (in Adva
 |---|---|---|---|
 | Clash Enemy Reach | 2.5 m | 1–4 m | How close the enemy must be |
 | Clash Flash At Swing Top | on | | The flash comes when the blade is raised all the way, just before the strike; off: as soon as the wind-up starts (more warning) |
-| Clash Weapon Weight | 20× | 1–50× | How much heavier your weapon gets while the blades are locked |
+| Clash Weapon Weight | 100× | 1–200× | How much heavier your weapon gets while the blades are locked |
 | Clash Hold Style | Spring | Spring, Hard | Spring: your blade gives a little and springs back to that point. Hard: it stops dead |
 | Clash Hold Slack | 0.02 m | 0–0.1 m | How far your held blade moves freely around that point before the hold catches it |
 | Clash Hold Spring Strength | 3 | 1–10 | Spring only: how firmly it pulls your blade back (higher is firmer) |
@@ -372,9 +372,9 @@ Picking a DMCS vignette style sets *Streaks*, *Streak Length* and *Hue* (in Adva
 | Clash Hold Briefly | off | | Hold your blade only for the first moment, to catch your swing; then only its weight holds it |
 | Clash Hold Time | 0.3 s | 0.1–1 s | How long the hold lasts with Clash Hold Briefly |
 | Clash Keeps Blade In Front | on | | If your blade slips past the enemy's blade during a lock, it is let back through to your side |
-| Clash Enemy Push | 0.06 m | 0.01–0.2 m | How far your hand must push past your held weapon to match the enemy's push at its strongest (at difficulty 50) |
-| Clash Push Dead Zone | 0.03 m | 0–0.1 m | How far your hands may move without it counting as a push (hands are never quite still) |
-| Clash Push Phase | 2 s | 0.5–5 s | Length of one push round |
+| Clash Enemy Wind Force | 20 N·m | 0–100 N·m | How hard the enemy turns its weapon while it winds (what you feel of it) |
+| Clash Contact Distance | 0.1 m | 0.02–0.3 m | Up to this distance the blades count as touching |
+| Clash Contact Grace | 0.3 s | 0–1 s | How long the blades may part without your winding starting over |
 
 *Disarm Strike*
 

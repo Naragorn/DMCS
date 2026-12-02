@@ -85,7 +85,8 @@ public class ClashLockSettingsTests
     [Fact]
     public void Defaults_AsDesigned()
     {
-        Assert.Equal(20f, ClashSettings.WeaponWeight.Default);
+        // Nadi 2026-12-02: "lass die waffe massiv schwerer werden" (was 20).
+        Assert.Equal(100f, ClashSettings.WeaponWeight.Default);
     }
 
     [Fact]

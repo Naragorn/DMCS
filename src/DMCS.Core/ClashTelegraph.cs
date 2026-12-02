@@ -65,7 +65,8 @@ namespace DMCS.Core
         public const string WeaponWeightName = "Clash Weapon Weight";
 
         /// <summary>The player's weapon's mass factor during the lock (harness probe: ×20 sags the tip 5 cm held still; a guess).</summary>
-        public static readonly SliderSpec WeaponWeight = new SliderSpec(WeaponWeightName, 1f, 50f, 1f, 20f);
+        /// <summary>Nadi 2026-12-02: "massiv schwerer": 100 (was 20), up to 200.</summary>
+        public static readonly SliderSpec WeaponWeight = new SliderSpec(WeaponWeightName, 1f, 200f, 1f, 100f);
 
         public const string HoldBladeName = "Clash Hold Blade";
         public const string HoldSlackName = "Clash Hold Slack";

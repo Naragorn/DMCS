@@ -1,9 +1,8 @@
-# Step 5c: Clash of Might outcomes (user 2026-11-18). Simple mode (the default): a block at the star knocks the
-# enemy's sword away. On mode: the blades lock for a few rounds; the player holds a round by leading the heavy weapon
-# with the real controller away from itself through the crossed blades (beyond the dead zone, more than the enemy's push
-# wave); the next round starts at once (no return phase since 2026-11-22). The harness moves the player's right controller
-# with player-push (the PlayerHand pose the hand follows) and raises the game's block event with player-parry. How a
-# push feels: headset.
+# Step 5c: Clash of Might outcomes. Simple mode: a block at the star knocks the enemy's sword away. On mode (the default
+# since 2026-12-01): the blades lock and bind (Nadi 2026-12-02, replaced the push rounds): the player wins by winding
+# the enemy's blade out (circling around it, 270° either way) or by forcing it 90° against the enemy's forearm; the
+# enemy winds too, and the player's winding holds it back. The harness cannot circle a blade: the player's win is
+# unit-tested (ClashBindTests) and a headset check. player-parry raises the game's block event.
 
 wait-level
 press DMCS "Reset To Defaults"
@@ -12,14 +11,13 @@ option-exists DMCS "Clash Difficulty" category="Clash of Might" type=Single inte
 option-exists DMCS "Clash Difficulty Scales With Height" category="Clash of Might" type=Boolean interaction=ArrowList save=true
 option-exists DMCS "Clash Difficulty Scales With Gender" category="Clash of Might" type=Boolean interaction=ArrowList save=true
 option-exists DMCS "Clash Female Strength Reduction" category="Clash of Might" type=Single interaction=Slider save=true
-option-exists DMCS "Clash Min Rounds" category="Clash of Might" type=Single interaction=Slider save=true
-option-exists DMCS "Clash Max Rounds" category="Clash of Might" type=Single interaction=Slider save=true
-option-exists DMCS "Clash Fewer Rounds Against Weaker" category="Clash of Might" type=Single interaction=Slider save=true
-option-exists DMCS "Clash Enemy Push" category="Advanced" type=Single interaction=Slider save=true
-option-exists DMCS "Clash Push Dead Zone" category="Advanced" type=Single interaction=Slider save=true
-option-exists DMCS "Clash Push Phase" category="Advanced" type=Single interaction=Slider save=true
+option-exists DMCS "Clash Wind Angle" category="Clash of Might" type=Single interaction=Slider save=true
+option-exists DMCS "Clash Lever Angle" category="Clash of Might" type=Single interaction=Slider save=true
+option-exists DMCS "Clash Enemy Wind Speed" category="Clash of Might" type=Single interaction=Slider save=true
+option-exists DMCS "Clash Enemy Wind Force" category="Advanced" type=Single interaction=Slider save=true
+option-exists DMCS "Clash Contact Distance" category="Advanced" type=Single interaction=Slider save=true
+option-exists DMCS "Clash Contact Grace" category="Advanced" type=Single interaction=Slider save=true
 option-exists DMCS "Clash Win Disarms" category="Clash of Might" type=Boolean interaction=ArrowList save=true
-option-exists DMCS "Clash Side Push" category="Clash of Might" type=Boolean interaction=ArrowList save=true
 option-exists DMCS "Clash Win Kneel Chance" category="Clash of Might" type=Single interaction=Slider save=true
 option-exists DMCS "Clash Lose Outcome" category="Clash of Might" type=String interaction=ArrowList save=true
 option-exists DMCS "Clash Lose Damage" category="Clash of Might" type=Single interaction=Slider save=true
@@ -28,15 +26,15 @@ option-exists DMCS "Clash Dark Messiah Sounds" category="Clash of Might" type=Bo
 option-exists DMCS "Clash Duel Star" category="Clash of Might" type=Boolean interaction=ArrowList save=true
 option-exists DMCS "Clash Outcome Cues" category="Clash of Might" type=Boolean interaction=ArrowList save=true
 option-exists DMCS "Adrenaline Per Clash Win" category=Advanced type=Int32 interaction=Slider save=true
-expect-option DMCS "Clash of Might Mode" Simple
+expect-option DMCS "Clash of Might Mode" On
+expect-option DMCS "Clash Wind Angle" 270
+expect-option DMCS "Clash Lever Angle" 90
+expect-option DMCS "Clash Enemy Wind Speed" 60
 expect-option DMCS "Clash Difficulty" 50
 expect-option DMCS "Clash Difficulty Scales With Height" true
 expect-option DMCS "Clash Difficulty Scales With Gender" true
 expect-option DMCS "Clash Female Strength Reduction" 50
-expect-option DMCS "Clash Min Rounds" 3
-expect-option DMCS "Clash Max Rounds" 5
-expect-option DMCS "Clash Win Disarms" false
-expect-option DMCS "Clash Side Push" true
+expect-option DMCS "Clash Win Disarms" true
 expect-option DMCS "Clash Win Kneel Chance" 25
 expect-option DMCS "Clash Lose Outcome" "Disarm + Hit"
 expect-option DMCS "Clash Lose Damage" 20
@@ -45,11 +43,12 @@ expect-option DMCS "Adrenaline Per Clash Win" 25
 set-option DMCS "Debug Logging" true
 set-option DMCS "Charge Stagger Enabled" false
 set-option DMCS "Clash Min Wind Up" 0.2
+set-option DMCS "Clash of Might Mode" Simple
 player-invincible true
 spawn-npc HumanMale distance=1.5 angle=0 container=CivilianMeleeSword
 player-grab SwordLongCommon hand=both
 
-# 1. Simple (default): a block at the star knocks the enemy's sword away, Clash Win adrenaline
+# 1. Simple: a block at the star knocks the enemy's sword away, Clash Win adrenaline
 mark
 await-log 30 blade flashes
 player-parry
@@ -60,12 +59,10 @@ expect-npc holding false within=1
 screenshot simple-disarm of=npc
 expect-no-log blades locked
 
-# 2. On, no push (section 1's enemy re-arms and fights on, so each section waits for its own NPC's flash; player-parry
-# blocks the newest NPC, run 2026-11-24 13:43): round 1 is lost; Lose Outcome Disarm + Hit takes 20 health and both hands let go of the sword (before
-# 2026-11-24 only the main hand did: the film showed the sword still in the other hand)
+# 2. On, the player does not wind (section 1's enemy re-arms and fights on, so each section waits for its own NPC's flash;
+# player-parry blocks the newest NPC): the enemy winds the blade out (270° at 60°/s: 4.5 s); Lose Outcome Disarm + Hit
+# takes 20 health and both hands let go of the sword
 set-option DMCS "Clash of Might Mode" On
-set-option DMCS "Clash Min Rounds" 2
-set-option DMCS "Clash Max Rounds" 2
 spawn-npc HumanMale distance=1.5 angle=0 container=CivilianMeleeSword
 mark
 await-log 30 HumanMale1's blade flashes
@@ -74,9 +71,10 @@ player-invincible false
 player-parry
 expect-log blades locked with HumanMale
 expect-log held at the lock point (Spring 3.00/0.50, slack 0.02 m)
-expect-log 2 rounds
+expect-log wind 270° or beat its arm by 90°
+expect-log 100x heavier
 screenshot clash-locked of=npc
-await-log 5 the enemy pushed harder in round 1/2
+await-log 8 the enemy wound your blade out
 expect-log you take 20 damage (health
 expect-no-log -> 100.00)
 expect-log blades unlocked (Decided: you lost)
@@ -84,47 +82,28 @@ expect-log your SwordLongCommon flies away (2 hands let go)
 player-invincible true
 player-grab SwordLongCommon hand=both
 
-# 3. On, pushing in each round: won after 2 rounds, its sword flies away, the win cue logs. The harness player's sword
-# does not touch the frozen enemy blade (player-parry is a raised event, the blades stay apart). Before Clash Hold
-# Blade (2026-11-21) nothing held the heavy weapon back: the hand caught up with the moved controller within ~0.4 s
-# (measured 2026-11-18) and no lead lasted. Now the hold keeps the weapon at the lock point, so the lead should last
-# (not run yet). Difficulty 0 (no enemy push) lets the rounds run either way; how far a real press leads: headset.
-# Clash Win Disarms is off by default since 2026-11-22 (a sideways win always disarms); player-push moves towards the
-# NPC, mostly forward, so the forward win disarms here only with the setting on. A sideways push needs a harness command
-# that moves the controller sideways (not there yet); the rule is unit-tested (ClashRoundsTests.Sideways_*).
-set-option DMCS "Clash Difficulty" 0
-set-option DMCS "Clash Win Disarms" true
-mark
-await-log 30 HumanMale1's blade flashes
-player-parry
-expect-log blades locked with HumanMale
-player-push 0.25 2.3
-await-log 3 round 1/2 held
-expect-log round 2 starts
-player-push 0.25 2.3
-await-log 3 after 2 rounds pushing
-expect-log blades unlocked (Decided: you won)
-# (The ClashWin gain is checked in section 1. Here the meter can already be full from the real blocks before, and a full
-# meter takes no gain: run 2026-11-24 21:34, Disarm +15 filled it to 100 and the +25 was refused.)
-expect-npc holding false within=1
-screenshot clash-won of=npc
-
-# 4. On, letting go of the weapon during the lock: a lost clash, only the hit (the weapon is gone already).
-# (Not coming back within the return window is unit-tested only, ClashRoundsTests.NotComingBack_*: in the harness a
-# controller moved 0.8 m out gave three different results in four runs, depending on where the sword ended up.)
+# 3. On, Clash Enemy Wind Speed 0: the enemy never winds, the lock holds without a winner; letting go of the weapon is a
+# lost clash with only the hit (the weapon is gone already)
+set-option DMCS "Clash Enemy Wind Speed" 0
 set-option DMCS "Clash Lose Outcome" "Disarm + Hit"
 spawn-npc HumanMale distance=1.5 angle=0 container=CivilianMeleeSword
 mark
 await-log 30 HumanMale2's blade flashes
 player-parry
 expect-log blades locked with HumanMale
+expect-log at 0°/s
+wait 5
+expect-no-log the enemy wound your blade out
+expect-no-log blades unlocked
+expect-log lock t=4.
 player-release
 player-release hand=left
 await-log 3 you let go of your weapon; you take 20 damage
 expect-no-log flies away
 screenshot clash-lost of=npc
+set-option DMCS "Clash Enemy Wind Speed" 60
 
-# 5. A hard two-handed blade-on-blade block at the star still locks (user 2026-11-24: hands and blades decide; before, a
+# 4. A hard two-handed blade-on-blade block at the star still locks (user 2026-11-24: hands and blades decide; before, a
 # block faster than Clash Max Block Speed bounced off). 5 m/s reaches the power parry (5 m/s): the clash takes it.
 # First run on Linux 2026-11-22: section 4's enemy was still fighting and flashed first, while player-parry blocks the
 # newest NPC; so section 4's enemy dies first (the newest NPC is the one hit-npc hits).
@@ -138,12 +117,12 @@ player-parry swing=5
 expect-log blades locked with HumanMale3 (both hands on SwordLongCommon
 expect-no-log power parry on HumanMale3
 
-# 6. A kick during the lock breaks it off, no winner (user 2026-11-28; headset log of that day: a kick 4.9 s into a lock
+# 5. A kick during the lock breaks it off, no winner (user 2026-11-28; headset log of that day: a kick 4.9 s into a lock
 # threw the enemy off and the lock was "won" a second later). hit-npc hits the newest NPC, the locked one.
 mark
 hit-npc Torso by=foot velocity=7 push=0
 expect-log blades unlocked (Broken: you hit HumanMale3
 expect-log no winner, the fight goes on
 expect-no-log you won the clash
-expect-no-log the enemy pushed harder
+expect-no-log the enemy wound your blade out
 quit

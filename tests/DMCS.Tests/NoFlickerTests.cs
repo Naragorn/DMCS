@@ -428,18 +428,6 @@ public class DuelStarLookTests
         Assert.Equal((green.B + gold.B) / 2f, half.B, 4);
         Assert.Equal(ClashDuelSignal.Tint(-1f), ClashDuelSignal.Tint(-1f, 1f));
     }
-
-    [Fact]
-    public void A_round_knows_whether_the_last_step_pushed()
-    {
-        var r = new ClashRounds(rounds: 3, pushSeconds: 1f, enemyPeak: 0.05f, deadZone: 0.03f);
-
-        r.Tick(Frame, forward: 0.02f, side: 0f);
-        Assert.False(r.Pushing);
-
-        r.Tick(Frame, forward: 0.1f, side: 0f);
-        Assert.True(r.Pushing);
-    }
 }
 
 public class VignetteShowTests

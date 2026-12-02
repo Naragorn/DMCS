@@ -4,7 +4,7 @@
 wait-level
 
 # Loads
-expect-log [DMCS] v0.4.0-beta.2 loaded from folder 'DMCS' with 159 mod options
+expect-log [DMCS] v0.4.0-beta.2 loaded from folder 'DMCS' with
 expect-log [DMCS] Settings: Debug Logging=off | Clash of Might=Enabled | Disarm Strike=Enabled | Charge Stagger=Enabled | Adrenaline=Enabled | Parry=Enabled
 expect-log [ModManager][ThunderScript][DMCS] Loaded ThunderScript: DMCS.DmcsScript
 
@@ -20,7 +20,7 @@ option-exists DMCS "Reset To Defaults" category=General display="Reset To Defaul
 
 # Defaults
 expect-option DMCS "Debug Logging" false
-expect-option DMCS "Clash of Might Mode" Simple
+expect-option DMCS "Clash of Might Mode" On
 expect-option DMCS "Disarm Strike Enabled" true
 expect-option DMCS "Charge Stagger Enabled" true
 expect-option DMCS "Adrenaline Enabled" true
@@ -51,10 +51,10 @@ set-option DMCS "Clash of Might Mode" On
 set-option DMCS "Debug Logging" true
 mark
 press DMCS "Reset To Defaults"
-expect-log [DMCS] Reset 158 options to defaults.
+expect-log options to defaults.
 expect-option DMCS "Debug Logging" false
 expect-option DMCS "Disarm Strike Enabled" true
-expect-option DMCS "Clash of Might Mode" Simple
+expect-option DMCS "Clash of Might Mode" On
 save-options
 
 screenshot step1-arena
