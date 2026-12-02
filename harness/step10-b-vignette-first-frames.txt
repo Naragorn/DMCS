@@ -10,6 +10,8 @@ set-option DMCS "Adrenaline Enabled" true
 set-option DMCS "Debug Logging" true
 frame-rate 90
 set-option DMCS "Kneel And Execution" false
+# Decay off (on by default since the headset run of 2026-12-01): with it the hits below no longer add up to a full meter.
+set-option DMCS "Adrenaline Decay" false
 set-option DMCS "Adrenaline Window" 10
 set-option DMCS "Adrenaline Per Hit" 25
 spawn-npc HumanMale distance=2.5 angle=0 brain=HumanDummy

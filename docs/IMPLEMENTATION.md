@@ -1452,7 +1452,7 @@ Grace: every player parry (any non-quiet ParryDecision) starts a per-enemy windo
 
 FSParry compatibility (Mod Menu "FSParry Compatibility", Parry, default on): FSParry Rekindled 1.0 answers a parry with its own animation and, for that animation's first second, calls BrainModuleHitReaction.StopStagger every frame; a stagger still running after that drops its animation into a ragdoll (read in its decompiled PoseCoroutine). DMCS's counter stagger, pushed the next frame, fights it. With the compatibility on, DMCS checks in that next frame whether FSParry stamped animationLockTimestamps for this parry (the same reading as AdrenalineFsParry) and then pushes no stagger; the counter window for disarms still counts. Nadi's save has FSParry's "Use Mod" off (index 0) on 2026-12-02; with it off nothing changes.
 
-Not tested in the headset. Unit flows: ParryGraceTests, FsParryCompatTests.
+Not tested in the headset. Unit flows: ParryGraceTests, FsParryCompatTests. Harness scenario `step6b-parry-disarm-grace` (written 2026-12-02, not run yet): grace 1.5 s refuses a hand hit and a body hit right after a counter parry, the hand hit 2 s later disarms, grace 0 disarms at once; the twist's refusal stays unit-tested only.
 
 ## Game 1.4.0: battle cry, FSParry (2026-12-02)
 

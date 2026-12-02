@@ -9,6 +9,8 @@ press DMCS "Reset To Defaults"
 set-option DMCS "Debug Logging" true
 frame-rate 90
 set-option DMCS "Kneel And Execution" false
+# Decay off (on by default since the headset run of 2026-12-01): with it the hits below no longer add up to a full meter.
+set-option DMCS "Adrenaline Decay" false
 set-option DMCS "Adrenaline Window" 10
 set-option DMCS "Adrenaline Per Hit" 25
 # Slow Time (0.5x): the second critical of a Double Fatality is armed 0.25 s of game time after the first
@@ -29,7 +31,8 @@ hit-npc Torso velocity=2
 expect-log meter full: window open for 10 s
 wait 1
 record-stop
-expect-log display on: ring Weapon Hand
+# the ring is on the right wrist by default since the headset run of 2026-12-01 (was: the weapon hand)
+expect-log display on: ring Right
 expect-log signal: heartbeat playing
 expect-log signal: glow on the right hand
 expect-no-log glitch:

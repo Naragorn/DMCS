@@ -1,6 +1,6 @@
 # Step 4a: Adrenaline meter. Player hits, charge staggers and disarms fill it (blocks/parries and damage taken too,
 # but the harness cannot force those yet: unit-tested only). Full = a window opens; unused, it empties. A filling
-# meter drains over time when switched on (off by default). Damage taken lowering the meter is unit-tested only. Expects the defaults at the start.
+# meter drains over time (on by default since the headset run of 2026-12-01; off here until case 4). Damage taken lowering the meter is unit-tested only. Expects the defaults at the start.
 
 wait-level
 # Start from the defaults even if an earlier scenario failed before its own reset (saved options carry over)
@@ -17,8 +17,8 @@ option-exists DMCS "Adrenaline Per Damage Taken" category=Advanced type=Int32 in
 option-exists DMCS "Adrenaline Per Charge Stagger" category=Advanced type=Int32 interaction=Slider save=true
 option-exists DMCS "Adrenaline Per Disarm" category=Advanced type=Int32 interaction=Slider save=true
 expect-option DMCS "Adrenaline Meter Max" 100
-expect-option DMCS "Adrenaline Window" 12
-expect-option DMCS "Adrenaline Decay" false
+expect-option DMCS "Adrenaline Window" 16
+expect-option DMCS "Adrenaline Decay" true
 expect-option DMCS "Damage Taken Lowers Adrenaline" true
 expect-option DMCS "Adrenaline Decay Per Second" 2
 expect-option DMCS "Adrenaline Decay Delay" 0
@@ -28,6 +28,8 @@ expect-option DMCS "Adrenaline Per Damage Taken" 5
 expect-option DMCS "Adrenaline Per Charge Stagger" 15
 expect-option DMCS "Adrenaline Per Disarm" 15
 set-option DMCS "Debug Logging" true
+# Decay off for cases 1 to 3, so the meter's numbers are exact; case 4 turns it on.
+set-option DMCS "Adrenaline Decay" false
 set-option DMCS "Body Hit Drop" false
 set-option DMCS "Disarmed Shock Chance" 100
 set-option DMCS "Disarmed Back Off Chance" 0
@@ -62,7 +64,7 @@ hit-npc Torso
 expect-log meter full: window open for 2 s
 expect-log window over unused: meter emptied
 
-# 4. A filling meter drains (decay is off by default)
+# 4. A filling meter drains
 set-option DMCS "Adrenaline Decay" true
 set-option DMCS "Adrenaline Decay Per Second" 20
 mark
