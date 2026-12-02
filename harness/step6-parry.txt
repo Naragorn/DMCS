@@ -23,7 +23,7 @@ expect-option DMCS "Counter Parry" true
 expect-option DMCS "Counter Guard Speed" 1
 expect-option DMCS "Counter Stagger Duration" 1.5
 expect-option DMCS "Power Parry" true
-expect-option DMCS "Power Parry Min Speed" 3
+expect-option DMCS "Power Parry Min Speed" 5
 expect-option DMCS "Power Parry Chance" 100
 expect-option DMCS "Parry Speed Window" 0.2
 set-option DMCS "Debug Logging" true

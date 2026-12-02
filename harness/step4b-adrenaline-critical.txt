@@ -24,8 +24,8 @@ expect-option DMCS "Critical Hyperfocus Duration" 3
 expect-option DMCS "Critical Slow Time Scale" 0.5
 expect-option DMCS "Critical Slow Time Duration" 3
 expect-option DMCS "Critical Needs Hard Swing" true
-expect-option DMCS "Critical Min Swing Speed" 3
-expect-option DMCS "Critical Thrown And Spells" false
+expect-option DMCS "Critical Min Swing Speed" 4.5
+expect-option DMCS "Critical Thrown And Spells" true
 expect-option DMCS "Critical Kills" true
 expect-option DMCS "Critical Dismember" true
 expect-option DMCS "Critical Knockback" 8
@@ -33,9 +33,13 @@ expect-option DMCS "Critical Battle Cry" true
 expect-option DMCS "Chest Stab Kneels" true
 set-option DMCS "Debug Logging" true
 # Two hits fill the meter; the window waits long enough for every case.
+# Decay off (on by default since the headset run of 2026-12-01): two hits of 50 came to 99.8 and never filled it.
+set-option DMCS "Adrenaline Decay" false
 set-option DMCS "Adrenaline Per Hit" 50
 set-option DMCS "Adrenaline Window" 20
 set-option DMCS "Critical Min Swing Speed" 6
+# Thrown weapons count by default since the headset run of 2026-12-01; case 1 below checks the option off.
+set-option DMCS "Critical Thrown And Spells" false
 # Kneel and execution (step 4c) would put the waiting NPCs on their knees here; step4c covers it.
 set-option DMCS "Kneel And Execution" false
 
