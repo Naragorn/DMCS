@@ -22,6 +22,9 @@ namespace DMCS.Core
         TargetIsPlayer,
         TargetDead,
         WrongPart,
+        /// <summary>A player parry of this enemy moments ago (Parry's disarm grace): a light block's contact does not disarm.</summary>
+        ParryGrace,
+
         NotStaggered,
         NothingHeld,
         ChanceFailed,
@@ -32,8 +35,10 @@ namespace DMCS.Core
     {
         public DisarmHit(
             bool enabled, bool finalPhase, HitSource source, bool targetIsPlayer, bool targetKilled, HitPart part,
-            bool includeForearm, bool requireStagger, bool staggered, bool holdsSomething, float roll, float chance)
+            bool includeForearm, bool requireStagger, bool staggered, bool holdsSomething, float roll, float chance,
+            bool inParryGrace = false)
         {
+            InParryGrace = inParryGrace;
             Enabled = enabled;
             FinalPhase = finalPhase;
             Source = source;
@@ -65,6 +70,9 @@ namespace DMCS.Core
 
         public float Roll { get; }
         public float Chance { get; }
+
+        /// <summary>Inside Parry's disarm grace: the player parried this enemy moments ago.</summary>
+        public bool InParryGrace { get; }
     }
 
     public static class DisarmRule
@@ -94,6 +102,10 @@ namespace DMCS.Core
             if (!IsDisarmPart(hit.Part, hit.IncludeForearm))
             {
                 return DisarmDecision.WrongPart;
+            }
+            if (hit.InParryGrace)
+            {
+                return DisarmDecision.ParryGrace;
             }
             if (hit.RequireStagger && !hit.Staggered)
             {

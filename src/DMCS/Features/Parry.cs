@@ -24,7 +24,8 @@ namespace DMCS
         public static readonly FeatureToggle Toggle = new FeatureToggle(DmcsCategories.Parry, ParrySettings.DefaultEnabled, Dmcs.Log);
 
         private static readonly StaggerWindows<int> Windows = new StaggerWindows<int>();
-        private static readonly List<(Creature Npc, Vector3 Direction)> PendingStaggers = new List<(Creature Npc, Vector3 Direction)>();
+        private static readonly StaggerWindows<int> GraceWindows = new StaggerWindows<int>();
+        private static readonly List<(Creature Npc, Vector3 Direction, float ParryTime)> PendingStaggers = new List<(Creature Npc, Vector3 Direction, float ParryTime)>();
         private static readonly System.Random Dice = new System.Random();
         private static bool _hooked;
 
@@ -107,6 +108,26 @@ namespace DMCS
         [ModOptionSlider]
         public static float SpeedWindow { get; set; } = ParrySettings.SpeedWindow.Default;
 
+        [ModOption(
+            name = ParrySettings.DisarmGraceName,
+            tooltip = "Seconds after you parry an enemy in which your hits cannot disarm it, so a light block does not take its weapon by accident.",
+            valueSourceName = nameof(DisarmGraceValues),
+            category = DmcsCategories.Advanced,
+            categoryOrder = DmcsCategories.AdvancedOrder,
+            order = DmcsCategories.ParryOrder * 100 + 4)]
+        [ModOptionSlider]
+        public static float DisarmGrace { get; set; } = ParrySettings.DisarmGrace.Default;
+
+        [ModOption(
+            name = FsParrySettings.CompatName,
+            tooltip = "With the mod FSParry Rekindled: when it plays its parry animation, that is the enemy's reaction and DMCS adds no stagger on top.",
+            category = DmcsCategories.Parry,
+            categoryOrder = DmcsCategories.ParryOrder,
+            order = 8)]
+        public static bool FsParryCompat { get; set; } = FsParrySettings.DefaultCompat;
+
+        public static ModOptionFloat[] DisarmGraceValues() => Floats(ParrySettings.DisarmGrace, "0.0", " s");
+
         public static ModOptionFloat[] CounterSpeedValues() => Floats(ParrySettings.CounterSpeed, "0.00", " m/s");
 
         public static ModOptionFloat[] StaggerDurationValues() => Floats(ParrySettings.StaggerDuration, "0.00", " s");
@@ -121,6 +142,12 @@ namespace DMCS
         public static bool IsStaggered(Creature creature)
         {
             return creature != null && Windows.IsStaggered(creature.GetInstanceID(), Time.time);
+        }
+
+        /// <summary>The player parried this enemy moments ago: no hand hit, body hit or twist disarms it yet.</summary>
+        public static bool InDisarmGrace(Creature creature)
+        {
+            return creature != null && GraceWindows.IsStaggered(creature.GetInstanceID(), Time.time);
         }
 
         public static void Start()
@@ -151,6 +178,7 @@ namespace DMCS
         public static void ResetAll()
         {
             Windows.TakeAll();
+            GraceWindows.TakeAll();
             PendingStaggers.Clear();
             PowerParrySound.Stop();
         }
@@ -160,16 +188,23 @@ namespace DMCS
         {
             if (PendingStaggers.Count > 0)
             {
-                foreach (var (npc, direction) in PendingStaggers.ToList())
+                foreach (var (npc, direction, parryTime) in PendingStaggers.ToList())
                 {
-                    if (npc != null && !npc.isKilled)
+                    if (npc == null || npc.isKilled)
                     {
-                        npc.ForceStagger(direction, BrainModuleHitReaction.PushBehaviour.Effect.StaggerMedium);
+                        continue;
                     }
+                    if (!FsParryRule.DmcsPushesStagger(FsParryCompat, AdrenalineFsParry.AnimatedThisParry(npc, parryTime)))
+                    {
+                        Dmcs.Log.Debug(Channel, "counter parry on " + npc.name + ": FSParry plays its parry animation, no DMCS stagger on top");
+                        continue;
+                    }
+                    npc.ForceStagger(direction, BrainModuleHitReaction.PushBehaviour.Effect.StaggerMedium);
                 }
                 PendingStaggers.Clear();
             }
             Windows.TakeExpired(Time.time);
+            GraceWindows.TakeExpired(Time.time);
             PowerParrySound.Update();
         }
 
@@ -187,6 +222,7 @@ namespace DMCS
             {
                 // Creatures are pooled: a despawned one must not come back still staggered.
                 Windows.Remove(creature.GetInstanceID());
+                GraceWindows.Remove(creature.GetInstanceID());
             }
         }
 
@@ -227,6 +263,10 @@ namespace DMCS
                 return;
             }
             var facts = "hand " + F(speed) + " m/s (counter from " + F(CounterSpeed) + ", power from " + F(PowerSpeed) + ")";
+            if (ParryRule.StartsDisarmGrace(verdict.Decision) && DisarmGrace > 0f)
+            {
+                GraceWindows.Mark(npc.GetInstanceID(), Time.time, DisarmGrace);
+            }
             var what = npc.name + "'s " + (npcItem != null && npcItem.data != null ? npcItem.data.id : "weapon");
             PowerParrySound.OnParry(verdict.Decision);
             PowerParrySound.Preload();
@@ -245,7 +285,7 @@ namespace DMCS
             if (verdict.Staggers)
             {
                 Windows.Mark(npc.GetInstanceID(), Time.time, StaggerDuration);
-                PendingStaggers.Add((npc, ClashOfMight.AwayFromPlayer(npc)));
+                PendingStaggers.Add((npc, ClashOfMight.AwayFromPlayer(npc), Time.time));
                 Dmcs.Log.Debug(Channel, "counter parry on " + npc.name + ": staggered for " + F(StaggerDuration) + " s (" + facts + ")");
             }
         }

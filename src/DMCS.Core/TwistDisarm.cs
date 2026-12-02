@@ -149,6 +149,10 @@ namespace DMCS.Core
         InLock,
         Cooldown,
         TooSlow,
+
+        /// <summary>A player parry of this enemy moments ago (Parry's disarm grace).</summary>
+        ParryGrace,
+
         NotStaggered,
         ChanceFailed,
     }
@@ -158,8 +162,10 @@ namespace DMCS.Core
     {
         public TwistContact(
             bool enabled, bool playerWeapon, bool enemyWeapon, bool enemyDeadOrPlayer, bool keepsShield, bool inLock,
-            bool coolingDown, float rollRate, float minRollRate, bool requireStagger, bool staggered, float roll, float chance)
+            bool coolingDown, float rollRate, float minRollRate, bool requireStagger, bool staggered, float roll, float chance,
+            bool inParryGrace = false)
         {
+            InParryGrace = inParryGrace;
             RequireStagger = requireStagger;
             Staggered = staggered;
             Enabled = enabled;
@@ -214,6 +220,9 @@ namespace DMCS.Core
 
         /// <summary>0..1.</summary>
         public float Chance { get; }
+
+        /// <summary>Inside Parry's disarm grace: the player parried this enemy moments ago.</summary>
+        public bool InParryGrace { get; }
     }
 
     /// <summary>
@@ -260,6 +269,10 @@ namespace DMCS.Core
             {
                 return TwistDecision.Cooldown;
             }
+            if (c.InParryGrace)
+            {
+                return TwistDecision.ParryGrace;
+            }
             if (c.RequireStagger && !c.Staggered)
             {
                 return TwistDecision.NotStaggered;
@@ -271,6 +284,12 @@ namespace DMCS.Core
         public static bool IsQuiet(TwistDecision d) =>
             d == TwistDecision.Disabled || d == TwistDecision.NotPlayerWeapon || d == TwistDecision.NotEnemyWeapon
             || d == TwistDecision.EnemyDeadOrPlayer || d == TwistDecision.Cooldown;
+
+        /// <summary>
+        /// A decided contact starts the cooldown; a slow touch does not (see <see cref="TwistContact.CoolingDown"/>), nor a
+        /// twist inside the parry grace, so a real twist just after the grace still counts.
+        /// </summary>
+        public static bool StartsCooldown(TwistDecision d) => d != TwistDecision.TooSlow && d != TwistDecision.ParryGrace;
     }
 
     /// <summary>One blade contact per enemy per cooldown (a single clash raises several collision events).</summary>

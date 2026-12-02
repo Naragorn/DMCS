@@ -142,12 +142,13 @@ namespace DMCS
                 DisarmStrike.RequireStagger,
                 enemy != null && HitInfo.IsStaggered(enemy),
                 (float)Dice.NextDouble(),
-                DisarmStrike.TwistChance / 100f));
+                DisarmStrike.TwistChance / 100f,
+                enemy != null && Parry.InDisarmGrace(enemy)));
             if (TwistRule.IsQuiet(decision))
             {
                 return;
             }
-            if (decision == TwistDecision.TooSlow)
+            if (!TwistRule.StartsCooldown(decision))
             {
                 // Logged once per enemy per cooldown, so a long blade bind does not flood the log; it starts no cooldown.
                 if (SlowLogged.IsCoolingDown(id, now))

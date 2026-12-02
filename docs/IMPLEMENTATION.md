@@ -1441,3 +1441,15 @@ the 90° measure, strength scaling); the game side reads contact points and the 
 and reuses `DisarmAlong` and the win outcomes. Risk: the engine unknowns above (one harness probe with a frozen blade pressed
 and circled answers the first two), feel in the headset. Model: Opus 5.5, high (physics interplay in the lock, new geometry,
 the existing round logic to keep or replace).
+
+## Parry disarm grace and FSParry compatibility (built 2026-12-02)
+
+Wish (Nadi, 2026-12-02): "es passiert zu oft dass ich gegner mit dem leichten parry blocke und diese verlieren sofort ihre waffe durch disarm", and "wir brauchen wohl nen compat mode mit dark souls parry mod".
+
+Cause (read in the code; the headset log of that run had Debug Logging off, so no decision line confirms it): a counter parry needs only 1 m/s of the controller. It marks the enemy staggered at once (Parry's 1.5 s window, which HitInfo.IsStaggered counts). The blade contact of the block then slides on to the enemy's weapon hand: Disarm Strike's hand hit sees a staggered enemy and disarms at Disarm Chance (100 % in Nadi's save); a body hit drops at 25 %, a wrist roll counts as a twist.
+
+Grace: every player parry (any non-quiet ParryDecision) starts a per-enemy window, Mod Menu "Parry Disarm Grace" (Advanced, 0-1.5 s, default 0.5 s, 0 = off). Inside it DisarmRule, BodyHitDropRule and TwistRule answer ParryGrace (after the part, cooldown and speed checks, before the stagger check). A grace body hit does not raise the next chance; a grace twist starts no cooldown. The power parry's own knock-away is not affected (it is decided in the parry itself). The stagger window keeps running, so a deliberate hand strike after the grace still disarms.
+
+FSParry compatibility (Mod Menu "FSParry Compatibility", Parry, default on): FSParry Rekindled 1.0 answers a parry with its own animation and, for that animation's first second, calls BrainModuleHitReaction.StopStagger every frame; a stagger still running after that drops its animation into a ragdoll (read in its decompiled PoseCoroutine). DMCS's counter stagger, pushed the next frame, fights it. With the compatibility on, DMCS checks in that next frame whether FSParry stamped animationLockTimestamps for this parry (the same reading as AdrenalineFsParry) and then pushes no stagger; the counter window for disarms still counts. Nadi's save has FSParry's "Use Mod" off (index 0) on 2026-12-02; with it off nothing changes.
+
+Not tested in the headset. Unit flows: ParryGraceTests, FsParryCompatTests.

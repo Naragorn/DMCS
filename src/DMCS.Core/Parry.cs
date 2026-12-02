@@ -13,6 +13,7 @@ namespace DMCS.Core
         public const string PowerSpeedName = "Power Parry Min Speed";
         public const string PowerChanceName = "Power Parry Chance";
         public const string SpeedWindowName = "Parry Speed Window";
+        public const string DisarmGraceName = "Parry Disarm Grace";
 
         public const bool DefaultEnabled = true;
         public const bool DefaultCounter = true;
@@ -37,7 +38,14 @@ namespace DMCS.Core
         /// <summary>Seconds before the parry in which the controller's fastest speed counts.</summary>
         public static readonly SliderSpec SpeedWindow = new SliderSpec(SpeedWindowName, 0.05f, 0.5f, 0.05f, 0.2f);
 
-        public static IEnumerable<SliderSpec> Sliders => new[] { CounterSpeed, StaggerDuration, PowerSpeed, PowerChance, SpeedWindow };
+        /// <summary>
+        /// Seconds after a player parry in which no hand hit, body hit or twist disarms that enemy (Nadi 2026-12-02: a light
+        /// block took the weapon at once; the counter marks the enemy staggered and the same contact slides on to the
+        /// hand). Shorter than the stagger, so a deliberate strike in the stagger still disarms. 0: no grace.
+        /// </summary>
+        public static readonly SliderSpec DisarmGrace = new SliderSpec(DisarmGraceName, 0f, 1.5f, 0.1f, 0.5f);
+
+        public static IEnumerable<SliderSpec> Sliders => new[] { CounterSpeed, StaggerDuration, PowerSpeed, PowerChance, SpeedWindow, DisarmGrace };
     }
 
     public enum ParryDecision
@@ -162,5 +170,8 @@ namespace DMCS.Core
 
         /// <summary>Decisions not worth a log line (feature off, or not the player parrying an enemy).</summary>
         public static bool IsQuiet(ParryDecision d) => d == ParryDecision.Disabled || d == ParryDecision.NotPlayerParry;
+
+        /// <summary>Every player parry of an enemy starts the disarm grace (<see cref="ParrySettings.DisarmGrace"/>).</summary>
+        public static bool StartsDisarmGrace(ParryDecision d) => !IsQuiet(d);
     }
 }

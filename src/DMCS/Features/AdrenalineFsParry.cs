@@ -118,6 +118,19 @@ namespace DMCS
             Pending.Add(new Waiting { Creature = parried, ParryTime = Time.time });
         }
 
+        /// <summary>FSParry started its parry animation on this creature in the parry at <paramref name="parryTime"/> (Time.time).</summary>
+        public static bool AnimatedThisParry(Creature creature, float parryTime)
+        {
+            if (creature == null || !Resolve())
+            {
+                return false;
+            }
+            var locks = _locks.GetValue(_script) as Dictionary<Creature, float>;
+            var lockTime = 0f;
+            var hasLock = locks != null && locks.TryGetValue(creature, out lockTime);
+            return FsParryRule.AnimationThisParry(hasLock, lockTime, parryTime);
+        }
+
         public static void Update()
         {
             if (Pending.Count == 0)

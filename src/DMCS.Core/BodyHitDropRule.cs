@@ -14,6 +14,9 @@ namespace DMCS.Core
         /// <summary>A hand (or forearm, if it counts) hit: Disarm Strike's own rule decides.</summary>
         DisarmPart,
 
+        /// <summary>A player parry of this enemy moments ago (Parry's disarm grace).</summary>
+        ParryGrace,
+
         NotStaggered,
         NothingToDrop,
         ChanceFailed,
@@ -25,8 +28,9 @@ namespace DMCS.Core
         public BodyHit(
             bool enabled, bool modeOn, HitSource source, bool targetIsPlayer, bool targetKilled, HitPart part,
             bool includeForearm, bool staggered, bool holdsDroppable, int earlierHits, float roll, float baseChance,
-            float perExtraHit)
+            float perExtraHit, bool inParryGrace = false)
         {
+            InParryGrace = inParryGrace;
             Enabled = enabled;
             ModeOn = modeOn;
             Source = source;
@@ -66,6 +70,9 @@ namespace DMCS.Core
         public float Roll { get; }
         public float BaseChance { get; }
         public float PerExtraHit { get; }
+
+        /// <summary>Inside Parry's disarm grace: the player parried this enemy moments ago.</summary>
+        public bool InParryGrace { get; }
     }
 
     public readonly struct BodyHitResult
@@ -109,6 +116,10 @@ namespace DMCS.Core
             if (DisarmRule.IsDisarmPart(h.Part, h.IncludeForearm))
             {
                 return Refuse(BodyHitDecision.DisarmPart);
+            }
+            if (h.InParryGrace)
+            {
+                return Refuse(BodyHitDecision.ParryGrace);
             }
             if (!h.Staggered)
             {

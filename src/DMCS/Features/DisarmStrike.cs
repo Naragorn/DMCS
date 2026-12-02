@@ -409,7 +409,8 @@ namespace DMCS
                 staggered,
                 holds,
                 (float)Dice.NextDouble(),
-                Chance / 100f));
+                Chance / 100f,
+                Parry.InDisarmGrace(target)));
             if (DisarmRule.IsQuiet(decision))
             {
                 return;
@@ -628,7 +629,8 @@ namespace DMCS
                     FemaleChance / 100f,
                     IsSmaller(target),
                     SmallerChance / 100f),
-                DropChancePerExtraHit / 100f));
+                DropChancePerExtraHit / 100f,
+                Parry.InDisarmGrace(target)));
             if (BodyHitDropRule.IsQuiet(result.Decision))
             {
                 return;

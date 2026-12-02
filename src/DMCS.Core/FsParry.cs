@@ -32,6 +32,11 @@ namespace DMCS.Core
         public const int DefaultGainDeflect = 0;
         public const int DefaultGainParry = 0;
         public const int DefaultGainStagger = 0;
+
+        public const string CompatName = "FSParry Compatibility";
+
+        /// <summary>On: FSParry's parry animation is the enemy's reaction, DMCS adds no counter stagger to it.</summary>
+        public const bool DefaultCompat = true;
     }
 
     /// <summary>
@@ -44,6 +49,14 @@ namespace DMCS.Core
     {
         public const string ScriptTypeName = "FromSoftwareParryRekindled.FromSoftwareParryRekindled";
         public const string PostureModeName = "Posture";
+
+        /// <summary>
+        /// Whether DMCS pushes its counter stagger. FSParry (version 1.0) stops every stagger on the enemy for the first
+        /// second of its parry animation (StopStagger each frame) and drops the animation into a ragdoll when a stagger
+        /// is still running after that: a DMCS stagger on top fights it. With the compatibility on, its animation is the
+        /// reaction.
+        /// </summary>
+        public static bool DmcsPushesStagger(bool compat, bool fsAnimatedThisParry) => !(compat && fsAnimatedThisParry);
 
         public static FsParryKind ClipKind(string fieldName)
         {
