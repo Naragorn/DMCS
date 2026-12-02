@@ -444,6 +444,8 @@ namespace DMCS
         public static void StopAll()
         {
             EndTime();
+            ReleaseShouts();
+            _shoutPicked = -1;
             foreach (var id in Swapped.Keys.ToList())
             {
                 Restore(id);
@@ -631,8 +633,11 @@ namespace DMCS
         private static int _shoutPicked = -1;
         private static float _shoutSince = float.NegativeInfinity;
 
-        /// <summary>The player's attack shouts (their voice's "attackmelee" dialog), or null.</summary>
-        private static System.Collections.Generic.List<AudioClip> ShoutClips(out string voice)
+        private static readonly object ShoutUser = new object();
+        private static VoiceData.Dialog _heldDialog;
+
+        /// <summary>The player's voice's "attackmelee" dialog, or null.</summary>
+        private static VoiceData.Dialog ShoutDialog(out string voice)
         {
             voice = null;
             var speak = CurrentPlayer.Body?.brain?.instance?.GetModule<BrainModuleSpeak>(false);
@@ -641,7 +646,66 @@ namespace DMCS
                 return null;
             }
             voice = speak.voiceData.id;
-            return speak.voiceData.TryGetDialog(AttackMeleeHash, out var dialog) ? dialog?.audioContainer?.sounds : null;
+            return speak.voiceData.TryGetDialog(AttackMeleeHash, out var dialog) ? dialog : null;
+        }
+
+        /// <summary>The player's attack shouts, or null: no such dialog, or its sounds are not there yet (<see cref="HoldShouts"/>).</summary>
+        private static System.Collections.Generic.List<AudioClip> ShoutClips(out string voice)
+        {
+            return ShoutDialog(out voice)?.audioContainer?.sounds;
+        }
+
+        /// <summary>
+        /// Asks the game for the dialog's sounds and holds them (BattleCryRule.AsksForShouts): game 1.4.0 loads a dialog's
+        /// sounds only while someone uses it.
+        /// </summary>
+        private static void HoldShouts(VoiceData.Dialog dialog)
+        {
+            if (!BattleCryRule.AsksForShouts(dialog != null, ReferenceEquals(dialog, _heldDialog)) || GameManager.local == null)
+            {
+                return;
+            }
+            ReleaseShouts();
+            _heldDialog = dialog;
+            GameManager.local.StartCoroutine(LoadShouts(dialog));
+        }
+
+        private static System.Collections.IEnumerator LoadShouts(VoiceData.Dialog dialog)
+        {
+            yield return dialog.LazyLoadContainer(ShoutUser);
+            var sounds = dialog.audioContainer?.sounds;
+            var started = 0;
+            if (sounds != null)
+            {
+                foreach (var clip in sounds)
+                {
+                    if (clip != null && clip.loadState == AudioDataLoadState.Unloaded)
+                    {
+                        clip.LoadAudioData();
+                        started++;
+                    }
+                }
+            }
+            Dmcs.Log.Debug(Channel, "battle cry: the voice's attack shouts are here (" + (sounds != null ? sounds.Count : 0) + " shouts, loading " + started + ")");
+        }
+
+        /// <summary>Level unload, feature off: the held shouts go back to the game.</summary>
+        private static void ReleaseShouts()
+        {
+            var dialog = _heldDialog;
+            _heldDialog = null;
+            if (dialog == null)
+            {
+                return;
+            }
+            try
+            {
+                dialog.ReleaseAddressableAssets(ShoutUser);
+            }
+            catch (Exception ex)
+            {
+                Dmcs.Log.Debug(Channel, "battle cry: giving the shouts back failed: " + ex.Message);
+            }
         }
 
         /// <summary>
@@ -654,6 +718,7 @@ namespace DMCS
             {
                 return;
             }
+            HoldShouts(ShoutDialog(out _));
             var clips = ShoutClips(out _);
             if (clips == null)
             {
@@ -682,14 +747,16 @@ namespace DMCS
         /// </summary>
         private static void Shout()
         {
-            var clips = ShoutClips(out var voice);
-            if (clips == null || clips.Count == 0)
+            var dialog = ShoutDialog(out var voice);
+            if (dialog == null)
             {
                 Dmcs.Log.Debug(Channel, "battle cry: the player has no attack shout" + (voice != null ? " (" + voice + ")" : string.Empty));
                 return;
             }
             PrepareBattleCry();
-            _shoutPicked = UnityEngine.Random.Range(0, clips.Count);
+            var clips = dialog.audioContainer?.sounds;
+            // No sounds yet (asked for just now): any index, the cry takes the first one that is loaded in time.
+            _shoutPicked = clips != null && clips.Count > 0 ? UnityEngine.Random.Range(0, clips.Count) : 0;
             _shoutSince = Time.unscaledTime;
             TryShout(clips);
         }
@@ -697,11 +764,11 @@ namespace DMCS
         /// <summary>Plays the waiting cry if a shout is loaded; gives it up after BattleCryRule.MaxWait.</summary>
         private static void TryShout(System.Collections.Generic.List<AudioClip> clips)
         {
-            if (_shoutPicked < 0 || clips == null)
+            if (_shoutPicked < 0)
             {
                 return;
             }
-            var loaded = clips.Select(c => c != null && c.loadState == AudioDataLoadState.Loaded).ToArray();
+            var loaded = clips?.Select(c => c != null && c.loadState == AudioDataLoadState.Loaded).ToArray();
             var index = BattleCryRule.Pick(loaded, _shoutPicked);
             if (index < 0)
             {

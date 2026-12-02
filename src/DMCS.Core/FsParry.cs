@@ -74,6 +74,16 @@ namespace DMCS.Core
         /// <summary>The mod stamped the creature in the frame of this parry (both are Time.time of the same frame).</summary>
         public static bool AnimationThisParry(bool hasLock, float lockTime, float parryTime) => hasLock && Math.Abs(lockTime - parryTime) < 1e-4f;
 
+        /// <summary>
+        /// Its animation really runs: stamped in this parry, and the creature is in its set of running parry animations.
+        /// On game 1.4.0 FSParry 1.0 stamps the time and then fails before it starts anything (TypeLoadException in
+        /// LockCreatureForAnimation: Ragdoll.humanoidIk is gone; Player.log 2026-12-02 15:14:15), so the stamp alone
+        /// made DMCS hold its own stagger back for an animation that never came. A version without that set (not
+        /// readable): the stamp decides, as before.
+        /// </summary>
+        public static bool AnimationRuns(bool stampedThisParry, bool activeSetReadable, bool inActiveSet) =>
+            stampedThisParry && (!activeSetReadable || inActiveSet);
+
         public static bool PoiseChanged(bool hadBefore, int before, bool hasNow, int now) => hasNow && (!hadBefore || before != now);
 
         public static FsParryKind Classify(bool animationThisParry, FsParryKind clip, bool postureMode, bool poiseChanged)

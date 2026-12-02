@@ -32,5 +32,12 @@ namespace DMCS.Core
         }
 
         public static bool StillWaits(float since, float now) => now - since <= MaxWait;
+
+        /// <summary>
+        /// Since game 1.4.0 a voice's dialog holds no sounds until someone asks for them, and gives them back when its
+        /// last user is done (VoiceData.Dialog.LazyLoadContainer, ReleaseAddressableAssets). The player never speaks its
+        /// attack shout through the game, so DMCS asks for them itself, once per dialog, and holds them until it stops.
+        /// </summary>
+        public static bool AsksForShouts(bool hasDialog, bool held) => hasDialog && !held;
     }
 }

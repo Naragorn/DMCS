@@ -39,4 +39,24 @@ public class BattleCryRuleTests
     {
         Assert.Equal(waits, BattleCryRule.StillWaits(since, now));
     }
+
+    // Game 1.4.0 (Steam update of 2026-12-02): a voice's dialog holds no sounds until someone asks for them
+    // (VoiceData.Dialog.LazyLoadContainer) and gives them back when its last user is done. The player never speaks its
+    // attack shout through the game, so DMCS found none ("kommt auch nie", Nadi 2026-12-02) unless it asks itself.
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    public void TheShouts_AreAskedFor_OncePerVoiceDialog(bool hasDialog, bool held, bool asks)
+    {
+        Assert.Equal(asks, BattleCryRule.AsksForShouts(hasDialog, held));
+    }
+
+    [Fact]
+    public void AVoiceWithoutSoundsYet_IsNothingLoaded_NotAnError()
+    {
+        Assert.Equal(-1, BattleCryRule.Pick(null, 2));
+        Assert.Equal(-1, BattleCryRule.Pick(new bool[0], 0));
+    }
 }

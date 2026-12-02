@@ -77,6 +77,7 @@ namespace DMCS
         private static FieldInfo _locks;
         private static FieldInfo _poise;
         private static FieldInfo _mode;
+        private static FieldInfo _active;
         private static FieldInfo[] _clips;
         private static bool _hooked;
 
@@ -128,7 +129,14 @@ namespace DMCS
             var locks = _locks.GetValue(_script) as Dictionary<Creature, float>;
             var lockTime = 0f;
             var hasLock = locks != null && locks.TryGetValue(creature, out lockTime);
-            return FsParryRule.AnimationThisParry(hasLock, lockTime, parryTime);
+            return AnimationRuns(creature, FsParryRule.AnimationThisParry(hasLock, lockTime, parryTime));
+        }
+
+        /// <summary>The stamped animation really started (FsParryRule.AnimationRuns): the creature is in the mod's running set.</summary>
+        private static bool AnimationRuns(Creature creature, bool stamped)
+        {
+            var set = _active != null ? _active.GetValue(_script) as HashSet<Creature> : null;
+            return FsParryRule.AnimationRuns(stamped, set != null, set != null && set.Contains(creature));
         }
 
         public static void Update()
@@ -174,7 +182,7 @@ namespace DMCS
             {
                 LastPoise.Remove(id);
             }
-            var animation = FsParryRule.AnimationThisParry(hasLock, lockTime, w.ParryTime);
+            var animation = AnimationRuns(creature, FsParryRule.AnimationThisParry(hasLock, lockTime, w.ParryTime));
             var mode = _mode.GetValue(null);
             var posture = mode != null && mode.ToString() == FsParryRule.PostureModeName;
             var kind = FsParryRule.Classify(animation, animation ? PlayedClipKind(creature) : FsParryKind.None,
@@ -244,6 +252,8 @@ namespace DMCS
             _locks = type.GetField("animationLockTimestamps", Any);
             _poise = type.GetField("allCreaturePoise", Any);
             _mode = type.GetField("parryType", Any);
+            var active = type.GetField("activeParryAnimations", Any);
+            _active = active != null && active.FieldType == typeof(HashSet<Creature>) ? active : null;
             _clips = type.GetFields(Any).Where(f => f.FieldType == typeof(AnimationClip) && FsParryRule.ClipKind(f.Name) != FsParryKind.None).ToArray();
             var missing = (_locks == null || _locks.FieldType != typeof(Dictionary<Creature, float>) ? "animationLockTimestamps " : string.Empty)
                 + (_poise == null || _poise.FieldType != typeof(Dictionary<Creature, int>) ? "allCreaturePoise " : string.Empty)

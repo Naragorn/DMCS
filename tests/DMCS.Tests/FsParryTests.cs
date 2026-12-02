@@ -101,4 +101,17 @@ public class FsParryTests
         Assert.False(new FsParryGains(0, 0, 0, 0).Any);
         Assert.True(new FsParryGains(0, 0, 0, 25).Any);
     }
+
+    // Player.log 2026-12-02 15:14:15 (game 1.4.0): FSParry's deathblow threw a TypeLoadException after stamping its
+    // animation time; DMCS logged "FSParry plays its parry animation, no DMCS stagger on top" and nothing happened.
+    [Theory]
+    [InlineData(true, true, true, true)]
+    [InlineData(true, true, false, false)]
+    [InlineData(true, false, false, true)]
+    [InlineData(false, true, true, false)]
+    [InlineData(false, false, false, false)]
+    public void AnAnimationRuns_OnlyWhenFsParryReallyStartedIt(bool stamped, bool readable, bool active, bool runs)
+    {
+        Assert.Equal(runs, FsParryRule.AnimationRuns(stamped, readable, active));
+    }
 }
