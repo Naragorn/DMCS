@@ -200,3 +200,31 @@ public class TwistRuleTests
         }
     }
 }
+
+/// <summary>
+/// Bind, then twist (spec 2b): a slow touch keeps the contact judged every frame until the blades part, so a twist that
+/// starts while the blades already touch counts. Before 2026-12-03 only a new collision was judged; with game 1.4.0 the
+/// harness's approach already touched the blade (roll 0°/s), the twist came in the same contact and was never judged.
+/// </summary>
+public class TwistBindTests
+{
+    [Theory]
+    [InlineData(TwistDecision.TooSlow, true)]
+    [InlineData(TwistDecision.ParryGrace, true)]
+    [InlineData(TwistDecision.Disarm, false)]
+    [InlineData(TwistDecision.NotStaggered, false)]
+    [InlineData(TwistDecision.ChanceFailed, false)]
+    [InlineData(TwistDecision.Cooldown, false)]
+    [InlineData(TwistDecision.Disabled, false)]
+    public void A_bind_is_judged_again_while_its_touch_was_only_too_slow(TwistDecision decision, bool keeps)
+    {
+        Assert.Equal(keeps, TwistRule.KeepsJudging(decision));
+    }
+
+    [Fact]
+    public void A_bind_is_given_up_after_its_longest_time()
+    {
+        Assert.True(TwistRule.BindStillJudged(startedAt: 10f, now: 12.9f));
+        Assert.False(TwistRule.BindStillJudged(10f, 10f + TwistSettings.BindMaxSeconds + 0.01f));
+    }
+}

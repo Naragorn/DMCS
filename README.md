@@ -451,7 +451,7 @@ The Charge Stagger Preset (in the Charge Stagger tab) sets these six values; cha
 | Magic Gravity Radius | 4 m | 0–15 m | How far around you enemies are flung |
 | Magic Gravity Force | 12 m/s | 2–30 m/s | How hard they are flung |
 | Magic Telekinesis Throw | 3× | 1–6× | How much harder a thrown enemy flies |
-| Magic Telekinesis Impact Time | 3 s | 0.5–10 s | How long after the throw an impact still kills |
+| Magic Telekinesis Impact Time | 3 s | 0.5–10 s | How long after the throw an impact still kills (game time: the critical's slow-motion stretches it) |
 
 *Parry*
 

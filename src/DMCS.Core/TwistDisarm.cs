@@ -6,6 +6,9 @@ namespace DMCS.Core
     /// <summary>Twist Disarm's Mod Menu names, ranges and defaults (spec: Disarm Strike 2b, built with step 5).</summary>
     public static class TwistSettings
     {
+        /// <summary>Longest a blade bind is judged again (seconds); the game's collision stop event normally ends it first.</summary>
+        public const float BindMaxSeconds = 3f;
+
         public const string EnabledName = "Twist Disarm";
         public const string ChanceName = "Twist Disarm Chance";
         public const string MinRollSpeedName = "Twist Min Roll Speed";
@@ -290,6 +293,16 @@ namespace DMCS.Core
         /// twist inside the parry grace, so a real twist just after the grace still counts.
         /// </summary>
         public static bool StartsCooldown(TwistDecision d) => d != TwistDecision.TooSlow && d != TwistDecision.ParryGrace;
+
+        /// <summary>
+        /// Bind, then twist: a contact that was only too slow (or inside the parry grace) is judged again every frame while
+        /// the blades keep touching, so a twist that starts in the bind counts (2026-12-03: before, only a new collision was
+        /// judged, and a twist inside a running contact never was).
+        /// </summary>
+        public static bool KeepsJudging(TwistDecision d) => !IsQuiet(d) && !StartsCooldown(d);
+
+        /// <summary>A bind is judged at most <see cref="TwistSettings.BindMaxSeconds"/> (in case the game's stop event never comes).</summary>
+        public static bool BindStillJudged(float startedAt, float now) => now - startedAt <= TwistSettings.BindMaxSeconds;
     }
 
     /// <summary>One blade contact per enemy per cooldown (a single clash raises several collision events).</summary>

@@ -92,7 +92,7 @@ namespace DMCS
         [ModOptionSlider]
         public static float TelekinesisThrow { get; set; } = AdrenalineMagicSettings.TelekinesisThrow.Default;
 
-        [ModOption(name = "Magic Telekinesis Impact Time", tooltip = "Seconds after the throw in which the thrown enemy's impact kills it.", valueSourceName = nameof(TelekinesisImpactTimeValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.AdrenalineMagicOrder * 100 + 12)]
+        [ModOption(name = "Magic Telekinesis Impact Time", tooltip = "Seconds of game time after the throw in which the thrown enemy's impact kills it (slow-motion stretches it).", valueSourceName = nameof(TelekinesisImpactTimeValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.AdrenalineMagicOrder * 100 + 12)]
         [ModOptionSlider]
         public static float TelekinesisImpactTime { get; set; } = AdrenalineMagicSettings.TelekinesisImpactTime.Default;
 
@@ -133,8 +133,8 @@ namespace DMCS
         {
             Pending.Clear();
             SetTelekinesisGrab(MagicRule.TelekinesisGrab(Adrenaline.Toggle.Enabled, Enabled, TelekinesisEnabled, Adrenaline.IsReady));
-            var now = Time.unscaledTime;
-            foreach (var id in Thrown.Where(t => now > t.Value.Until || t.Value.Creature == null).Select(t => t.Key).ToList())
+            var now = Time.time;
+            foreach (var id in Thrown.Where(t => !MagicRule.ImpactCounts(t.Value.ThrownAt, now, TelekinesisImpactTime) || t.Value.Creature == null).Select(t => t.Key).ToList())
             {
                 Thrown.Remove(id);
             }
@@ -150,7 +150,8 @@ namespace DMCS
         private sealed class ThrownEnemy
         {
             public Creature Creature;
-            public float Until;
+            /// <summary>Game time (Time.time) of the throw.</summary>
+            public float ThrownAt;
         }
 
         private static readonly Dictionary<int, ThrownEnemy> Thrown = new Dictionary<int, ThrownEnemy>();
@@ -229,9 +230,9 @@ namespace DMCS
                         body.AddForce(body.velocity * extra, ForceMode.VelocityChange);
                     }
                 }
-                Thrown[creature.GetInstanceID()] = new ThrownEnemy { Creature = creature, Until = Time.unscaledTime + TelekinesisImpactTime };
+                Thrown[creature.GetInstanceID()] = new ThrownEnemy { Creature = creature, ThrownAt = Time.time };
                 Dmcs.Log.Debug(Channel, "threw " + creature.name + " " + F(TelekinesisThrow) + "x as hard; its impact within "
-                    + F(TelekinesisImpactTime) + " s kills it");
+                    + F(TelekinesisImpactTime) + " s of game time kills it");
             }
             catch (Exception e)
             {
@@ -250,7 +251,7 @@ namespace DMCS
                     return;
                 }
                 Thrown.Remove(target.GetInstanceID());
-                if (Time.unscaledTime > thrown.Until || target.isKilled)
+                if (!MagicRule.ImpactCounts(thrown.ThrownAt, Time.time, TelekinesisImpactTime) || target.isKilled)
                 {
                     return;
                 }

@@ -37,15 +37,18 @@ player-strike-weapon twist=900
 expect-log no twist disarm, NotStaggered
 expect-npc holding true
 
-# 2. Staggered, but no twist: too slow, it keeps its sword
+# 2. Staggered, but no twist: too slow, it keeps its sword. With game 1.4.0 the blades already touch when the player's
+# blade is brought beside the NPC's (phase=ready), so the bind's "too slow" is logged there, once per contact
+# (2026-12-03); the mark comes first.
 wait 1
 player-grab SwordShortCommon
+mark
 player-strike-weapon phase=ready
 hit-npc Torso push=1
 expect-npc staggered true within=0.2
-mark
 player-strike-weapon phase=strike twist=0
 expect-log no twist disarm, TooSlow
+expect-no-log twist disarm on
 expect-npc holding true
 
 # 3. Twist Disarm off: staggered and a fast twist do nothing (a fresh NPC, the player turned 70° away from the first)

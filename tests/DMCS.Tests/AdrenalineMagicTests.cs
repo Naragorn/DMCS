@@ -161,3 +161,28 @@ public class AdrenalineMagicTests
         Assert.Equal(8, AdrenalineMagicSettings.Sliders.Count());
     }
 }
+
+/// <summary>
+/// The thrown enemy's impact window runs in game time (harness 2026-12-02, Windows, game 1.4.0): the critical's Hyperfocus
+/// slows the world to 0.1x for 3 s, so a window in real time closed while the enemy was still in the air.
+/// </summary>
+public class TelekinesisImpactWindowTests
+{
+    [Theory]
+    [InlineData(10f, 12.9f, 3f, true)]
+    [InlineData(10f, 13f, 3f, true)]
+    [InlineData(10f, 13.1f, 3f, false)]
+    [InlineData(10f, 9f, 3f, false)]
+    public void An_impact_counts_within_the_window_of_game_time_after_the_throw(float thrownAt, float now, float window, bool counts)
+    {
+        Assert.Equal(counts, MagicRule.ImpactCounts(thrownAt, now, window));
+    }
+
+    [Fact]
+    public void Slow_motion_stretches_the_window_in_real_time()
+    {
+        // 2.5 real seconds of Hyperfocus at 0.1x are 0.25 s of game time: well inside a 3 s window.
+        var gameTimeAfter = 10f + (2.5f * 0.1f);
+        Assert.True(MagicRule.ImpactCounts(10f, gameTimeAfter, 3f));
+    }
+}

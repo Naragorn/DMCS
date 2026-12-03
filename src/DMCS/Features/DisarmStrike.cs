@@ -319,6 +319,7 @@ namespace DMCS
         /// <summary>Every frame: keep the disarmed hands empty (a hand that kept its weapon keeps it), give back brains whose time is up.</summary>
         public static void Update()
         {
+            TwistDisarm.Update();
             foreach (var id in DisarmedWindows.TakeExpired(Time.time))
             {
                 Restore(id);

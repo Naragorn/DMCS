@@ -113,7 +113,7 @@ await-log 3 can grab and throw enemies (window open)
 mark
 npc-tk-throw speed=6
 await-log 3 Magic critical: Telekinesis on HumanMale
-expect-log 3x as hard; its impact within 3 s kills it
+expect-log 3x as hard; its impact within 3 s of game time kills it
 await-log 5 after the throw and dies
 expect-npc state Dead within=2
 await-log 3 telekinesis back to normal

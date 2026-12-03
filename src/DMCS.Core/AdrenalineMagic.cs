@@ -90,6 +90,14 @@ namespace DMCS.Core
     /// </summary>
     public static class MagicRule
     {
+        /// <summary>
+        /// The thrown enemy's impact counts within <paramref name="window"/> seconds of game time after the throw (game
+        /// time, so the critical's slow-motion stretches it in real time with the flight itself; harness 2026-12-02: in real
+        /// time the window closed while the enemy was still in the air).
+        /// </summary>
+        public static bool ImpactCounts(float thrownAtGameTime, float nowGameTime, float window) =>
+            nowGameTime >= thrownAtGameTime && nowGameTime <= thrownAtGameTime + window;
+
         public static MagicElement ElementOf(string spellId)
         {
             switch (spellId)

@@ -23,6 +23,9 @@ namespace DMCS
         private static readonly ContactCooldown<int> Cooldown = new ContactCooldown<int>();
         private static readonly ContactCooldown<int> SlowLogged = new ContactCooldown<int>();
         private static readonly HashSet<Item> Watched = new HashSet<Item>();
+
+        /// <summary>Contacts that were only too slow, judged again every frame until the blades part (bind, then twist).</summary>
+        private static readonly Dictionary<CollisionInstance, float> Binds = new Dictionary<CollisionInstance, float>();
         private static bool _hooked;
 
         public static void Hook()
@@ -56,6 +59,7 @@ namespace DMCS
             }
             Cooldown.Clear();
             SlowLogged.Clear();
+            Binds.Clear();
             _hooked = false;
         }
 
@@ -86,6 +90,8 @@ namespace DMCS
             {
                 handler.OnCollisionStartEvent -= OnCollision;
                 handler.OnCollisionStartEvent += OnCollision;
+                handler.OnCollisionStopEvent -= OnCollisionStop;
+                handler.OnCollisionStopEvent += OnCollisionStop;
             }
         }
 
@@ -98,6 +104,7 @@ namespace DMCS
             foreach (var handler in item.collisionHandlers)
             {
                 handler.OnCollisionStartEvent -= OnCollision;
+                handler.OnCollisionStopEvent -= OnCollisionStop;
             }
         }
 
@@ -105,7 +112,10 @@ namespace DMCS
         {
             try
             {
-                Handle(hit);
+                if (hit != null && TwistRule.KeepsJudging(Handle(hit)))
+                {
+                    Binds[hit] = Time.unscaledTime;
+                }
             }
             catch (Exception ex)
             {
@@ -113,7 +123,40 @@ namespace DMCS
             }
         }
 
-        private static void Handle(CollisionInstance hit)
+        private static void OnCollisionStop(CollisionInstance hit)
+        {
+            if (hit != null)
+            {
+                Binds.Remove(hit);
+            }
+        }
+
+        /// <summary>Each frame: the binds are judged again with the roll now; one that is decided or too old ends.</summary>
+        public static void Update()
+        {
+            if (Binds.Count == 0)
+            {
+                return;
+            }
+            try
+            {
+                var now = Time.unscaledTime;
+                foreach (var pair in Binds.ToList())
+                {
+                    if (!TwistRule.BindStillJudged(pair.Value, now) || !TwistRule.KeepsJudging(Handle(pair.Key)))
+                    {
+                        Binds.Remove(pair.Key);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Binds.Clear();
+                Dmcs.Log.Info("Twist Disarm error: " + ex);
+            }
+        }
+
+        private static TwistDecision Handle(CollisionInstance hit)
         {
             var mine = hit?.sourceColliderGroup?.collisionHandler?.item;
             var theirs = hit?.targetColliderGroup?.collisionHandler?.item;
@@ -146,14 +189,14 @@ namespace DMCS
                 enemy != null && Parry.InDisarmGrace(enemy)));
             if (TwistRule.IsQuiet(decision))
             {
-                return;
+                return decision;
             }
             if (!TwistRule.StartsCooldown(decision))
             {
                 // Logged once per enemy per cooldown, so a long blade bind does not flood the log; it starts no cooldown.
                 if (SlowLogged.IsCoolingDown(id, now))
                 {
-                    return;
+                    return decision;
                 }
                 SlowLogged.Mark(id, now, TwistSettings.ContactCooldown);
             }
@@ -167,13 +210,14 @@ namespace DMCS
             if (decision != TwistDecision.Disarm)
             {
                 Dmcs.Log.Debug(Channel, "blade on " + enemy.name + "'s " + theirs.data?.id + ": no twist disarm, " + decision + " (" + facts + ")");
-                return;
+                return decision;
             }
             var along = hit.impactVelocity.sqrMagnitude > 0.0001f ? hit.impactVelocity : theirs.transform.position - playerHand.transform.position;
             if (DisarmStrike.DisarmAlong(enemy, enemyHand, along, "twist, " + facts, hit))
             {
                 Dmcs.Log.Debug(Channel, "twist disarm on " + enemy.name + "'s " + theirs.data?.id + " (" + facts + ")");
             }
+            return decision;
         }
 
         /// <summary>The held blade's long axis (handle → furthest damager), world space; the hand's forward when unknown.</summary>
