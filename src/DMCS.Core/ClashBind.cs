@@ -3,24 +3,48 @@ using System.Collections.Generic;
 
 namespace DMCS.Core
 {
-    /// <summary>Settings of the bind in a blade lock (Nadi 2026-12-02; replaces the push rounds). Values are first guesses.</summary>
+    /// <summary>
+    /// Settings of the bind in a blade lock (Nadi 2026-12-02; replaces the push rounds; reworked 2026-12-03 after the
+    /// headset run, docs/IMPLEMENTATION.md "Clash bind: reachable wins").
+    /// </summary>
     public static class ClashBindSettings
     {
-        public const string WindAngleName = "Clash Wind Angle";
+        /// <summary>Was "Clash Wind Angle" (270° around the blade, out of reach); a new name so saved 270s do not carry over.</summary>
+        public const string WindArcName = "Clash Wind Arc";
+        public const string CircleAngleName = "Clash Circle Angle";
+        public const string ForearmAngleName = "Clash Forearm Angle";
         public const string LeverAngleName = "Clash Lever Angle";
         public const string EnemyWindSpeedName = "Clash Enemy Wind Speed";
         public const string EnemyWindForceName = "Clash Enemy Wind Force";
         public const string ContactDistanceName = "Clash Contact Distance";
         public const string ContactGraceName = "Clash Contact Grace";
 
-        /// <summary>Degrees the player's blade must circle around the enemy's blade, either way (Nadi: three quarters is enough).</summary>
-        public static readonly SliderSpec WindAngle = new SliderSpec(WindAngleName, 90f, 720f, 15f, 270f);
+        /// <summary>
+        /// Degrees the player's blade must sweep around the enemy's blade, either way (the big arc over it). A blade in
+        /// contact can sweep about 180° before the player's hands would have to pass his blade; the headset run of
+        /// 2026-12-03 reached 120–183° again and again, never 270°. 150° is inside what was reached every time it was tried
+        /// in earnest (lock 4: 160°, lock 5: 159–183°) and still needs a deliberate sweep (lock 3, small moves only: 31° at most).
+        /// </summary>
+        public static readonly SliderSpec WindArc = new SliderSpec(WindArcName, 90f, 270f, 15f, 150f);
 
-        /// <summary>Degrees the enemy's blade must be forced away from its angle to the forearm at the lock (Nadi: 90).</summary>
+        /// <summary>Degrees the tip must circle around the player's own blade (small circles, hands still): one circle.</summary>
+        public static readonly SliderSpec CircleAngle = new SliderSpec(CircleAngleName, 180f, 1080f, 30f, 360f);
+
+        /// <summary>
+        /// The enemy staggers when its blade is pressed to within this angle (degrees) of its own forearm while the blades
+        /// touch; 0: off. At the lock its blade stood 69–79° to the forearm (headset 2026-12-03); its own settling moved the
+        /// measure by up to 51° without contact, so 25° lies below anything it reached on its own (77 − 51 = 26).
+        /// </summary>
+        public static readonly SliderSpec ForearmAngle = new SliderSpec(ForearmAngleName, 0f, 60f, 5f, 25f);
+
+        /// <summary>Degrees the enemy's blade must be forced open, away from its forearm, from its angle at the lock (Nadi: 90).</summary>
         public static readonly SliderSpec LeverAngle = new SliderSpec(LeverAngleName, 30f, 180f, 5f, 90f);
 
-        /// <summary>Degrees per second the enemy winds at difficulty 50 (a guess: 270° in 4.5 s if the player does nothing).</summary>
+        /// <summary>Degrees per second the enemy winds at difficulty 50: it reaches <see cref="EnemyWindTarget"/> in 4.5 s if the player does nothing.</summary>
         public static readonly SliderSpec EnemyWindSpeed = new SliderSpec(EnemyWindSpeedName, 0f, 360f, 10f, 60f);
+
+        /// <summary>The enemy has wound the player's blade out at this many degrees (fixed: Enemy Wind Speed sets the time).</summary>
+        public const float EnemyWindTarget = 270f;
 
         /// <summary>Torque (N·m) on the enemy's weapon while it winds, at difficulty 50: what the player feels and sees of it.</summary>
         public static readonly SliderSpec EnemyWindForce = new SliderSpec(EnemyWindForceName, 0f, 100f, 5f, 20f);
@@ -31,7 +55,14 @@ namespace DMCS.Core
         /// <summary>Seconds the blades may part without the winding starting over.</summary>
         public static readonly SliderSpec ContactGrace = new SliderSpec(ContactGraceName, 0f, 1f, 0.05f, 0.3f);
 
-        public static IEnumerable<SliderSpec> Sliders => new[] { WindAngle, LeverAngle, EnemyWindSpeed, EnemyWindForce, ContactDistance, ContactGrace };
+        /// <summary>
+        /// Small circles of the tip carry the blade off the enemy's blade for half of each circle (his frozen blade does not
+        /// follow): they count while the blades are within Contact Distance plus this (m). A 10° circle with the contact
+        /// 0.5 m up the blade moves the blade there about 0.09 m to each side.
+        /// </summary>
+        public const float CircleSlack = 0.2f;
+
+        public static IEnumerable<SliderSpec> Sliders => new[] { WindArc, CircleAngle, ForearmAngle, LeverAngle, EnemyWindSpeed, EnemyWindForce, ContactDistance, ContactGrace };
     }
 
     /// <summary>Geometry of the bind, in plain vectors.</summary>
@@ -73,8 +104,21 @@ namespace DMCS.Core
             return d;
         }
 
-        /// <summary>Change of the enemy blade's angle against its forearm since the lock (degrees).</summary>
-        public static float Leverage(float angleAtLock, float angleNow) => Math.Abs(angleNow - angleAtLock);
+        /// <summary>
+        /// How square <paramref name="direction"/> stands to <paramref name="axis"/>: the sine of the angle between them
+        /// (1: square, 0: along it or no direction). Near 0 the azimuth around the axis is noise.
+        /// </summary>
+        public static float SquareShare(Vec3 direction, Vec3 axis)
+        {
+            var l = direction.Length;
+            if (l < 1e-6f)
+            {
+                return 0f;
+            }
+            var a = axis.Normalized();
+            var p = direction - (a * Vec3.Dot(direction, a));
+            return p.Length / l;
+        }
 
         /// <summary>Shortest distance between two segments (the two blades).</summary>
         public static float SegmentDistance(Vec3 a0, Vec3 a1, Vec3 b0, Vec3 b1)
@@ -128,105 +172,164 @@ namespace DMCS.Core
         private static float Clamp01(float v) => v < 0f ? 0f : (v > 1f ? 1f : v);
     }
 
+
     public enum ClashBindStep
     {
         None,
 
-        /// <summary>The player wound the enemy's blade out of its hand.</summary>
+        /// <summary>The player wound the enemy's blade out of its hand (the arc over it or the tip's circles).</summary>
         WoundOut,
 
-        /// <summary>The player forced the enemy's blade past its arm's hold.</summary>
+        /// <summary>The player forced the enemy's blade open past the lever angle.</summary>
         Levered,
+
+        /// <summary>The player pressed the enemy's blade against its own forearm.</summary>
+        Pressed,
 
         /// <summary>The enemy wound the player's blade out.</summary>
         EnemyWound,
     }
 
+    /// <summary>The targets of one bind.</summary>
+    public readonly struct ClashBindTargets
+    {
+        public ClashBindTargets(float arc, float circle, float lever, float press, float enemyRate, float contactGrace)
+        {
+            Arc = Math.Max(1f, arc);
+            Circle = Math.Max(1f, circle);
+            Lever = Math.Max(1f, lever);
+            Press = Math.Max(0f, press);
+            EnemyRate = Math.Max(0f, enemyRate);
+            ContactGrace = Math.Max(0f, contactGrace);
+        }
+
+        public float Arc { get; }
+        public float Circle { get; }
+        public float Lever { get; }
+        public float Press { get; }
+        public float EnemyRate { get; }
+        public float ContactGrace { get; }
+    }
+
+    /// <summary>What one frame of the lock measured.</summary>
+    public readonly struct ClashBindFrame
+    {
+        /// <param name="dt">Real seconds of this frame.</param>
+        /// <param name="arcStep">Degrees the player's blade swept around the enemy's blade (ClashArc, signed).</param>
+        /// <param name="circleStep">Degrees the tip circled around the player's own blade (ClashCircle, signed).</param>
+        /// <param name="touching">The blades touch (Clash Contact Distance).</param>
+        /// <param name="near">The blades are near enough for the tip's circles (Contact Distance + Circle Slack).</param>
+        /// <param name="forearm">The enemy blade's angle to its forearm now (degrees; NaN: unknown).</param>
+        public ClashBindFrame(float dt, float arcStep, float circleStep, bool touching, bool near, float forearm)
+        {
+            Dt = dt;
+            ArcStep = arcStep;
+            CircleStep = circleStep;
+            Touching = touching;
+            Near = near;
+            Forearm = forearm;
+        }
+
+        public float Dt { get; }
+        public float ArcStep { get; }
+        public float CircleStep { get; }
+        public bool Touching { get; }
+        public bool Near { get; }
+        public float Forearm { get; }
+    }
+
     /// <summary>
-    /// The bind of one blade lock (Nadi 2026-12-02, replaces the push rounds). The player wins by circling around the enemy's
-    /// blade (net degrees either way, while the blades touch; a short parting is forgiven, a longer one starts the
-    /// winding over) or by forcing its blade past the lever angle against the enemy's forearm. The enemy winds at its rate;
-    /// every degree the player winds holds it back by a degree. No time limit.
+    /// The bind of one blade lock (Nadi 2026-12-02; reworked 2026-12-03). The player winds the enemy's blade out with a big
+    /// arc over it (net degrees either way while the blades touch) or with small circles of the tip (while they stay
+    /// near); the two do not add up, the one nearer its target counts. A parting longer than the contact grace starts
+    /// that sum over. Or the player presses the enemy's blade against its forearm, or forces it open past the lever angle,
+    /// both judged only while the blades touch. The enemy winds at its rate and wins at 270°; every degree the player
+    /// winds holds it back by a degree. No time limit.
     /// </summary>
     public sealed class ClashBind
     {
-        private readonly float _windTarget;
-        private readonly float _leverTarget;
-        private readonly float _enemyRate;
-        private readonly float _contactGrace;
-        private float _apart;
+        private readonly ClashBindTargets _targets;
+        private readonly float _forearmAtLock;
+        private float _arcApart;
+        private float _circleApart;
+        private float _forearm = float.NaN;
 
-        public ClashBind(float windTarget, float leverTarget, float enemyRate, float contactGrace)
+        public ClashBind(ClashBindTargets targets, float forearmAtLock)
         {
-            _windTarget = Math.Max(1f, windTarget);
-            _leverTarget = Math.Max(1f, leverTarget);
-            _enemyRate = Math.Max(0f, enemyRate);
-            _contactGrace = Math.Max(0f, contactGrace);
+            _targets = targets;
+            _forearmAtLock = forearmAtLock;
         }
 
-        /// <summary>Net degrees the player wound (sign = direction).</summary>
-        public float SignedWind { get; private set; }
+        /// <summary>Net degrees of the arc over the enemy's blade (sign = direction).</summary>
+        public float SignedArc { get; private set; }
+
+        /// <summary>Net degrees the tip circled (sign = direction).</summary>
+        public float SignedCircle { get; private set; }
 
         public float EnemyWind { get; private set; }
 
-        public float Leverage { get; private set; }
+        /// <summary>The enemy blade's angle to its forearm at the last frame the blades touched (NaN: none yet).</summary>
+        public float Forearm => _forearm;
 
         public bool Over { get; private set; }
 
-        /// <summary>−1 (the enemy is about to wind you out) to 1 (you are about to win): who is closer to winning.</summary>
-        public float Advantage
-        {
-            get
-            {
-                var player = Math.Max(Math.Abs(SignedWind) / _windTarget, Leverage / _leverTarget);
-                var enemy = EnemyWind / _windTarget;
-                return Math.Max(-1f, Math.Min(1f, player - enemy));
-            }
-        }
+        /// <summary>0..1: how near the player is to any of the wins.</summary>
+        public float Progress =>
+            Math.Min(1f, Math.Max(
+                Math.Max(Math.Abs(SignedArc) / _targets.Arc, Math.Abs(SignedCircle) / _targets.Circle),
+                Math.Max(ClashForearmRule.PressProgress(_forearmAtLock, _forearm, _targets.Press), ClashForearmRule.OpenProgress(_forearmAtLock, _forearm, _targets.Lever))));
 
-        /// <param name="dt">Real seconds of this step.</param>
-        /// <param name="windDelta">Degrees the player's blade turned around the enemy's blade in this step (signed).</param>
-        /// <param name="contact">The blades touch.</param>
-        /// <param name="leverage">The enemy blade's change against its forearm since the lock (degrees).</param>
-        public ClashBindStep Tick(float dt, float windDelta, bool contact, float leverage)
+        /// <summary>−1 (the enemy is about to wind you out) to 1 (you are about to win): who is closer to winning.</summary>
+        public float Advantage => Math.Max(-1f, Math.Min(1f, Progress - (EnemyWind / ClashBindSettings.EnemyWindTarget)));
+
+        public ClashBindStep Tick(ClashBindFrame f)
         {
-            if (Over || dt < 0f)
+            if (Over || f.Dt < 0f)
             {
                 return ClashBindStep.None;
             }
             var active = 0f;
-            if (contact)
+            if (f.Touching)
             {
-                _apart = 0f;
-                SignedWind += windDelta;
-                active = Math.Abs(windDelta);
+                _arcApart = 0f;
+                SignedArc += f.ArcStep;
+                active = Math.Abs(f.ArcStep);
+                _forearm = f.Forearm;
             }
-            else
+            else if ((_arcApart += f.Dt) > _targets.ContactGrace)
             {
-                _apart += dt;
-                if (_apart > _contactGrace)
-                {
-                    SignedWind = 0f;
-                }
+                SignedArc = 0f;
             }
-            EnemyWind = Math.Max(0f, EnemyWind + (_enemyRate * dt) - active);
-            Leverage = Math.Max(0f, leverage);
-            if (Math.Abs(SignedWind) >= _windTarget)
+            if (f.Near)
             {
-                Over = true;
+                _circleApart = 0f;
+                SignedCircle += f.CircleStep;
+                active = Math.Max(active, Math.Abs(f.CircleStep));
+            }
+            else if ((_circleApart += f.Dt) > _targets.ContactGrace)
+            {
+                SignedCircle = 0f;
+            }
+            EnemyWind = Math.Max(0f, EnemyWind + (_targets.EnemyRate * f.Dt) - active);
+            var step = Decide(f.Touching);
+            Over = step != ClashBindStep.None;
+            return step;
+        }
+
+        private ClashBindStep Decide(bool touching)
+        {
+            if (Math.Abs(SignedArc) >= _targets.Arc || Math.Abs(SignedCircle) >= _targets.Circle)
+            {
                 return ClashBindStep.WoundOut;
             }
-            if (Leverage >= _leverTarget)
+            switch (ClashForearmRule.Judge(_forearmAtLock, _forearm, touching, _targets.Press, _targets.Lever))
             {
-                Over = true;
-                return ClashBindStep.Levered;
+                case ClashForearm.Pressed:
+                    return ClashBindStep.Pressed;
+                case ClashForearm.Opened:
+                    return ClashBindStep.Levered;
             }
-            if (_enemyRate > 0f && EnemyWind >= _windTarget)
-            {
-                Over = true;
-                return ClashBindStep.EnemyWound;
-            }
-            return ClashBindStep.None;
+            return _targets.EnemyRate > 0f && EnemyWind >= ClashBindSettings.EnemyWindTarget ? ClashBindStep.EnemyWound : ClashBindStep.None;
         }
     }
 }

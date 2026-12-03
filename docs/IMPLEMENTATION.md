@@ -1442,6 +1442,66 @@ and reuses `DisarmAlong` and the win outcomes. Risk: the engine unknowns above (
 and circled answers the first two), feel in the headset. Model: Opus 5.5, high (physics interplay in the lock, new geometry,
 the existing round logic to keep or replace).
 
+## Clash bind: reachable wins (2026-12-03)
+
+Headset report (2026-12-03): the lock comes, but neither winding 270° nor pressing the enemy's blade against his
+forearm wins. Player.log 20:40–20:54 (log time), five locks, a diagnostic line every 0.1 s:
+
+| lock | length | lines touching | wind min / max | "arm" max | blade to forearm at lock | end |
+|---|---|---|---|---|---|---|
+| 1 | 9.9 s | 17/98 | −166 / 17 | 39 | 69° | kick broke it |
+| 2 | 5.4 s | 0/54 | −50 / 0 | 51 | 77° | lost, enemy 270° |
+| 3 | 8.3 s | 77/80 | −31 / 14 | 25 | 79° | lost, enemy 271° |
+| 4 | 17 s | 121/165 | −49 / 167 | 50 | 77° | let go |
+| 5 | 22.7 s | 200/222 | −210 / 183 | 43 | – | enemy let go |
+
+Causes (read in the code, backed by the log):
+- **Wind out of reach.** The wind was the net azimuth of the player's blade around the frozen enemy blade. The contact
+  lies on his blade, so the player's grip circles his blade at the grip-to-contact distance; past about 180° the hands
+  would have to pass his blade (forearms through it). The log: 120–183° again and again (lock 4: 160°, lock 5: 159, 177,
+  183°), then back; never 270°. Derived, not measured with a controller on a path.
+- **A flip counted as winding.** Lock 5, t=20.15 → 20.26 s: −4° → −208° in 0.1 s while the blade passed behind his
+  (2000°/s for a 100x blade). When the player's blade passes through the enemy blade's line the azimuth flips by 180° at
+  once; lock 1 shows the same (−21° → −118° in 0.11 s, which also took 91° off the enemy's count).
+- **Forearm press out of reach.** Leverage was |angle now − angle at lock| ≥ 90°. At the lock his blade stood 69–79° to
+  his forearm, so a press against the forearm (towards 0°) could change it by 69–79° at most: never 90°.
+- **The "arm" reading was not the player's.** Lock 2: the blades never touched (0.19–0.33 m), yet the reading went to
+  36° in 0.4 s and stayed at 33–38° (the enemy's own wind torque or the frozen blade settling; which one is not measured).
+- **~10 s locks:** the 4.5 s is only for a player who does nothing (270° at 60°/s); every degree moved, back and forth
+  too, holds the enemy back. Lock 2 (no contact) ended at 5.4 s: 4.5 s plus one 43° step.
+
+Built (the tester then said: "both, I think. When I made big moves and led his blade out it worked I think; with small
+ones nothing happened"):
+- **Big sweep (`ClashArc`):** the same azimuth, but a frame where the blade stands less than 0.3 (sine, about 17°) square
+  to his blade counts nothing and restarts the measure, and a frame step over 60° counts nothing (a flip). *Clash Wind
+  Arc* 150° (renamed from *Clash Wind Angle*, so saved 270s do not carry over; 90–270°): inside what the tester reached
+  each time he swept in earnest (160–183°), well above what small moves gave (lock 3: 31° at most).
+- **Small circles (`ClashCircle`):** the player blade's direction around its own running mean (0.4 s); the deviation
+  turns once per circle whatever the mean's lag, so a circle counts close to 360°. Tremor under about 2° and wiggles in
+  one line count nothing. *Clash Circle Angle* 360° (one circle). They count while the blades are within Contact
+  Distance + 0.2 m (`CircleSlack`): his frozen blade does not follow, so a circle carries the blade off it for half the
+  turn. Sweep and circles do not add up; the one nearer its target counts (simple, and no double count: a sweep in one
+  plane gives no circle, unit-tested).
+- **Forearm (`ClashForearmRule`):** pressed to within *Clash Forearm Angle* (25°, 0 = off) of his forearm wins, if it
+  started at least 15° above that; he staggers (or kneels at Win Kneel Chance), no disarm. *Clash Lever Angle* now
+  counts only opening it away from the forearm (90°, the sword flies with Win Disarms). Both judged only on frames where
+  the blades touch. 25° lies below anything the reading reached on its own (77 − 51 = 26°).
+- **Enemy:** wins at a fixed 270° (`ClashBindSettings.EnemyWindTarget`), so doing nothing still loses after 4.5 s at
+  60°/s, whatever the player's targets. Every degree of sweep or circle holds it back (the larger of the two per frame).
+- Logs: `lock t=… s: your arc …° of 150°, your circles …° of 360°, its blade …° to its forearm (…° at the lock; press to
+  25°, open by 90°), the enemy wound …° of 270°, …`; wins: `… sweeping …° over its blade`, `… circling your tip …°`,
+  `… pressing its blade to …° of its forearm`, `… forcing its blade open to …°`.
+
+Tests: ClashArcTests (with lock 5's swing through the enemy blade's line rebuilt: the old sum jumps 180°, the meter
+counts 0), ClashCircleTests, ClashForearmTests, ClashBindTests. Harness: step5c updated; step5d-clash-bind-wins (doing
+nothing loses after ~4.5 s; a forearm probe with player-push) written, not run. The sweep and the circles need a
+BasHarness verb that moves the controller along a path (proposed in step5d: `player-sweep`, `player-circle`).
+
+Not verified: whether a frozen enemy's blade can be pressed to 25° of its forearm at all (the reading plateaued at
+33–39° change, direction unknown); the ~180° reach of the sweep (derived); whether the circles' 0.2 m slack fits real
+circles; the tip used for the blade segments is the furthest damager collider's bounds centre, not its end (in locks
+3–5 touching read 0.04–0.05 m, so it looked close; lock 2 never touched, cause not found).
+
 ## Parry disarm grace and FSParry compatibility (built 2026-12-02)
 
 Wish (Nadi, 2026-12-02): "es passiert zu oft dass ich gegner mit dem leichten parry blocke und diese verlieren sofort ihre waffe durch disarm", and "wir brauchen wohl nen compat mode mit dark souls parry mod".

@@ -94,10 +94,12 @@ or a blow that lands on your hilt or handle, is an ordinary parry. A weapon whos
 
 **On, the blade lock:** the same block locks the blades. The enemy freezes in its swing and your weapon turns heavy.
 Your blade stays where the blades met. Then it is a bind, blade against blade:
-- **Wind it out:** keep the blades touching and circle your blade around the enemy's, either way. Three quarters of a
-  circle (270°) and its sword twists out of its hand and flies off the way you turned.
-- **Beat its arm:** force the enemy's blade 90° away from where it was against its forearm. Its arm cannot hold that,
-  and you win.
+- **Wind it out with a big sweep:** keep the blades touching and sweep your blade over his, either way, a good way
+  round (150°). His sword twists out of his hand and flies off the way you swept.
+- **Or with small circles:** keep your hands still and draw circles with your tip, close to his blade. One full
+  circle and his sword is out.
+- **Press it against his arm:** push his blade down onto his own forearm while the blades touch. He staggers.
+- **Or force it open:** push his blade 90° away from his forearm. His arm cannot hold that, and his sword flies.
 - **The enemy winds too.** If you do nothing, it winds your blade out (about 4.5 s at difficulty 50). Every bit you wind
   yourself holds it back.
 - **Break it off:** kick or punch the enemy, or hit it with anything but the locked weapon, and the lock ends at once
@@ -219,10 +221,12 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 | Clash Difficulty Scales With Height | on | | Taller enemies wind faster, smaller ones slower (in proportion) |
 | Clash Difficulty Scales With Gender | on | | Female enemies wind slower |
 | Clash Female Strength Reduction | 50 % | 0–90 % | How much weaker a female enemy winds |
-| Clash Wind Angle | 270° | 90–720° | How far you must circle your blade around the enemy's, either way, to wind it out |
-| Clash Lever Angle | 90° | 30–180° | How far you must force the enemy's blade against its forearm to beat its arm |
-| Clash Enemy Wind Speed | 60°/s | 0–360°/s | How fast the enemy winds your blade at difficulty 50 (0: never); your own winding holds it back |
-| Clash Win Disarms | on | | Beating its arm knocks the enemy's sword away too (winding it out always does) |
+| Clash Wind Arc | 150° | 90–270° | How far your big sweep over the enemy's blade must go, either way, to wind it out |
+| Clash Circle Angle | 360° | 180–1080° | How much your tip must circle, hands still, to wind it out (360° = one circle) |
+| Clash Forearm Angle | 25° | 0–60° | How close to his own forearm you must press his blade to make him stagger (0: off) |
+| Clash Lever Angle | 90° | 30–180° | How far you must force his blade open, away from his forearm, to beat his arm |
+| Clash Enemy Wind Speed | 60°/s | 0–360°/s | How fast the enemy winds your blade at difficulty 50 (0: never). At 60 you lose after 4.5 s if you do nothing; your own winding holds him back |
+| Clash Win Disarms | on | | Forcing his blade open knocks his sword away too (winding it out always does; a press always staggers) |
 | Clash Win Kneel Chance | 25 % | 0–100 % | Chance a beaten enemy kneels for an execution instead of staggering |
 | Clash Lose Outcome | Disarm + Hit | Disarm + Hit, Disarm, Hit, None | What a lost lock costs you |
 | Clash Lose Damage | 20 | 0–100 | Health the hit costs (you have 100) |

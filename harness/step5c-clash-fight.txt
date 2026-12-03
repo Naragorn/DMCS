@@ -1,7 +1,7 @@
 # Step 5c: Clash of Might outcomes. Simple mode: a block at the star knocks the enemy's sword away. On mode (the default
 # since 2026-12-01): the blades lock and bind (Nadi 2026-12-02, replaced the push rounds): the player wins by winding
-# the enemy's blade out (circling around it, 270° either way) or by forcing it 90° against the enemy's forearm; the
-# enemy winds too, and the player's winding holds it back. The harness cannot circle a blade: the player's win is
+# the enemy's blade out (a 150° sweep over it or one circle of the tip, 2026-12-03), by pressing it against the enemy's
+# forearm or by forcing it 90° open; the enemy winds too (270°), and the player's winding holds it back. The harness cannot circle a blade: the player's win is
 # unit-tested (ClashBindTests) and a headset check. player-parry raises the game's block event.
 
 wait-level
@@ -11,7 +11,9 @@ option-exists DMCS "Clash Difficulty" category="Clash of Might" type=Single inte
 option-exists DMCS "Clash Difficulty Scales With Height" category="Clash of Might" type=Boolean interaction=ArrowList save=true
 option-exists DMCS "Clash Difficulty Scales With Gender" category="Clash of Might" type=Boolean interaction=ArrowList save=true
 option-exists DMCS "Clash Female Strength Reduction" category="Clash of Might" type=Single interaction=Slider save=true
-option-exists DMCS "Clash Wind Angle" category="Clash of Might" type=Single interaction=Slider save=true
+option-exists DMCS "Clash Wind Arc" category="Clash of Might" type=Single interaction=Slider save=true
+option-exists DMCS "Clash Circle Angle" category="Clash of Might" type=Single interaction=Slider save=true
+option-exists DMCS "Clash Forearm Angle" category="Clash of Might" type=Single interaction=Slider save=true
 option-exists DMCS "Clash Lever Angle" category="Clash of Might" type=Single interaction=Slider save=true
 option-exists DMCS "Clash Enemy Wind Speed" category="Clash of Might" type=Single interaction=Slider save=true
 option-exists DMCS "Clash Enemy Wind Force" category="Advanced" type=Single interaction=Slider save=true
@@ -27,7 +29,9 @@ option-exists DMCS "Clash Duel Star" category="Clash of Might" type=Boolean inte
 option-exists DMCS "Clash Outcome Cues" category="Clash of Might" type=Boolean interaction=ArrowList save=true
 option-exists DMCS "Adrenaline Per Clash Win" category=Advanced type=Int32 interaction=Slider save=true
 expect-option DMCS "Clash of Might Mode" On
-expect-option DMCS "Clash Wind Angle" 270
+expect-option DMCS "Clash Wind Arc" 150
+expect-option DMCS "Clash Circle Angle" 360
+expect-option DMCS "Clash Forearm Angle" 25
 expect-option DMCS "Clash Lever Angle" 90
 expect-option DMCS "Clash Enemy Wind Speed" 60
 expect-option DMCS "Clash Difficulty" 50
@@ -71,7 +75,7 @@ player-invincible false
 player-parry
 expect-log blades locked with HumanMale
 expect-log held at the lock point (Spring 3.00/0.50, slack 0.02 m)
-expect-log wind 270° or beat its arm by 90°
+expect-log sweep 150° over its blade or circle the tip 360°, press its blade to 25° of its forearm or open it by 90°
 expect-log 100x heavier
 screenshot clash-locked of=npc
 await-log 8 the enemy wound your blade out

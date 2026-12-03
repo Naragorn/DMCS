@@ -1,0 +1,69 @@
+# Step 5d: the player's wins in a blade lock (2026-12-03, after the headset run where neither the 270° wind nor the
+# "90° from the lock" forearm win was reachable; docs/IMPLEMENTATION.md "Clash bind: reachable wins"). Not run yet.
+#
+# What this scenario can prove with today's BasHarness verbs:
+#  1. Doing nothing still loses after about 4.5 s (270° at 60°/s), whatever the new player targets are.
+#  2. The forearm probe: the player's controller pushes towards the enemy while the blades are locked (player-push);
+#     the diagnostic lines log the enemy blade's angle to its forearm while touching. Whether a frozen enemy's blade
+#     can be pressed to 25° at all is the open engine question; this section records it and expects no false win
+#     while the blades are apart.
+# What it cannot do yet: the big sweep over the enemy's blade and the tip's small circles need a controller that moves
+# along a path. BasHarness has no such verb (player-push only moves straight). Proposed, not built:
+#   player-sweep <degrees> <seconds> [radius=0.4]   - the right controller circles the lock point in the plane square
+#                                                     to the enemy blade, keeping the blade on it
+#   player-circle <turns> <seconds> [cone=10]       - the controller stays, the blade's tip draws circles of a cone
+# With them, sections 3 and 4 below would read as written in the comments. Until then the sweep and the circles are
+# covered by the unit tests (ClashArcTests, ClashCircleTests, ClashBindTests) and the headset.
+
+wait-level
+press DMCS "Reset To Defaults"
+expect-option DMCS "Clash Wind Arc" 150
+expect-option DMCS "Clash Circle Angle" 360
+expect-option DMCS "Clash Forearm Angle" 25
+expect-option DMCS "Clash Lever Angle" 90
+expect-option DMCS "Clash Enemy Wind Speed" 60
+set-option DMCS "Debug Logging" true
+set-option DMCS "Charge Stagger Enabled" false
+set-option DMCS "Clash Min Wind Up" 0.2
+set-option DMCS "Clash of Might Mode" On
+player-invincible true
+spawn-npc HumanMale distance=1.5 angle=0 container=CivilianMeleeSword
+player-grab SwordLongCommon hand=both
+
+# 1. Doing nothing: the enemy winds the blade out after about 4.5 s, not sooner (the arc target of 150° is not the
+# enemy's target).
+mark
+await-log 30 blade flashes
+player-parry
+expect-log blades locked with HumanMale
+expect-log sweep 150° over its blade or circle the tip 360°, press its blade to 25° of its forearm or open it by 90°
+wait 3.5
+expect-no-log the enemy wound your blade out
+await-log 3 the enemy wound your blade out
+expect-log of 270°
+expect-no-log you won the clash
+player-grab SwordLongCommon hand=both
+
+# 2. Forearm probe, Enemy Wind Speed 0 (no clock): push the controller 0.25 m towards the enemy for 3 s while locked.
+# Expect the angle lines; a win here would be a "pressing its blade to" line (logged, not required: not measured yet).
+set-option DMCS "Clash Enemy Wind Speed" 0
+spawn-npc HumanMale distance=1.5 angle=0 container=CivilianMeleeSword
+mark
+await-log 30 HumanMale1's blade flashes
+player-parry
+expect-log blades locked with HumanMale1
+player-push 0.25 3
+expect-log ° to its forearm (
+expect-log at the lock; press to 25°
+expect-no-log forcing its blade open
+expect-no-log the enemy wound your blade out
+screenshot forearm-press of=npc
+
+# 3. (needs player-sweep) The big sweep: 160° in 1.5 s over its blade wins by winding it out.
+#    player-sweep 160 1.5
+#    expect-log you won the clash against HumanMale1 sweeping
+#    expect-log you wound its sword out of its hand
+# 4. (needs player-circle) Small circles: 1.2 turns in 1.5 s, hands still, win by winding it out.
+#    player-circle 1.2 1.5
+#    expect-log you won the clash against HumanMale2 circling your tip
+quit
