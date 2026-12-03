@@ -210,7 +210,7 @@ public class TwistBindTests
 {
     [Theory]
     [InlineData(TwistDecision.TooSlow, true)]
-    [InlineData(TwistDecision.ParryGrace, true)]
+    [InlineData(TwistDecision.ParryGrace, false)]
     [InlineData(TwistDecision.Disarm, false)]
     [InlineData(TwistDecision.NotStaggered, false)]
     [InlineData(TwistDecision.ChanceFailed, false)]
@@ -218,7 +218,21 @@ public class TwistBindTests
     [InlineData(TwistDecision.Disabled, false)]
     public void A_bind_is_judged_again_while_its_touch_was_only_too_slow(TwistDecision decision, bool keeps)
     {
-        Assert.Equal(keeps, TwistRule.KeepsJudging(decision));
+        Assert.Equal(keeps, TwistRule.KeepsJudging(decision, inParryGrace: false));
+    }
+
+    /// <summary>
+    /// A parry is no bind (headset 2026-12-03: after a short parry the enemy dropped his weapon 0.5-1.5 s later, when the
+    /// grace ran out while the parry's own contact was still judged and the wrist rolled past 400°/s). A contact that meets
+    /// the parry grace ends, whatever the roll; only a new contact after the grace can twist.
+    /// </summary>
+    [Theory]
+    [InlineData(TwistDecision.TooSlow)]
+    [InlineData(TwistDecision.ParryGrace)]
+    [InlineData(TwistDecision.NotStaggered)]
+    public void A_contact_inside_the_parry_grace_is_no_bind(TwistDecision decision)
+    {
+        Assert.False(TwistRule.KeepsJudging(decision, inParryGrace: true));
     }
 
     [Fact]

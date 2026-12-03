@@ -295,11 +295,12 @@ namespace DMCS.Core
         public static bool StartsCooldown(TwistDecision d) => d != TwistDecision.TooSlow && d != TwistDecision.ParryGrace;
 
         /// <summary>
-        /// Bind, then twist: a contact that was only too slow (or inside the parry grace) is judged again every frame while
-        /// the blades keep touching, so a twist that starts in the bind counts (2026-12-03: before, only a new collision was
-        /// judged, and a twist inside a running contact never was).
+        /// Bind, then twist: a contact that was only too slow is judged again every frame while the blades keep touching, so
+        /// a twist that starts in the bind counts (2026-12-03: before, only a new collision was judged, and a twist inside a
+        /// running contact never was). A parry is no bind: a contact that meets the parry grace ends, so the parry's own
+        /// contact cannot disarm once the grace runs out (headset 2026-12-03: short parry, weapon dropped 0.5-1.5 s later).
         /// </summary>
-        public static bool KeepsJudging(TwistDecision d) => !IsQuiet(d) && !StartsCooldown(d);
+        public static bool KeepsJudging(TwistDecision d, bool inParryGrace) => d == TwistDecision.TooSlow && !inParryGrace;
 
         /// <summary>A bind is judged at most <see cref="TwistSettings.BindMaxSeconds"/> (in case the game's stop event never comes).</summary>
         public static bool BindStillJudged(float startedAt, float now) => now - startedAt <= TwistSettings.BindMaxSeconds;

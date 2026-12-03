@@ -112,7 +112,7 @@ namespace DMCS
         {
             try
             {
-                if (hit != null && TwistRule.KeepsJudging(Handle(hit)))
+                if (hit != null && TwistRule.KeepsJudging(Handle(hit, out var inGrace), inGrace))
                 {
                     Binds[hit] = Time.unscaledTime;
                 }
@@ -143,7 +143,7 @@ namespace DMCS
                 var now = Time.unscaledTime;
                 foreach (var pair in Binds.ToList())
                 {
-                    if (!TwistRule.BindStillJudged(pair.Value, now) || !TwistRule.KeepsJudging(Handle(pair.Key)))
+                    if (!TwistRule.BindStillJudged(pair.Value, now) || !TwistRule.KeepsJudging(Handle(pair.Key, out var inGrace), inGrace))
                     {
                         Binds.Remove(pair.Key);
                     }
@@ -156,7 +156,7 @@ namespace DMCS
             }
         }
 
-        private static TwistDecision Handle(CollisionInstance hit)
+        private static TwistDecision Handle(CollisionInstance hit, out bool inGrace)
         {
             var mine = hit?.sourceColliderGroup?.collisionHandler?.item;
             var theirs = hit?.targetColliderGroup?.collisionHandler?.item;
@@ -172,6 +172,7 @@ namespace DMCS
             var id = enemy != null ? enemy.GetInstanceID() : 0;
             var axis = BladeAxis(mine, playerHand);
             var rate = playerHand != null ? HandSpeeds.PeakRoll(playerHand.side, axis, TwistSettings.RollWindow) : 0f;
+            inGrace = enemy != null && Parry.InDisarmGrace(enemy);
             var decision = TwistRule.Decide(new TwistContact(
                 DisarmStrike.Toggle.Enabled && DisarmStrike.TwistEnabled,
                 playerHand != null,
@@ -186,7 +187,7 @@ namespace DMCS
                 enemy != null && HitInfo.IsStaggered(enemy),
                 (float)Dice.NextDouble(),
                 DisarmStrike.TwistChance / 100f,
-                enemy != null && Parry.InDisarmGrace(enemy)));
+                inGrace));
             if (TwistRule.IsQuiet(decision))
             {
                 return decision;
