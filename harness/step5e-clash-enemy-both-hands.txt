@@ -24,9 +24,10 @@ mark
 await-log 30 blade flashes
 expect-log in both hands:
 await-log 2 both hands | HumanMale
+screenshot both-hands-swing-side of=npc distance=2 angle=90
+screenshot both-hands-swing-front of=npc distance=2 angle=150
 await-log 8 lets go with its
 expect-log (the swing is over)
-screenshot both-hands-swing of=npc
 
 # 2. A lock: both hands stay on the handle while the blades are locked, then let go.
 mark
@@ -35,7 +36,9 @@ player-parry
 expect-log blades locked with HumanMale
 expect-log in both hands:
 await-log 2 both hands | HumanMale
-screenshot both-hands-lock of=npc
+wait 1
+screenshot both-hands-lock-side of=npc distance=2 angle=90
+screenshot both-hands-lock-front of=npc distance=2 angle=150
 await-log 8 blades unlocked (Decided
 await-log 2 lets go with its
 

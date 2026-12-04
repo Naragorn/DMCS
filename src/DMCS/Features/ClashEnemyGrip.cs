@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using DMCS.Core;
+using RootMotion.FinalIK;
 using ThunderRoad;
 using UnityEngine;
 
@@ -123,12 +124,12 @@ namespace DMCS
                 Finish(id, grip, "the swing is over");
                 return;
             }
-            grip.Ik.SetHandWeight(grip.Off.side, grip.Weight, grip.Weight);
+            grip.Apply(grip.Weight);
             if (now >= grip.NextLog)
             {
                 grip.NextLog = now + LogInterval;
                 Dmcs.Log.Debug(Channel, "both hands | " + grip.Npc.name + " | weight " + F(grip.Weight) + " gap " + F(grip.Gap()) + " m | after IK: "
-                    + grip.IkPasses + " passes, bone gap " + F(grip.BoneGap) + " m | " + grip.Reach() + " | " + grip.Solvers());
+                    + grip.IkPasses + " passes, bone gap " + F(grip.BoneGap) + " m, main hand drift " + F(grip.MainDrift) + " m, chest turned " + F(grip.ChestTurn) + "° | " + grip.Reach() + " | " + grip.Solvers());
                 grip.IkPasses = 0;
             }
         }
@@ -209,9 +210,14 @@ namespace DMCS
                 ik.OnPostIKUpdateEvent += SampleAfterIk;
                 ik.SetHandAnchor(off.side, Anchor);
                 ik.SetHandWeight(off.side, 0f, 0f);
+                BeginFullBody(main);
+                IgnoreWeapon(true);
                 off.poser.SetDefaultPose(pose.defaultHandPoseData);
                 off.poser.SetTargetPose(pose.targetHandPoseData);
                 off.poser.SetTargetWeight(pose.targetWeight);
+                // An NPC's empty hand shows the animation's fingers (RagdollHand.RefreshFingerMeshParent); the posed ones
+                // close around the handle.
+                off.AttachFingerMeshBoneToRagdoll(force: true);
             }
 
             public Creature Npc { get; }
@@ -231,11 +237,171 @@ namespace DMCS
 
             public float BoneGap { get; private set; } = -1f;
 
+            /// <summary>After the last IK pass: the main hand's drift from its animated place, and how far the chest turned (degrees).</summary>
+            public float MainDrift { get; private set; } = -1f;
+
+            public float ChestTurn { get; private set; } = -1f;
+
+            private readonly List<(Collider Arm, Collider Weapon)> _ignored = new List<(Collider Arm, Collider Weapon)>();
+
+            /// <summary>
+            /// The off hand and forearm pass through the sword while they hold it, as the game's own grab lets them
+            /// (Handle.OnGrab ignores the hand's touch collider and, for an NPC, its hand and forearm colliders). The probe of
+            /// 2026-12-04 measured the hand's physics part 0.11-0.33 m from where the IK put its bone.
+            /// </summary>
+            private void IgnoreWeapon(bool ignore)
+            {
+                if (!ignore)
+                {
+                    foreach (var pair in _ignored)
+                    {
+                        if (pair.Arm != null && pair.Weapon != null)
+                        {
+                            Physics.IgnoreCollision(pair.Arm, pair.Weapon, false);
+                        }
+                    }
+                    _ignored.Clear();
+                    return;
+                }
+                var arm = new List<Collider>();
+                foreach (var part in new RagdollPart[] { Off, Off.lowerArmPart })
+                {
+                    if (part != null && part.colliderGroup != null)
+                    {
+                        arm.AddRange(part.colliderGroup.colliders.Where(c => c != null));
+                    }
+                }
+                // The main hand and forearm too: the two hands sit side by side on the hilt.
+                var others = Weapon.colliderGroups.SelectMany(g => g.colliders).ToList();
+                foreach (var part in new RagdollPart[] { Main, Main != null ? Main.lowerArmPart : null })
+                {
+                    if (part != null && part.colliderGroup != null)
+                    {
+                        others.AddRange(part.colliderGroup.colliders);
+                    }
+                }
+                {
+                    foreach (var weaponCollider in others.Where(c => c != null))
+                    {
+                        foreach (var armCollider in arm)
+                        {
+                            if (!Physics.GetIgnoreCollision(armCollider, weaponCollider))
+                            {
+                                Physics.IgnoreCollision(armCollider, weaponCollider, true);
+                                _ignored.Add((armCollider, weaponCollider));
+                            }
+                        }
+                    }
+                }
+            }
+
+            private IKControllerFIK _fik;
+            private bool _wasFullbody;
+            private IKMappingLimb _offMapping;
+            private IKMappingLimb _mainMapping;
+            private float _offMappingBefore;
+            private float _mainMappingBefore;
+            private Transform _pin;
+            private Transform _mainBone;
+            private Transform _chest;
+            private Quaternion _chestBefore;
+
+            /// <summary>
+            /// Full-body IK (probe 2026-12-04): the limb solver alone left the hand 0.06-0.37 m short, the handle being out of
+            /// the arm's reach in the one-handed poses. The game's full-body solver also bends the spine and shoulders; its arm
+            /// mappings start at 0 (IKControllerFIK.Setup), so the off arm's is raised with the grip. The main hand is pinned to
+            /// its animated place (an effector following the animation before each pass), so the sword keeps its swing.
+            /// </summary>
+            private void BeginFullBody(RagdollHand main)
+            {
+                _fik = Ik as IKControllerFIK;
+                if (_fik == null || _fik.fullBodyBipedIk == null)
+                {
+                    return;
+                }
+                var solver = _fik.fullBodyBipedIk.solver;
+                _wasFullbody = _fik.fullbody;
+                _offMapping = Off.side == Side.Left ? solver.leftArmMapping : solver.rightArmMapping;
+                _mainMapping = Off.side == Side.Left ? solver.rightArmMapping : solver.leftArmMapping;
+                _offMappingBefore = _offMapping.weight;
+                _mainMappingBefore = _mainMapping.weight;
+                _chest = Npc.animator != null ? Npc.animator.GetBoneTransform(HumanBodyBones.Chest) : null;
+                _mainBone = main.bone != null ? main.bone.animation : null;
+                if (_mainBone != null && (main.side == Side.Left ? Ik.handLeftTarget : Ik.handRightTarget) == null)
+                {
+                    _pin = new GameObject("DMCS main-hand pin").transform;
+                    _pin.SetPositionAndRotation(_mainBone.position, _mainBone.rotation);
+                    Ik.SetHandAnchor(main.side, _pin);
+                    Ik.SetHandWeight(main.side, 0f, 0f);
+                }
+                Ik.OnPreIKUpdateEvent += BeforeIk;
+                _fik.SetFullbody(true);
+            }
+
+            /// <summary>The grip's weight on both hands and both arm mappings.</summary>
+            public void Apply(float weight)
+            {
+                Ik.SetHandWeight(Off.side, weight, weight);
+                if (_fik == null)
+                {
+                    return;
+                }
+                _offMapping.weight = Mathf.Lerp(_offMappingBefore, 1f, weight);
+                if (PinOwned())
+                {
+                    Ik.SetHandWeight(Main.side, weight, weight);
+                    _mainMapping.weight = Mathf.Lerp(_mainMappingBefore, 1f, weight);
+                }
+            }
+
+            private bool PinOwned() => _pin != null && Ik != null && Main != null && (Main.side == Side.Left ? Ik.handLeftTarget : Ik.handRightTarget) == _pin;
+
+            private void BeforeIk()
+            {
+                if (_pin != null && _mainBone != null)
+                {
+                    _pin.SetPositionAndRotation(_mainBone.position, _mainBone.rotation);
+                }
+                if (_chest != null)
+                {
+                    _chestBefore = _chest.rotation;
+                }
+            }
+
+            /// <summary>The full-body solver gives the hands and the body back to the game as it found them.</summary>
+            private void EndFullBody()
+            {
+                if (Ik != null)
+                {
+                    Ik.OnPreIKUpdateEvent -= BeforeIk;
+                }
+                if (PinOwned())
+                {
+                    Ik.SetHandAnchor(Main.side, null);
+                }
+                if (_fik != null)
+                {
+                    _offMapping.weight = _offMappingBefore;
+                    _mainMapping.weight = _mainMappingBefore;
+                    if (!_wasFullbody)
+                    {
+                        _fik.SetFullbody(false);
+                    }
+                    _fik = null;
+                }
+                if (_pin != null)
+                {
+                    Object.Destroy(_pin.gameObject);
+                }
+            }
+
             private void SampleAfterIk()
             {
                 IkPasses++;
                 var bone = Off != null && Off.bone != null ? Off.bone.animation : null;
                 BoneGap = bone != null && Anchor != null ? Vector3.Distance(bone.position, Anchor.position) : -1f;
+                MainDrift = _pin != null && _mainBone != null ? Vector3.Distance(_mainBone.position, _pin.position) : -1f;
+                ChestTurn = _chest != null ? Quaternion.Angle(_chestBefore, _chest.rotation) : -1f;
             }
 
             /// <summary>The off arm's length and its shoulder's distance to the anchor (metres): can the hand reach it at all?</summary>
@@ -261,7 +427,8 @@ namespace DMCS
             /// <summary>The IK components on the enemy and whether they run (which solver the game picked).</summary>
             public string Solvers() => Ik == null ? "-" : string.Join(", ", Ik.GetComponents<Behaviour>()
                 .Where(b => b != null && b.GetType().Name.Contains("IK"))
-                .Select(b => b.GetType().Name + (b.enabled ? " on" : " off")));
+                .Select(b => b.GetType().Name + (b.enabled ? " on" : " off")))
+                + (_fik != null ? " | FBBIK weight " + F(_fik.fullBodyBipedIk.solver.IKPositionWeight) + ", off arm mapping " + F(_offMapping.weight) + ", pin " + (PinOwned() ? "ours" : "none") : string.Empty);
 
             /// <summary>The off hand's IK still follows this anchor.</summary>
             public bool Owns() => Ik != null && Off != null && Anchor != null && (Off.side == Side.Left ? Ik.handLeftTarget : Ik.handRightTarget) == Anchor;
@@ -275,11 +442,14 @@ namespace DMCS
                 {
                     Ik.OnPostIKUpdateEvent -= SampleAfterIk;
                 }
+                EndFullBody();
+                IgnoreWeapon(false);
                 if (resetPose && Off != null && Off.poser != null)
                 {
                     Off.poser.ResetDefaultPose();
                     Off.poser.ResetTargetPose();
                     Off.poser.SetTargetWeight(0f);
+                    Off.RefreshFingerMeshParent(force: true);
                 }
                 if (Point != null)
                 {
