@@ -29,7 +29,7 @@ namespace DMCS
 
         [ModOption(
             name = PlayerStrikeRule.MinHandSpeedName,
-            tooltip = "How fast (m/s) your real hand must move for a touch of your hand or arm to count as a punch. Stops enemies from disarming themselves by running into your hand. 0: every touch counts.",
+            tooltip = "Hand hit and body hit: how fast (m/s) your real hand must move for a touch of your hand or arm to count as a punch. Stops enemies from disarming themselves by running into your hand. 0: every touch counts.",
             valueSourceName = nameof(MinHandSpeedValues),
             category = DmcsCategories.Advanced,
             categoryOrder = DmcsCategories.AdvancedOrder,

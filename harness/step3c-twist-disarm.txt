@@ -10,7 +10,7 @@ wait-level
 frame-rate 90
 press DMCS "Reset To Defaults"
 option-exists DMCS "Twist Disarm" category="Disarm Strike" type=Boolean interaction=ArrowList save=true
-option-exists DMCS "Twist Disarm Chance" category="Disarm Strike" type=Single interaction=Slider save=true
+option-exists DMCS "Twist Chance" category="Disarm Strike" type=Single interaction=Slider save=true
 option-exists DMCS "Twist Min Roll Speed" category="Disarm Strike" type=Single interaction=Slider save=true
 option-exists DMCS "Blade Hit Disarm" category="Disarm Strike" type=Boolean interaction=ArrowList save=true
 option-exists DMCS "Blade Hit Chance" category="Disarm Strike" type=Single interaction=Slider save=true
@@ -19,17 +19,17 @@ expect-option DMCS "Blade Hit Disarm" true
 expect-option DMCS "Blade Hit Chance" 100
 expect-option DMCS "Blade Hit Min Speed" 3
 expect-option DMCS "Twist Disarm" true
-expect-option DMCS "Twist Disarm Chance" 100
+expect-option DMCS "Twist Chance" 100
 expect-option DMCS "Twist Min Roll Speed" 400
-expect-option DMCS "Disarm Requires Stagger" true
+expect-option DMCS "Disarm Only When Staggered" true
 set-option DMCS "Debug Logging" true
 # these scenarios are about the twist: every harness contact counts as a bind (Blade Hit Disarm: step3e-step3g)
 set-option DMCS "Blade Hit Min Speed" 10
 set-option DMCS "Charge Stagger Enabled" false
 set-option DMCS "Adrenaline Enabled" false
 set-option DMCS "Clash of Might Mode" Off
-# the torso hit that staggers must not knock the sword loose by itself (Body Hit Drop: step3b)
-set-option DMCS "Body Hit Drop" false
+# the torso hit that staggers must not knock the sword loose by itself (Body Hit Disarm: step3b)
+set-option DMCS "Body Hit Disarm" false
 player-invincible true
 #: with its default loadout the NPC drew an axe, a mace or a buckler into its free hand, which then
 # got in the way of the strike (2026-11-20)

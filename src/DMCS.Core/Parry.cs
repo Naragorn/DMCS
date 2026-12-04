@@ -13,7 +13,7 @@ namespace DMCS.Core
         public const string PowerSpeedName = "Power Parry Min Speed";
         public const string PowerChanceName = "Power Parry Chance";
         public const string SpeedWindowName = "Parry Speed Window";
-        public const string DisarmGraceName = "Parry Disarm Grace";
+        public const string DisarmGraceName = "Disarm Grace After Parry";
 
         public const bool DefaultEnabled = true;
         public const bool DefaultCounter = true;
@@ -66,8 +66,10 @@ namespace DMCS.Core
     {
         public ParryContact(
             bool enabled, bool counterOn, bool powerOn, bool playerParry, bool clashTookIt, bool enemyHoldsWeapon,
-            bool keepsShield, float handSpeed, float counterMinSpeed, float powerMinSpeed, float roll, float chance)
+            bool keepsShield, float handSpeed, float counterMinSpeed, float powerMinSpeed, float roll, float chance,
+            bool disarmsOn = true)
         {
+            DisarmsOn = disarmsOn;
             Enabled = enabled;
             CounterOn = counterOn;
             PowerOn = powerOn;
@@ -85,6 +87,9 @@ namespace DMCS.Core
         public bool Enabled { get; }
         public bool CounterOn { get; }
         public bool PowerOn { get; }
+
+        /// <summary>"All Disarms" (Disarm Strike's master switch): off, a power parry knocks nothing away.</summary>
+        public bool DisarmsOn { get; }
 
         /// <summary>A living NPC's attack, parried by the player's held weapon.</summary>
         public bool PlayerParry { get; }
@@ -139,7 +144,8 @@ namespace DMCS.Core
     {
         public static ParryVerdict Decide(ParryContact c)
         {
-            if (!c.Enabled || (!c.CounterOn && !c.PowerOn))
+            var power = c.PowerOn && c.DisarmsOn;
+            if (!c.Enabled || (!c.CounterOn && !power))
             {
                 return new ParryVerdict(ParryDecision.Disabled, false);
             }
@@ -152,7 +158,7 @@ namespace DMCS.Core
                 return new ParryVerdict(ParryDecision.TakenByClash, false);
             }
             var staggers = c.CounterOn && c.HandSpeed >= c.CounterMinSpeed;
-            if (c.PowerOn && c.HandSpeed >= c.PowerMinSpeed)
+            if (power && c.HandSpeed >= c.PowerMinSpeed)
             {
                 if (c.KeepsShield)
                 {

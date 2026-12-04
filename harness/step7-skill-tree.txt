@@ -16,12 +16,12 @@ expect-log DMCS_DoubleFatality in Body tier 3 (cost
 expect-no-log NOT in the game's catalog
 press DMCS "Reset To Defaults"
 option-exists DMCS "Clash of Might Needs Skill" category="Skill Tree" type=Boolean interaction=ArrowList save=true
-option-exists DMCS "Disarm Strike Needs Skill" category="Skill Tree" type=Boolean interaction=ArrowList save=true
+option-exists DMCS "Disarm Needs Skill" category="Skill Tree" type=Boolean interaction=ArrowList save=true
 option-exists DMCS "Charge Stagger Needs Skill" category="Skill Tree" type=Boolean interaction=ArrowList save=true
 option-exists DMCS "Adrenaline Needs Skill" category="Skill Tree" type=Boolean interaction=ArrowList save=true
 option-exists DMCS "Parry Needs Skill" category="Skill Tree" type=Boolean interaction=ArrowList save=true
 expect-option DMCS "Clash of Might Needs Skill" false
-expect-option DMCS "Disarm Strike Needs Skill" false
+expect-option DMCS "Disarm Needs Skill" false
 expect-option DMCS "Charge Stagger Needs Skill" false
 expect-option DMCS "Adrenaline Needs Skill" false
 expect-option DMCS "Parry Needs Skill" false

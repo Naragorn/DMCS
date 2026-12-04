@@ -30,7 +30,7 @@ namespace DMCS
             set => SetNeeds(ClashOfMight.Toggle, value);
         }
 
-        [ModOption(name = DmcsCategories.DisarmStrike + Suffix, tooltip = "Disarm Strike. " + TooltipStart + "\"Disarm Strike\", tier 2" + TooltipEnd, category = DmcsCategories.SkillTree, categoryOrder = DmcsCategories.SkillTreeOrder, order = 1)]
+        [ModOption(name = DisarmStrikeSettings.NeedsSkillName, tooltip = "All Disarms: every disarm path. " + TooltipStart + "\"Disarm Strike\", tier 2" + TooltipEnd, category = DmcsCategories.SkillTree, categoryOrder = DmcsCategories.SkillTreeOrder, order = 1)]
         public static bool DisarmStrikeNeedsSkill
         {
             get => DisarmStrike.Toggle.NeedsSkill;

@@ -11,7 +11,7 @@ the player-facing description and the full Mod Menu list are in `README.md`.
 | 1. Project setup, SDK check, mod loads, Debug Logging, Mod Menu skeleton | **Done. Unit tests + in-game harness PASS (2026-11-16).** Menu look in the headset not checked. |
 | 2. Charge Stagger | **Done. Unit tests + in-game harness PASS (2026-11-16).** Feel in the headset (real sprint + real swing) not checked. |
 | 3. Disarm Strike | **Built, unit tests PASS, in-game harness PASS (2026-11-16).** Not checked in the headset yet. |
-| 3b. Body Hit Drop, chances per NPC type, shields, fling | **Built, unit tests + in-game harness PASS (2026-11-16, chance-per-type version).** Not checked in the headset; Twist Disarm not built (with step 5). |
+| 3b. Body Hit Disarm, chances per NPC type, shields, fling | **Built, unit tests + in-game harness PASS (2026-11-16, chance-per-type version).** Not checked in the headset; Twist Disarm not built (with step 5). |
 | 4. Adrenaline | **4a (meter), 4b (critical / fatality, chest-stab finish), 4c (kneel and execution) and 4d (signals: ready sound, heartbeat, haptics, hand glow, Dark Messiah-style vignette) built, unit tests + in-game harness PASS (2026-11-16/17).** Block/parry and damage taken are unit-tested only. Nothing checked in the headset (sound, haptics and the vignette's look need it). 4e (dodge and catch bonus) built 2026-11-17, unit tests + harness PASS; the harness raises the game's attack event but no NPC really swings, so a real dodge is a headset check. |
 | 5. Clash of Might | **5a (telegraph: big swing, flash, slow-motion) built 2026-11-17, 5b (block at the flash, lock) 2026-11-17, 5c (mode Off/Simple/On, rounds, push measure, outcomes) 2026-11-18; unit tests + harness PASS.** The slow-motion's "go" path, the flash's look, the timing and every push value are unit-tested / headset only. A real press against the frozen blade was never measured (see 5c). Twist Disarm built 2026-11-18, the three more flash sounds 2026-11-20 (step 7). |
 | 6. Counter Parry and Power Parry | **Built 2026-11-20, unit tests + harness: see the test log.** Speeds are guesses; a real parry against a real NPC swing is a headset check. |
@@ -93,6 +93,29 @@ duration is real: DMCS holds the NPC on the ground with `Brain.AddNoStandUpModif
 
 ## Disarm Strike (step 3)
 
+### Row names renamed 2026-12-04 (one prefix per disarm path)
+
+The game stores option values by name, so each renamed row starts from its default once. Old -> new:
+Disarm Strike Enabled -> **All Disarms**; Disarm Requires Stagger -> Disarm Only When Staggered; Disarm Strike Needs Skill ->
+Disarm Needs Skill; Parry Disarm Grace -> Disarm Grace After Parry; Disarm Drops Both Hands -> Drop Both Hands; Disarm Fling
+Force -> Drop Fling Force; Disarm Chance -> Hand Hit Chance; Disarm Include Forearm -> Hand Hit Counts Forearm; Body Hit Drop
+-> Body Hit Disarm; Body Hit Drop Chance -> Body Hit Chance; Drop Chance Per Extra Hit -> Body Hit Chance Per Extra Hit; Body Hit
+Drop Chance Female/Smaller -> Body Hit Chance Female/Smaller; Body Hit Min Hand Speed -> Body Hit Min Speed; Twist Disarm Chance
+-> Twist Chance. New: **Hand Hit Disarm** (default on; off: a hand hit never disarms). Later sections and the changelog keep the old
+names as they were then.
+
+What the shared rows gate (read in the code, 2026-12-04):
+- **All Disarms** (`DisarmStrike.Toggle`, with its skill gate "Disarm Needs Skill") gated hand hit, body hit, blade hit and
+  twist, but not power parry and not the clash disarms. Now it gates all six: `ParryContact.DisarmsOn` (off: a hard swing is
+  only a counter), the simple clash block at the star and `DisarmStrikeSettings.ClashWinDisarms` (a won lock: no disarm, the
+  enemy staggers or kneels as when *Clash Win Disarms* is off). The row no longer uses the game's shared "Enabled" text, which
+  would have shown "Enabled" instead of its name.
+- **Disarm Only When Staggered** covers hand hit, body hit, blade hit and twist. Power parry (an attacking enemy is never
+  staggered) and clash do not look at it.
+- **Body Hit Min Speed** (Advanced) decides whether a touch of the player's hand or arm is a punch at all, so it applies to hand
+  hit and body hit.
+- The log names the path in every disarm and refusal line: "hand hit", "body hit", "blade hit", "twist", "power parry", "clash".
+
 A player hit (any source: weapon, fist, thrown, spell) on a hand of an NPC that was **staggered before this hit** makes it
 drop its weapon — both hands by default (*Drops Both Hands*), else only the hit side. "Staggered" = inside a Charge Stagger
 window, staggered by the game itself (`Brain.currentStagger`), or lying down. It is judged at the hit's `OnStart`: the game's
@@ -108,11 +131,11 @@ Release goes through `RagdollHand.TryRelease` and `EventManager.InvokeDisarm`, l
 Not yet verified in game: that `HumanDummy` never picks anything up, and how the release looks.
 `DisarmStrike.Disarmed` is raised per disarm (for Adrenaline).
 
-### Body Hit Drop, shields, fling (step 3b)
+### Body Hit Disarm, shields, fling (step 3b)
 
-- **Body Hit Drop:** a player hit anywhere but the hand (forearm counts as body while *Include Forearm* is off) on an NPC
-  that was staggered before the hit drops its weapons with *Body Hit Drop Chance* (25 %). Each body hit in the same stagger
-  that did not drop adds *Drop Chance Per Extra Hit* (25 %): 25 / 50 / 75 / 100 %. The count is cleared once the NPC is no
+- **Body Hit Disarm:** a player hit anywhere but the hand (forearm counts as body while *Include Forearm* is off) on an NPC
+  that was staggered before the hit drops its weapons with *Body Hit Chance* (25 %). Each body hit in the same stagger
+  that did not drop adds *Body Hit Chance Per Extra Hit* (25 %): 25 / 50 / 75 / 100 %. The count is cleared once the NPC is no
   longer staggered. The defaults are a first guess, not tuned in the headset.
 - A body hit that does not drop shows sparks at each held weapon (the game's `HitMaterialMetal` effect: metal sound +
   `Bas.Particle.Collision.Metal`) and gives a `RagdollHand.HapticTick` in the player's hitting hand.
@@ -120,8 +143,8 @@ Not yet verified in game: that `HumanDummy` never picks anything up, and how the
   along the hit's `impactVelocity` (3 m/s, a first guess).
 - **Shields** stay in the hand unless *Shields Can Be Disarmed*; a shield is what the game's own disarm calls one
   (`ItemModuleAI.primaryClass == Shield`).
-- **Chances per NPC type** (Body Hit Drop): *Body Hit Drop Chance Female* (`CreatureData.gender == Female`) and
-  *Body Hit Drop Chance Smaller* (NPC shorter than the player by at least *Smaller By* cm, default 0;
+- **Chances per NPC type** (Body Hit Disarm): *Body Hit Chance Female* (`CreatureData.gender == Female`) and
+  *Body Hit Chance Smaller* (NPC shorter than the player by at least *Smaller By* cm, default 0;
   `Creature.GetHeight()` = `morphology.height * lossyScale.y` for both). Both default to 25 % = the base chance, so they
   change nothing until set. The first-hit chance is the highest that fits the NPC; the extra-hit bonus adds to it.
   Base 0 % with a female chance = only female NPCs.
@@ -142,14 +165,14 @@ Not yet verified in game: that `HumanDummy` never picks anything up, and how the
   `RollMeter` turns it into an angular velocity over 0.03 s; at the contact the fastest component along the held blade's
   long axis (grip → furthest damager, turned into the rig's space) in the last 0.15 s is the roll. A swing turns the blade
   around shoulder and elbow, not around itself, so it adds next to nothing; only the wrist's roll counts (spec).
-- **Rework 2026-11-20 (user): only a staggered enemy** while *Disarm Requires Stagger* is on (`HitInfo.IsStaggered`:
+- **Rework 2026-11-20 (user): only a staggered enemy** while *Disarm Only When Staggered* is on (`HitInfo.IsStaggered`:
   Charge Stagger window, the game's own stagger, off balance), chance default 100 %. Order in the rule: … InLock,
   TooSlow, Cooldown, NotStaggered, chance; so the log names a fast twist on an unstaggered enemy, and a slow touch starts
   no cooldown (a touch on the way in had blocked the twist 0.3 s later; slow touches are only logged once per 0.5 s).
   Measured: the game's light stagger (`push=1`) lasts 0.5–0.9 s, push 2 knocks the NPC off balance for 0.9–1.3 s.
 - **Rule** (`TwistRule`, Core, unit-tested): Disarm Strike and *Twist Disarm* on, an enemy weapon, not a kept shield,
   not during a Clash lock, one decision per enemy per 0.5 s (a single clash raises several collision events), roll ≥
-  *Twist Min Roll Speed* (400°/s, guess), then *Twist Disarm Chance* (50 %). No stagger needed. The disarm goes through
+  *Twist Min Roll Speed* (400°/s, guess), then *Twist Chance* (50 %). No stagger needed. The disarm goes through
   `DisarmStrike.DisarmAlong` (fling along the hit, no-regrab lock, stand still, Disarm adrenaline, catch bonus).
 - Log: `blade on HumanMale0's SwordShortCommon: no twist disarm, TooSlow (roll 0°/s (min 400), hit 2.52 m/s)` and
   `twist disarm on HumanMale0's SwordShortCommon (roll 904°/s (min 400), hit 2.31 m/s)` (harness 2026-11-18).
@@ -181,7 +204,7 @@ Not yet verified in game: that `HumanDummy` never picks anything up, and how the
   likes "parry, then hit his blade, he drops it", and also wants real twists.
 - **Blade Hit Disarm** (`BladeHitRule`, `BladeHitSettings`, `src/DMCS.Core/BladeHit.cs`): a contact with impact speed >=
   *Blade Hit Min Speed* (3 m/s, slider 1-10 step 0.5) of the player's held weapon on an enemy's held weapon, enemy
-  staggered (*Disarm Requires Stagger*), disarms with *Blade Hit Chance* (100 %). The wrist roll is not an input.
+  staggered (*Disarm Only When Staggered*), disarms with *Blade Hit Chance* (100 %). The wrist roll is not an input.
 - **Twist Disarm** (unchanged settings, narrowed): only out of a bind. One threshold splits the two: below *Blade Hit Min
   Speed* a contact is a bind (judged every frame while the blades touch, as before), at or above it `TwistRule` answers
   `FastContact` (quiet, starts no cooldown, never kept as a bind). `BladeHitRule.IsFast` is the single comparison, so
@@ -418,7 +441,7 @@ Design and probe results: `CLAUDE.md`, section 1.
   invincible player for 60 s: big swings flash (e.g. `MidLeftSwing` 0.51 s, `ChainHighRightSwing` 0.60 s), every one refused with
   `BladeTooFar` (the harness player holds nothing); *Min Wind Up* 0.8 → nothing flashes; feature off → no clash lines.
   Found on the way: the default loadout is random (a mace in the left hand); the player dies after about a minute without
-  invincibility; the NPC's swings into the standing player counted as player body hits and Body Hit Drop disarmed it (see
+  invincibility; the NPC's swings into the standing player counted as player body hits and Body Hit Disarm disarmed it (see
   "Open findings").
 - Picture probe 2026-11-17 (temporary code, not committed): with the player holding a sword and loosened values (block reach
   1.5 m, 80°, 4 m) the slow-motion started in game (`Time.timeScale` 0.30) and ended with the swing. The flash is hard to see
@@ -515,7 +538,7 @@ Decided with the user 2026-11-18 (spec, CLAUDE.md section 1).
   staggered by the game's own recoil (`LightAndMedium`), so the next contact rolled the 25 % body-hit chance. Cause: `HitInfo.SourceOf`
   takes any contact of a player body part as a player strike; the part's physics speed cannot tell a punch from being hit.
   **Fixed 2026-11-17:** `PlayerStrikeRule` + `HandSpeeds`: a hand or arm contact counts only when that hand's controller
-  (the `PlayerHand` pose, local to the rig, measured over 0.05 s) reached *Body Hit Min Hand Speed* (General, 1.5 m/s, a guess)
+  (the `PlayerHand` pose, local to the rig, measured over 0.05 s) reached *Body Hit Min Speed* (General, 1.5 m/s, a guess)
   within 0.2 s before; feet and legs count as kicks; torso and head never. Log: `[Hits] contact by your RightHand not counted as a
   strike (hand 0.00 m/s)`. BasHarness `hit-npc by=hand` now swings the right controller pose at `swing=` m/s (default 3) for 0.12 s
   before the hit. Harness: all scenarios with hand hits PASS; `step3b` checks `swing=0` (no strike) and threshold 0 (counts);
@@ -809,9 +832,9 @@ tab of their own; the user has seen the game show each category as a tab in the 
   every option keeps its name, so saved values carry over (`Options.opt` stores `modName` + `parameterName` + index, read
   in the user's own file). Order inside the tab: the old group's category order × 100 + the old order, so it lists
   General, Clash, Disarm, Charge, Adrenaline, Magic, Parry in menu order.
-- Moved: Body Hit Min Hand Speed; Clash Enemy Reach, Weapon Weight, the seven hold values (style, slack, spring
+- Moved: Body Hit Min Speed; Clash Enemy Reach, Weapon Weight, the seven hold values (style, slack, spring
   strength/damping, rotation, briefly, time), Flash At Swing Top, Enemy Push, Push Dead Zone, Push Phase; Disarmed
-  Shock/Back Off/Cower Time, Disarm Fling Force, Body Hit Drop Chance Female/Smaller, Smaller By; the six Charge preset
+  Shock/Back Off/Cower Time, Drop Fling Force, Body Hit Chance Female/Smaller, Smaller By; the six Charge preset
   values; Adrenaline Meter Max, the eight per-source gains, Dodge Min Speed, Catch Max Air Time, the Hyperfocus and Slow
   Time scales, Critical Knockback, Execution Window, Kneel After No Hit/Light Hits, Kneel Max Distance, Vignette Hue,
   Streaks, Streak Length, Frame Rate; the eight Magic values; Counter Stagger Duration, Parry Speed Window.
@@ -1129,10 +1152,10 @@ Results land in `artifacts/harness/<time>/<scenario>/summary.md` (with Player.lo
 | `step1-b-persist-set` | set Debug Logging on, Disarm Strike off, Charge Stagger preset Realistic then Speed Threshold 6 and Strength Knock Down |
 | `step1-c-persist-check` | new game start: all values back (menu value and live member), preset row shows Custom and the rest of Realistic (chance 75 %, window 0.15 s) survived — the preset row did not reset them on load; Reset To Defaults → Gamey |
 | `step2-charge-stagger` | all nine settings with type/slider/Gamey defaults; Realistic sets its six values, one change → Custom, back → Realistic, Gamey restores; NPC (`HumanDummy` brain) beside the player; standing / walking (2.8 m/s) → TooSlow; sprint (6 m/s) → `Brain.currentStagger = Full`; second charge hit → knocked down and held, then up; hit 0.2 s after stopping (2.3 m/s) counts through the 0.5 s window; threshold 8 → TooSlow; min swing 6 → 5 m/s SwingTooWeak, 7 m/s staggers; chance 0 % → ChanceFailed; thrown, spell, held weapon → staggered (source logged); thrown/spells off → RangedNotCounted; second-hit switch off → AlreadyStaggered; Knock Down 4 s → down 4.2 s, control 0.5 s → up after 1.4 s; feature off → none (all live) |
-| `step3-disarm-strike` | Settings and defaults (Body Hit Drop switched off: this scenario checks the hand rule); fighting NPC with a dagger in each hand; not staggered → NotStaggered; forearm off → no disarm; staggered + hand hit → both drop, brain `HumanDummy`, a re-grabbed dagger is released, after 4 s the own brain is back and it can hold again; drop-both off → only the hit hand drops, the other keeps its dagger; charge hit then hand hit → the charge hit staggers without disarming, the next one disarms; feature off → none |
+| `step3-disarm-strike` | Settings and defaults (Body Hit Disarm switched off: this scenario checks the hand rule); fighting NPC with a dagger in each hand; not staggered → NotStaggered; forearm off → no disarm; staggered + hand hit → both drop, brain `HumanDummy`, a re-grabbed dagger is released, after 4 s the own brain is back and it can hold again; drop-both off → only the hit hand drops, the other keeps its dagger; charge hit then hand hit → the charge hit staggers without disarming, the next one disarms; feature off → none |
 | `step4e-adrenaline-dodge-catch` | 4e settings and defaults; a disarmed dagger grabbed at once → `+10 Catch`; grabbed after it landed → none; the game's attack event (Attack → End) while running → `+10 Dodge`; standing → TooSlow; Attack → Cancel → none; Adrenaline off → nothing |
 | `step5a-clash-telegraph` | Clash settings and defaults; a real sword NPC: big swings flash, plain ones and thrusts do not, no slow-motion without a blade in hand (`BladeTooFar`); flash sounds DMCS 1–4 each play with their length; Min Wind Up 0.8 → no flash; feature off → nothing |
-| `step3b-body-hit-drop` | Settings and defaults; body hit without stagger → nothing even at 100 %; 0 % + 100 % per extra hit → first body hit fails (sparks, haptic pulse logged), the second drops the dagger (flung 3 m/s); the count starts over with the next stagger; a buckler in the other hand stays while the dagger drops; base 0 % + female 100 % on a male NPC → 0 %, on a female NPC → drops; smaller 100 % with Smaller By 50 cm on an adult NPC → 0 %; Body Hit Drop off / Disarm Strike off → nothing drops (live) |
+| `step3b-body-hit-drop` | Settings and defaults; body hit without stagger → nothing even at 100 %; 0 % + 100 % per extra hit → first body hit fails (sparks, haptic pulse logged), the second drops the dagger (flung 3 m/s); the count starts over with the next stagger; a buckler in the other hand stays while the dagger drops; base 0 % + female 100 % on a male NPC → 0 %, on a female NPC → drops; smaller 100 % with Smaller By 50 cm on an adult NPC → 0 %; Body Hit Disarm off / Disarm Strike off → nothing drops (live) |
 | `step6-parry` | Parry settings and defaults; a held guard → `TooSlow`, nothing; the controller swept at 1.5 m/s → counter, NPC staggered, keeps its sword; Power Parry off + 5 m/s → only a counter; Parry off → nothing; 5 m/s → power parry, sword knocked away, staggered; Clash On: a slow block at the star locks (`TakenByClash`), a 5 m/s block at the star is a power parry, no lock |
 | `step7-skill-tree` | the five skills in the catalog (Body tree, tiers 1/1/2/2/3); the five *Needs Skill* toggles, default off; gate off → Parry works without the skill; gate on, not bought → off, the menu still shows Enabled; `player-skill DMCS_Parry true` → on; `false` → off; bought before the gate → works at once |
 | `step8-adrenaline-magic` | the ten magic options and defaults; meter not full → a fireball is no magic; Fire: the one hit burns up (heat 100), the neighbour catches fire (heat 50), battle cry, Hyperfocus, NPC dead; Lightning: the bolt jumps to the neighbour, shocked 4 s, NPC dead; Gravity: everyone around flung, the nearest pushed NPC dead; Magic Fire off → ElementOff, the window stays; Adrenaline Magic off → MagicOff |
@@ -1575,7 +1598,7 @@ Wish (Nadi, 2026-12-02): "es passiert zu oft dass ich gegner mit dem leichten pa
 
 Cause (read in the code; the headset log of that run had Debug Logging off, so no decision line confirms it): a counter parry needs only 1 m/s of the controller. It marks the enemy staggered at once (Parry's 1.5 s window, which HitInfo.IsStaggered counts). The blade contact of the block then slides on to the enemy's weapon hand: Disarm Strike's hand hit sees a staggered enemy and disarms at Disarm Chance (100 % in Nadi's save); a body hit drops at 25 %, a wrist roll counts as a twist.
 
-Grace: every player parry (any non-quiet ParryDecision) starts a per-enemy window, Mod Menu "Parry Disarm Grace" (Advanced, 0-1.5 s, default 0.5 s, 0 = off). Inside it DisarmRule, BodyHitDropRule and TwistRule answer ParryGrace (after the part, cooldown and speed checks, before the stagger check). A grace body hit does not raise the next chance; a grace twist starts no cooldown. The power parry's own knock-away is not affected (it is decided in the parry itself). The stagger window keeps running, so a deliberate hand strike after the grace still disarms.
+Grace: every player parry (any non-quiet ParryDecision) starts a per-enemy window, Mod Menu "Disarm Grace After Parry" (Advanced, 0-1.5 s, default 0.5 s, 0 = off). Inside it DisarmRule, BodyHitDropRule and TwistRule answer ParryGrace (after the part, cooldown and speed checks, before the stagger check). A grace body hit does not raise the next chance; a grace twist starts no cooldown. The power parry's own knock-away is not affected (it is decided in the parry itself). The stagger window keeps running, so a deliberate hand strike after the grace still disarms.
 
 FSParry compatibility (Mod Menu "FSParry Compatibility", Parry, default on): FSParry Rekindled 1.0 answers a parry with its own animation and, for that animation's first second, calls BrainModuleHitReaction.StopStagger every frame; a stagger still running after that drops its animation into a ragdoll (read in its decompiled PoseCoroutine). DMCS's counter stagger, pushed the next frame, fights it. With the compatibility on, DMCS checks in that next frame whether FSParry stamped animationLockTimestamps for this parry (the same reading as AdrenalineFsParry) and then pushes no stagger; the counter window for disarms still counts. Nadi's save has FSParry's "Use Mod" off (index 0) on 2026-12-02; with it off nothing changes.
 

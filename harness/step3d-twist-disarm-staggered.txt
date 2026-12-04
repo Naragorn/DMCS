@@ -13,7 +13,7 @@ set-option DMCS "Blade Hit Min Speed" 10
 set-option DMCS "Charge Stagger Enabled" false
 set-option DMCS "Adrenaline Enabled" false
 set-option DMCS "Clash of Might Mode" Off
-set-option DMCS "Body Hit Drop" false
+set-option DMCS "Body Hit Disarm" false
 player-invincible true
 turn-player 180
 spawn-npc HumanMale distance=0.9 angle=0 brain=HumanDummy

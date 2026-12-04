@@ -7,10 +7,10 @@
 wait-level
 # Start from the defaults even if an earlier scenario failed before its own reset (saved options carry over)
 press DMCS "Reset To Defaults"
-option-exists DMCS "Disarm Requires Stagger" category="Disarm Strike" type=Boolean save=true
-option-exists DMCS "Disarm Include Forearm" category="Disarm Strike" type=Boolean save=true
-option-exists DMCS "Disarm Drops Both Hands" category="Disarm Strike" type=Boolean save=true
-option-exists DMCS "Disarm Chance" category="Disarm Strike" type=Int32 interaction=Slider save=true
+option-exists DMCS "Disarm Only When Staggered" category="Disarm Strike" type=Boolean save=true
+option-exists DMCS "Hand Hit Counts Forearm" category="Disarm Strike" type=Boolean save=true
+option-exists DMCS "Drop Both Hands" category="Disarm Strike" type=Boolean save=true
+option-exists DMCS "Hand Hit Chance" category="Disarm Strike" type=Int32 interaction=Slider save=true
 option-exists DMCS "Disarm Stays Permanent" category="Disarm Strike" type=Boolean save=true
 option-exists DMCS "Disarmed Shock Chance" category="Disarm Strike" type=Int32 interaction=Slider save=true
 option-exists DMCS "Disarmed Shock Time" category="Advanced" type=Single interaction=Slider save=true
@@ -18,10 +18,10 @@ option-exists DMCS "Disarmed Back Off Chance" category="Disarm Strike" type=Int3
 option-exists DMCS "Disarmed Back Off Time" category="Advanced" type=Single interaction=Slider save=true
 option-exists DMCS "Disarmed Cower Chance" category="Disarm Strike" type=Int32 interaction=Slider save=true
 option-exists DMCS "Disarmed Cower Time" category="Advanced" type=Single interaction=Slider save=true
-expect-option DMCS "Disarm Requires Stagger" true
-expect-option DMCS "Disarm Include Forearm" false
-expect-option DMCS "Disarm Drops Both Hands" true
-expect-option DMCS "Disarm Chance" 100
+expect-option DMCS "Disarm Only When Staggered" true
+expect-option DMCS "Hand Hit Counts Forearm" false
+expect-option DMCS "Drop Both Hands" true
+expect-option DMCS "Hand Hit Chance" 100
 expect-option DMCS "Disarm Stays Permanent" false
 expect-option DMCS "Disarmed Shock Chance" 50
 expect-option DMCS "Disarmed Shock Time" 2
@@ -36,8 +36,8 @@ set-option DMCS "Disarmed Shock Chance" 100
 set-option DMCS "Disarmed Back Off Chance" 0
 set-option DMCS "Disarmed Cower Chance" 0
 set-option DMCS "Disarmed Shock Time" 4
-# This scenario checks the hand rule; body hits (Body Hit Drop, random) are covered by step3b.
-set-option DMCS "Body Hit Drop" false
+# This scenario checks the hand rule; body hits (Body Hit Disarm, random) are covered by step3b.
+set-option DMCS "Body Hit Disarm" false
 
 # A fighting NPC (its own brain must be swapped and given back), holding a weapon in each hand.
 spawn-npc HumanMale distance=4 angle=90
@@ -83,7 +83,7 @@ expect-npc holding true within=1
 #    whatever the hand holds): during a wait the fighting brain may put its left-hand item away for a rock
 #    throw (BrainModuleThrow grabs rocks with the left hand) or pick up a shield lying around, and an NPC
 #    holding a buckler did not stagger from the push=1 test hit (seen 2026-11-16) - none of it from DMCS.
-set-option DMCS "Disarm Drops Both Hands" false
+set-option DMCS "Drop Both Hands" false
 wait 3
 npc-grab DaggerCommon hand=left
 hit-npc Torso push=1
@@ -92,7 +92,7 @@ mark
 hit-npc LeftHand
 expect-log disarmed
 expect-npc holding true within=0
-set-option DMCS "Disarm Drops Both Hands" true
+set-option DMCS "Drop Both Hands" true
 
 # 5. Charge stagger then disarm (the intended combo); the charge hit itself does not disarm
 expect-log may re-arm
@@ -111,7 +111,7 @@ stop-run
 
 # 6. Disabled: no disarm, live
 expect-log may re-arm
-set-option DMCS "Disarm Strike Enabled" false
+set-option DMCS "All Disarms" false
 npc-grab DaggerCommon hand=right
 wait 3
 hit-npc Torso push=1
@@ -120,7 +120,7 @@ mark
 hit-npc RightHand
 expect-npc holding true within=0
 expect-no-log [DMCS][Disarm Strike] disarmed
-set-option DMCS "Disarm Strike Enabled" true
+set-option DMCS "All Disarms" true
 
 # 7. The other two reactions (user 2026-11-22): backing off walks the NPC away from the player with its own brain's
 #    move module (its tree paused), cowering is the game's own BrainModuleFear panic. Both end with the own brain.

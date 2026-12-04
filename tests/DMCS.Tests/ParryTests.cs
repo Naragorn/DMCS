@@ -10,8 +10,24 @@ public class ParryRuleTests
     private static ParryContact C(
         bool enabled = true, bool counter = true, bool power = true, bool playerParry = true, bool clash = false,
         bool holds = true, bool shield = false, float speed = 0f, float counterMin = 1f, float powerMin = 3f,
-        float roll = 0.1f, float chance = 1f) =>
-        new ParryContact(enabled, counter, power, playerParry, clash, holds, shield, speed, counterMin, powerMin, roll, chance);
+        float roll = 0.1f, float chance = 1f, bool disarmsOn = true) =>
+        new ParryContact(enabled, counter, power, playerParry, clash, holds, shield, speed, counterMin, powerMin, roll, chance, disarmsOn);
+
+    [Fact]
+    public void AllDisarmsOff_TurnsAHardSwing_IntoAPlainCounter()
+    {
+        var v = ParryRule.Decide(C(speed: 5f, disarmsOn: false));
+
+        Assert.Equal(ParryDecision.Counter, v.Decision);
+        Assert.False(v.Disarms);
+        Assert.True(v.Staggers);
+    }
+
+    [Fact]
+    public void AllDisarmsOff_WithCounterOff_LeavesNothingToDo()
+    {
+        Assert.Equal(ParryDecision.Disabled, ParryRule.Decide(C(speed: 5f, counter: false, disarmsOn: false)).Decision);
+    }
 
     [Fact]
     public void AHeldGuard_IsAnOrdinaryParry()

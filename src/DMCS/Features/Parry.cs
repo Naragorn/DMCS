@@ -72,7 +72,7 @@ namespace DMCS
 
         [ModOption(
             name = ParrySettings.PowerName,
-            tooltip = "Swing hard into the enemy's attack and its weapon flies out of its hand.",
+            tooltip = "Power parry: swing hard into the enemy's attack and its weapon flies out of its hand. Needs All Disarms.",
             category = DmcsCategories.Parry,
             categoryOrder = DmcsCategories.ParryOrder,
             order = 4)]
@@ -80,7 +80,7 @@ namespace DMCS
 
         [ModOption(
             name = ParrySettings.PowerSpeedName,
-            tooltip = "How fast (m/s) your hand must swing into the attack for a power parry.",
+            tooltip = "Power parry: how fast (m/s) your hand must swing into the attack.",
             valueSourceName = nameof(PowerSpeedValues),
             category = DmcsCategories.Parry,
             categoryOrder = DmcsCategories.ParryOrder,
@@ -90,7 +90,7 @@ namespace DMCS
 
         [ModOption(
             name = ParrySettings.PowerChanceName,
-            tooltip = "Chance (percent) that a power parry knocks the weapon away.",
+            tooltip = "Power parry: chance (%) that it knocks the weapon away.",
             valueSourceName = nameof(PowerChanceValues),
             category = DmcsCategories.Parry,
             categoryOrder = DmcsCategories.ParryOrder,
@@ -110,7 +110,7 @@ namespace DMCS
 
         [ModOption(
             name = ParrySettings.DisarmGraceName,
-            tooltip = "Seconds after you parry an enemy in which your hits cannot disarm it, so a light block does not take its weapon by accident.",
+            tooltip = "Hand hit, body hit, blade hit and twist: seconds after you parry an enemy in which they cannot disarm it, so a light block does not take its weapon by accident.",
             valueSourceName = nameof(DisarmGraceValues),
             category = DmcsCategories.Advanced,
             categoryOrder = DmcsCategories.AdvancedOrder,
@@ -257,7 +257,8 @@ namespace DMCS
                 CounterSpeed,
                 PowerSpeed,
                 (float)Dice.NextDouble(),
-                PowerChance / 100f));
+                PowerChance / 100f,
+                DisarmStrike.Toggle.Enabled));
             if (ParryRule.IsQuiet(verdict.Decision))
             {
                 return;

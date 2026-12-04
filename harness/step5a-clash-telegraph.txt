@@ -27,7 +27,7 @@ set-option DMCS "Debug Logging" true
 set-option DMCS "Adrenaline Enabled" false
 set-option DMCS "Charge Stagger Enabled" false
 # Disarm Strike stays on: the NPC's own swings into the standing player's motionless hand once counted as punches
-# and disarmed it (2026-11-17); now they must not (Body Hit Min Hand Speed).
+# and disarmed it (2026-11-17); now they must not (Body Hit Min Speed).
 # A real NPC fights the player for two minutes: without this the player dies after about a minute (seen 2026-11-17)
 player-invincible true
 

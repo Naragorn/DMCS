@@ -288,30 +288,68 @@ public class ModOptionMetadataTests
         Assert.Equal(
             new[]
             {
-                (DmcsCategories.DisarmStrike + " Enabled", "System.Boolean", "ArrowList"),
+                (DisarmStrikeSettings.AllDisarmsName, "System.Boolean", "ArrowList"),
                 (DisarmStrikeSettings.RequireStaggerName, "System.Boolean", "ArrowList"),
-                (DisarmStrikeSettings.IncludeForearmName, "System.Boolean", "ArrowList"),
-                (DisarmStrikeSettings.DropBothHandsName, "System.Boolean", "ArrowList"),
-                (DisarmStrikeSettings.ChanceName, "System.Int32", "Slider"),
-                (DisarmStrikeSettings.ShockChanceName, "System.Int32", "Slider"),
-                (DisarmStrikeSettings.BackOffChanceName, "System.Int32", "Slider"),
-                (DisarmStrikeSettings.CowerChanceName, "System.Int32", "Slider"),
+                (DisarmStrikeSettings.ShieldsName, "System.Boolean", "ArrowList"),
                 (DisarmStrikeSettings.StayDisarmedName, "System.Boolean", "ArrowList"),
+                (DisarmStrikeSettings.DropBothHandsName, "System.Boolean", "ArrowList"),
+                (DisarmStrikeSettings.HandHitName, "System.Boolean", "ArrowList"),
+                (DisarmStrikeSettings.ChanceName, "System.Int32", "Slider"),
+                (DisarmStrikeSettings.IncludeForearmName, "System.Boolean", "ArrowList"),
                 (DisarmStrikeSettings.BodyHitDropName, "System.Boolean", "ArrowList"),
                 (DisarmStrikeSettings.BodyHitDropChanceName, "System.Int32", "Slider"),
                 (DisarmStrikeSettings.DropChancePerExtraHitName, "System.Int32", "Slider"),
                 (DisarmStrikeSettings.LoosenedSparkName, "System.Boolean", "ArrowList"),
                 (DisarmStrikeSettings.LoosenedHapticsName, "System.Boolean", "ArrowList"),
-                (DisarmStrikeSettings.ShieldsName, "System.Boolean", "ArrowList"),
                 (BladeHitSettings.EnabledName, "System.Boolean", "ArrowList"),
                 (BladeHitSettings.ChanceName, "System.Single", "Slider"),
                 (BladeHitSettings.MinSpeedName, "System.Single", "Slider"),
                 (TwistSettings.EnabledName, "System.Boolean", "ArrowList"),
                 (TwistSettings.ChanceName, "System.Single", "Slider"),
                 (TwistSettings.MinRollSpeedName, "System.Single", "Slider"),
+                (DisarmStrikeSettings.ShockChanceName, "System.Int32", "Slider"),
+                (DisarmStrikeSettings.BackOffChanceName, "System.Int32", "Slider"),
+                (DisarmStrikeSettings.CowerChanceName, "System.Int32", "Slider"),
             },
             group.Select(o => (o.Name, o.DataType, o.InteractionType)));
         Assert.All(group, o => Assert.True(o.SaveValue, o.Name + " must be saved"));
+    }
+
+    [Fact]
+    public void DisarmStrike_MasterSwitch_IsCalledAllDisarms_AndShowsThatName()
+    {
+        // Not the game's shared "Enabled" text: the row is the master switch of every disarm path and must read "All Disarms".
+        var group = Options.Value.Where(o => o.Category == DmcsCategories.DisarmStrike).OrderBy(o => o.Order).ToList();
+
+        Assert.Equal(DisarmStrikeSettings.AllDisarmsName, group[0].Name);
+        Assert.Null(group[0].NameLocalizationId);
+        Assert.Equal("System.Boolean", group[0].DataType);
+        Assert.Contains("hand hit", group[0].Tooltip);
+        Assert.Contains("clash", group[0].Tooltip);
+    }
+
+    [Fact]
+    public void DisarmRows_NamePathWords_NotTheOldAmbiguousNames()
+    {
+        var all = Options.Value.Select(o => o.Name).ToHashSet();
+        foreach (var old in new[]
+        {
+            "Disarm Strike Enabled", "Disarm Requires Stagger", "Disarm Strike Needs Skill", "Parry Disarm Grace", "Disarm Drops Both Hands",
+            "Disarm Fling Force", "Disarm Chance", "Disarm Include Forearm", "Body Hit Drop", "Body Hit Drop Chance", "Drop Chance Per Extra Hit",
+            "Body Hit Drop Chance Female", "Body Hit Drop Chance Smaller", "Body Hit Min Hand Speed", "Twist Disarm Chance",
+        })
+        {
+            Assert.DoesNotContain(old, all);
+        }
+        foreach (var name in new[]
+        {
+            "All Disarms", "Disarm Only When Staggered", "Disarm Needs Skill", "Disarm Grace After Parry", "Drop Both Hands", "Drop Fling Force",
+            "Hand Hit Disarm", "Hand Hit Chance", "Hand Hit Counts Forearm", "Body Hit Disarm", "Body Hit Chance", "Body Hit Chance Per Extra Hit",
+            "Body Hit Chance Female", "Body Hit Chance Smaller", "Body Hit Min Speed", "Twist Chance",
+        })
+        {
+            Assert.Contains(name, all);
+        }
     }
 
     [Fact]
@@ -440,7 +478,6 @@ public class ModOptionMetadataTests
     }
 
     [Theory]
-    [InlineData(DmcsCategories.DisarmStrike)]
     [InlineData(DmcsCategories.ChargeStagger)]
     [InlineData(DmcsCategories.Adrenaline)]
     [InlineData(DmcsCategories.Parry)]

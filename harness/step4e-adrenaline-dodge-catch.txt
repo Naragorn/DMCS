@@ -15,7 +15,7 @@ expect-option DMCS "Dodge Min Speed" 2
 expect-option DMCS "Adrenaline Per Catch" 10
 expect-option DMCS "Catch Max Air Time" 3
 set-option DMCS "Debug Logging" true
-set-option DMCS "Body Hit Drop" false
+set-option DMCS "Body Hit Disarm" false
 # Running into the NPCs would charge-stagger them and fill the meter (window open = no more gains)
 set-option DMCS "Charge Stagger Enabled" false
 

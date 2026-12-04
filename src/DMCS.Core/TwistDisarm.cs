@@ -10,7 +10,7 @@ namespace DMCS.Core
         public const float BindMaxSeconds = 3f;
 
         public const string EnabledName = "Twist Disarm";
-        public const string ChanceName = "Twist Disarm Chance";
+        public const string ChanceName = "Twist Chance";
         public const string MinRollSpeedName = "Twist Min Roll Speed";
 
         /// <summary>Spec: default on. Only against a staggered enemy while Disarm Requires Stagger is on (user 2026-11-20, as Dark Messiah).</summary>

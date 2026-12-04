@@ -19,7 +19,7 @@ namespace DMCS.Core
     /// </summary>
     public static class PlayerStrikeRule
     {
-        public const string MinHandSpeedName = "Body Hit Min Hand Speed";
+        public const string MinHandSpeedName = "Body Hit Min Speed";
 
         /// <summary>m/s the controller of the hitting hand must have reached shortly before the contact; 0 = every contact (a guess, headset).</summary>
         public static readonly SliderSpec MinHandSpeed = new SliderSpec(MinHandSpeedName, 0f, 5f, 0.25f, 1.5f);

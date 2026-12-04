@@ -5,8 +5,11 @@ namespace DMCS.Core
     /// <summary>One feature's skill in the game's skill tree.</summary>
     public sealed class DmcsSkill
     {
-        public DmcsSkill(string feature, string id, int tier, string icon, string displayName, string description)
+        private readonly string _optionName;
+
+        public DmcsSkill(string feature, string id, int tier, string icon, string displayName, string description, string optionName = null)
         {
+            _optionName = optionName;
             Feature = feature;
             Id = id;
             Tier = tier;
@@ -32,7 +35,7 @@ namespace DMCS.Core
         public string Description { get; }
 
         /// <summary>The Mod Menu toggle that makes the feature need this skill.</summary>
-        public string OptionName => Feature + " Needs Skill";
+        public string OptionName => _optionName ?? Feature + " Needs Skill";
     }
 
     /// <summary>
@@ -60,7 +63,8 @@ namespace DMCS.Core
                 "When an enemy's blade flashes in a big swing, block right where it flashes: the blades lock and you push against it, or in Simple mode its sword flies away."),
             new DmcsSkill(
                 DmcsCategories.DisarmStrike, "DMCS_DisarmStrike", 1, Icons + "WeaponTheft]", "Disarm Strike",
-                "Hit a staggered enemy's hand, or twist your blade against its weapon, and it drops its weapon."),
+                "Hit a staggered enemy's hand, or twist your blade against its weapon, and it drops its weapon.",
+                DisarmStrikeSettings.NeedsSkillName),
             new DmcsSkill(
                 DmcsCategories.ChargeStagger, "DMCS_ChargeStagger", 0, Icons + "Juggernaut]", "Charge Stagger",
                 "Hit an enemy while sprinting and it staggers. A second charge hit knocks it down."),

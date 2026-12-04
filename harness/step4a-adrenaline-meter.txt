@@ -30,7 +30,7 @@ expect-option DMCS "Adrenaline Per Disarm" 15
 set-option DMCS "Debug Logging" true
 # Decay off for cases 1 to 3, so the meter's numbers are exact; case 4 turns it on.
 set-option DMCS "Adrenaline Decay" false
-set-option DMCS "Body Hit Drop" false
+set-option DMCS "Body Hit Disarm" false
 set-option DMCS "Disarmed Shock Chance" 100
 set-option DMCS "Disarmed Back Off Chance" 0
 set-option DMCS "Disarmed Cower Chance" 0

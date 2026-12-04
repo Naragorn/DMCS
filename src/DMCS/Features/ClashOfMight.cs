@@ -169,7 +169,7 @@ namespace DMCS
         [ModOptionSlider]
         public static float ContactGrace { get; set; } = ClashBindSettings.ContactGrace.Default;
 
-        [ModOption(name = ClashFightSettings.WinDisarmsName, tooltip = "Forcing his blade open (Clash Lever Angle) knocks his sword away too. Off: he staggers or kneels. Winding it out always disarms; pressing it against his forearm always staggers him.", category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 35)]
+        [ModOption(name = ClashFightSettings.WinDisarmsName, tooltip = "Clash: forcing his blade open (Clash Lever Angle) knocks his sword away too. Off: he staggers or kneels. Winding it out always disarms; pressing it against his forearm always staggers him. Needs All Disarms.", category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 35)]
         public static bool WinDisarms { get; set; } = ClashFightSettings.DefaultWinDisarms;
 
         [ModOption(name = ClashFightSettings.WinKneelChanceName, tooltip = "Chance (percent) that a beaten enemy goes down on its knees and you can execute it. Otherwise it staggers.", valueSourceName = nameof(WinKneelChanceValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 36)]
@@ -890,6 +890,11 @@ namespace DMCS
                 }
                 if (!ClashModes.Locks(Mode))
                 {
+                    if (!DisarmStrike.Toggle.Enabled)
+                    {
+                        Dmcs.Log.Debug(Channel, "you blocked " + flash.NpcName + "'s swing at the star (" + detail + "): no clash disarm, All Disarms is off, an ordinary parry");
+                        return;
+                    }
                     SimpleDisarm(id, flash, hit, detail);
                     return;
                 }
@@ -911,7 +916,7 @@ namespace DMCS
             var npc = flash.Npc;
             var away = AwayFromPlayer(npc);
             Spark(hit.contactPoint);
-            var disarmed = DisarmStrike.DisarmAlong(npc, flash.Hand, away, "clash at the star", hit);
+            var disarmed = DisarmStrike.DisarmAlong(npc, flash.Hand, away, "clash, at the star", hit);
             PlayDarkMessiahDisarm(disarmed);
             Telegraph.Ended(id);
             RemoveFlash(id);
@@ -1354,8 +1359,8 @@ namespace DMCS
             var away = AwayFromPlayer(npc);
             string outcome;
             // A disarmed enemy gets the disarm reaction, not a stagger on top (a stagger push would end the game's cowering at once).
-            var disarm = wound || (how == ClashBindStep.Levered && WinDisarms);
-            var disarmed = disarm && DisarmStrike.DisarmAlong(npc, hand, fling, wound ? "wound out in a clash" : "won clash");
+            var disarm = DisarmStrikeSettings.ClashWinDisarms(DisarmStrike.Toggle.Enabled, wound, how == ClashBindStep.Levered, WinDisarms);
+            var disarmed = disarm && DisarmStrike.DisarmAlong(npc, hand, fling, wound ? "clash, wound out" : "clash, forced open");
             PlayDarkMessiahDisarm(disarmed);
             if (disarmed)
             {

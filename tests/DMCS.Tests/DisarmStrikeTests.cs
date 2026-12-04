@@ -17,8 +17,39 @@ public class DisarmRuleTests
         bool staggered = true,
         bool holdsSomething = true,
         float roll = 0f,
-        float chance = 1f) =>
-        new DisarmHit(enabled, finalPhase, source, targetIsPlayer, targetKilled, part, includeForearm, requireStagger, staggered, holdsSomething, roll, chance);
+        float chance = 1f,
+        bool handHitOn = true) =>
+        new DisarmHit(enabled, finalPhase, source, targetIsPlayer, targetKilled, part, includeForearm, requireStagger, staggered, holdsSomething, roll, chance, false, handHitOn);
+
+    [Theory]
+    [InlineData(HitPart.LeftHand)]
+    [InlineData(HitPart.RightHand)]
+    [InlineData(HitPart.RightArm)]
+    public void HandHitDisarmOff_NeverDisarms_AHandHit(HitPart part)
+    {
+        Assert.Equal(DisarmDecision.HandHitOff, DisarmRule.Decide(Hit(part: part, includeForearm: true, handHitOn: false)));
+    }
+
+    [Fact]
+    public void HandHitDisarmOff_DoesNotChangeTheOtherRefusals()
+    {
+        Assert.Equal(DisarmDecision.Disabled, DisarmRule.Decide(Hit(enabled: false, handHitOn: false)));
+        Assert.Equal(DisarmDecision.WrongPart, DisarmRule.Decide(Hit(part: HitPart.Other, handHitOn: false)));
+        Assert.Equal(DisarmDecision.NotByPlayer, DisarmRule.Decide(Hit(source: HitSource.NotPlayer, handHitOn: false)));
+        Assert.False(DisarmRule.IsQuiet(DisarmDecision.HandHitOff));
+    }
+
+    [Theory]
+    [InlineData(true, true, false, false, true)]
+    [InlineData(true, false, true, true, true)]
+    [InlineData(true, false, true, false, false)]
+    [InlineData(true, false, false, true, false)]
+    [InlineData(false, true, false, false, false)]
+    [InlineData(false, false, true, true, false)]
+    public void ClashWinDisarms_NeedsAllDisarms_AndTheClashRule(bool all, bool wound, bool levered, bool winDisarms, bool expected)
+    {
+        Assert.Equal(expected, DisarmStrikeSettings.ClashWinDisarms(all, wound, levered, winDisarms));
+    }
 
     [Theory]
     [InlineData(HitSource.HeldWeapon)]

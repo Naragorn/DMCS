@@ -6,10 +6,15 @@ namespace DMCS.Core
     /// <summary>Disarm Strike's Mod Menu names, ranges and defaults (single source of truth).</summary>
     public static class DisarmStrikeSettings
     {
-        public const string RequireStaggerName = "Disarm Requires Stagger";
-        public const string IncludeForearmName = "Disarm Include Forearm";
-        public const string DropBothHandsName = "Disarm Drops Both Hands";
-        public const string ChanceName = "Disarm Chance";
+        // Naming (Nadi 2026-12-04): one prefix per disarm path (Hand Hit, Body Hit, Blade Hit, Twist, Power Parry, Clash);
+        // the rows every path shares have no path word. The game saves values by name, so renamed rows start from the default.
+        public const string AllDisarmsName = "All Disarms";
+        public const string NeedsSkillName = "Disarm Needs Skill";
+        public const string RequireStaggerName = "Disarm Only When Staggered";
+        public const string HandHitName = "Hand Hit Disarm";
+        public const string IncludeForearmName = "Hand Hit Counts Forearm";
+        public const string DropBothHandsName = "Drop Both Hands";
+        public const string ChanceName = "Hand Hit Chance";
         public const string StayDisarmedName = "Disarm Stays Permanent";
         public const string ShockChanceName = "Disarmed Shock Chance";
         public const string ShockTimeName = "Disarmed Shock Time";
@@ -18,6 +23,7 @@ namespace DMCS.Core
         public const string CowerChanceName = "Disarmed Cower Chance";
         public const string CowerTimeName = "Disarmed Cower Time";
 
+        public const bool DefaultHandHit = true;
         public const bool DefaultRequireStagger = true;
         public const bool DefaultIncludeForearm = false;
         public const bool DefaultDropBothHands = true;
@@ -36,13 +42,13 @@ namespace DMCS.Core
         public static readonly SliderSpec BackOffTime = new SliderSpec(BackOffTimeName, 1f, 15f, 1f, 2f);
         public static readonly SliderSpec CowerTime = new SliderSpec(CowerTimeName, 1f, 15f, 1f, 5f);
 
-        public const string BodyHitDropName = "Body Hit Drop";
-        public const string BodyHitDropChanceName = "Body Hit Drop Chance";
-        public const string DropChancePerExtraHitName = "Drop Chance Per Extra Hit";
+        public const string BodyHitDropName = "Body Hit Disarm";
+        public const string BodyHitDropChanceName = "Body Hit Chance";
+        public const string DropChancePerExtraHitName = "Body Hit Chance Per Extra Hit";
         public const string LoosenedSparkName = "Loosened Grip Spark";
         public const string LoosenedHapticsName = "Loosened Grip Haptics";
         public const string ShieldsName = "Shields Can Be Disarmed";
-        public const string FlingForceName = "Disarm Fling Force";
+        public const string FlingForceName = "Drop Fling Force";
 
         public const bool DefaultBodyHitDrop = true;
         public const int DefaultBodyHitDropChance = 25;
@@ -51,8 +57,8 @@ namespace DMCS.Core
         public const bool DefaultLoosenedHaptics = true;
         public const bool DefaultShieldsCanBeDisarmed = false;
 
-        public const string FemaleChanceName = "Body Hit Drop Chance Female";
-        public const string SmallerChanceName = "Body Hit Drop Chance Smaller";
+        public const string FemaleChanceName = "Body Hit Chance Female";
+        public const string SmallerChanceName = "Body Hit Chance Smaller";
         public const string SmallerMarginName = "Smaller By";
 
         /// <summary>Same as the base chance, so the type chances change nothing until set.</summary>
@@ -75,6 +81,15 @@ namespace DMCS.Core
         /// Not yet seen: that it never draws or picks up a weapon (DMCS also releases any grab while disarmed).
         /// </summary>
         public const string PassiveBrainId = "HumanDummy";
+
+        /// <summary>
+        /// Whether a won clash knocks the enemy's sword away: "All Disarms" must be on; winding the sword out always disarms,
+        /// forcing the blade open only with "Clash Win Disarms".
+        /// </summary>
+        public static bool ClashWinDisarms(bool allDisarms, bool woundOut, bool levered, bool winDisarmsOn)
+        {
+            return allDisarms && (woundOut || (levered && winDisarmsOn));
+        }
 
         public static int[] ChanceValues() => Enumerable.Range(0, 21).Select(i => i * 5).ToArray();
 

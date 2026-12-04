@@ -9,7 +9,7 @@ set-option DMCS "Debug Logging" true
 set-option DMCS "Adrenaline Enabled" false
 set-option DMCS "Charge Stagger Enabled" false
 set-option DMCS "Clash of Might Mode" Off
-set-option DMCS "Body Hit Drop" false
+set-option DMCS "Body Hit Disarm" false
 set-option DMCS "Disarmed Shock Chance" 100
 set-option DMCS "Disarmed Back Off Chance" 0
 set-option DMCS "Disarmed Cower Chance" 0

@@ -240,29 +240,32 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 
 **Disarm Strike**
 
+Every disarm path has its own prefix: Hand Hit, Body Hit, Blade Hit, Twist. The two shared rows at the top and the rows marked "any disarm" work for every path, including Power Parry (in the Parry group) and Clash of Might's Clash Win Disarms.
+
 | Option | Default | Range | What it does |
 |---|---|---|---|
-| Enabled | on | | Hand hits on staggered enemies disarm them |
-| Disarm Requires Stagger | on | | Off: any hand hit can disarm |
-| Disarm Include Forearm | off | | Forearm hits count as hand hits |
-| Disarm Drops Both Hands | on | | Off: only the hit hand lets go |
-| Disarm Chance | 100 % | 0–100 % | Chance that a hand hit disarms |
-| Disarmed Shock Chance | 50 | 0–100 | How often a disarmed enemy freezes in shock, against the other two reactions |
-| Disarmed Back Off Chance | 50 | 0–100 | How often it backs away from you |
-| Disarmed Cower Chance | 50 | 0–100 | How often it cowers in fear (a hit ends it) |
-| Disarm Stays Permanent | off | | A disarmed enemy never re-arms and stands still after its reaction |
-| Body Hit Drop | on | | Body hits on staggered enemies can disarm too |
-| Body Hit Drop Chance | 25 % | 0–100 % | Chance of the first body hit in a stagger |
-| Drop Chance Per Extra Hit | 25 % | 0–100 % | Added for each further body hit |
+| All Disarms | on | | Master switch: off, nobody drops a weapon, by any path (hand hit, body hit, blade hit, twist, power parry, clash) |
+| Disarm Only When Staggered | on | | Hand hit, body hit, blade hit and twist need a staggered enemy. Off: any enemy. Power parry and clash never need one |
+| Shields Can Be Disarmed | off | | Any disarm: shields can be knocked away too |
+| Disarm Stays Permanent | off | | Any disarm: the enemy never re-arms and stands still after its reaction |
+| Drop Both Hands | on | | Hand hit and body hit: the enemy drops everything. Off: only the hit hand lets go |
+| Hand Hit Disarm | on | | Hitting a staggered enemy's hand disarms it. Off: a hand hit never disarms |
+| Hand Hit Chance | 100 % | 0–100 % | Chance that a hand hit disarms |
+| Hand Hit Counts Forearm | off | | Forearm hits count as hand hits |
+| Body Hit Disarm | on | | Body hits on staggered enemies can disarm too |
+| Body Hit Chance | 25 % | 0–100 % | Chance of the first body hit in a stagger |
+| Body Hit Chance Per Extra Hit | 25 % | 0–100 % | Added for each further body hit |
 | Loosened Grip Spark | on | | Sparks when a body hit does not disarm |
 | Loosened Grip Haptics | on | | Pulse in your hand when a body hit does not disarm |
-| Shields Can Be Disarmed | off | | Shields can be knocked away too |
-| Blade Hit Disarm | on | | A hard hit on a staggered enemy's weapon knocks it out (with *Disarm Requires Stagger* off: any enemy) |
+| Blade Hit Disarm | on | | A hard hit on a staggered enemy's weapon knocks it out |
 | Blade Hit Chance | 100 % | 0–100 % | Chance a hard enough hit disarms |
 | Blade Hit Min Speed | 3 m/s | 1–10 m/s | How hard your blade must hit his. A softer touch is a bind: only a twist breaks it |
-| Twist Disarm | on | | A wrist twist while your blade rests on a staggered enemy's weapon knocks it out (with *Disarm Requires Stagger* off: any enemy) |
-| Twist Disarm Chance | 100 % | 0–100 % | Chance a fast enough twist disarms |
+| Twist Disarm | on | | A wrist twist while your blade rests on a staggered enemy's weapon knocks it out |
+| Twist Chance | 100 % | 0–100 % | Chance a fast enough twist disarms |
 | Twist Min Roll Speed | 400°/s | 100–1500°/s | How fast you must twist your wrist while your blade rests on his |
+| Disarmed Shock Chance | 50 | 0–100 | After a disarm: how often the enemy freezes in shock, against the other two reactions |
+| Disarmed Back Off Chance | 50 | 0–100 | How often it backs away from you |
+| Disarmed Cower Chance | 50 | 0–100 | How often it cowers in fear (a hit ends it) |
 
 
 **Charge Stagger**
@@ -330,7 +333,7 @@ Picking a DMCS vignette style sets *Streaks*, *Streak Length* and *Hue* (in Adva
 | Enabled | on | | Counter Parry and Power Parry |
 | Counter Parry | on | | A guard brought up just in time staggers the enemy |
 | Counter Guard Speed | 1 m/s | 0.25–4 m/s | How fast your hand must move just before the parry for a counter |
-| Power Parry | on | | A hard swing into the attack knocks the enemy's weapon away |
+| Power Parry | on | | A hard swing into the attack knocks the enemy's weapon away (needs All Disarms) |
 | Power Parry Min Speed | 5 m/s | 1–10 m/s | How fast your hand must swing for a power parry |
 | Power Parry Chance | 100 % | 0–100 % | Chance a power parry disarms |
 | Power Parry Sound | Sekiro Perfect Deflect | Off, DMCS Deflect, Sekiro, Dark Souls 1–3, Bloodborne, Demon's Souls, Elden Ring | The sound of a power parry. The game sounds come from FSParry Rekindled; without it, DMCS plays its own deflect sound. FSParry's own sound of that parry stays quiet, so you hear one sound |
@@ -356,7 +359,7 @@ Picking a DMCS vignette style sets *Streaks*, *Streak Length* and *Hue* (in Adva
 | Option | Default | What it does |
 |---|---|---|
 | Clash of Might Needs Skill | off | Clash of Might works only once you have bought its skill (Body tree) |
-| Disarm Strike Needs Skill | off | The same for Disarm Strike |
+| Disarm Needs Skill | off | The same for Disarm Strike |
 | Charge Stagger Needs Skill | off | The same for Charge Stagger |
 | Adrenaline Needs Skill | off | The same for Adrenaline |
 | Parry Needs Skill | off | The same for Counter Parry and Power Parry (skill "Counter Parry") |
@@ -368,7 +371,7 @@ Picking a DMCS vignette style sets *Streaks*, *Streak Length* and *Hue* (in Adva
 
 | Option | Default | What it does |
 |---|---|---|
-| Body Hit Min Hand Speed | 1.5 m/s | How fast your real hand must move for a touch of your hand or arm to count as a punch (0 = every touch). Keeps enemies from disarming themselves by running into your hand |
+| Body Hit Min Speed | 1.5 m/s | How fast your real hand must move for a touch of your hand or arm to count as a punch (0 = every touch). Keeps enemies from disarming themselves by running into your hand |
 
 *Clash of Might*
 
@@ -396,9 +399,9 @@ Picking a DMCS vignette style sets *Streaks*, *Streak Length* and *Hue* (in Adva
 | Disarmed Shock Time | 2 s | 1–15 s | How long a disarmed enemy stays frozen in shock |
 | Disarmed Back Off Time | 2 s | 1–15 s | How long a disarmed enemy backs away |
 | Disarmed Cower Time | 5 s | 1–15 s | How long a disarmed enemy cowers. After any reaction it goes to pick up a weapon |
-| Disarm Fling Force | 3 m/s | 0–10 m/s | How far a knocked-out weapon flies (0 = it just drops) |
-| Body Hit Drop Chance Female | 25 % | 0–100 % | First body hit chance for female enemies |
-| Body Hit Drop Chance Smaller | 25 % | 0–100 % | First body hit chance for enemies shorter than you |
+| Drop Fling Force | 3 m/s | 0–10 m/s | How far a knocked-out weapon flies (0 = it just drops) |
+| Body Hit Chance Female | 25 % | 0–100 % | First body hit chance for female enemies |
+| Body Hit Chance Smaller | 25 % | 0–100 % | First body hit chance for enemies shorter than you |
 | Smaller By | 0 cm | 0–50 cm | How much shorter an enemy must be for the chance above |
 
 The highest chance that fits the enemy applies. Base 0 % with a female chance of 25 % means only female enemies drop

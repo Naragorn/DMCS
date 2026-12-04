@@ -50,7 +50,8 @@ public class DmcsSkillsTests
 
         Assert.Equal(id, skill.Id);
         Assert.Equal(tier, skill.Tier);
-        Assert.Equal(feature + " Needs Skill", skill.OptionName);
+        // Disarm Strike's gate is the "Disarm Needs Skill" row (the master switch of every disarm path is "All Disarms").
+        Assert.Equal(feature == DmcsCategories.DisarmStrike ? "Disarm Needs Skill" : feature + " Needs Skill", skill.OptionName);
         Assert.Same(skill, DmcsSkills.ById(id));
     }
 

@@ -98,18 +98,18 @@ Sprint → Charge attack → Stagger → Hit hand → Disarm → (Clash if enemy
 
 ### 2b. Disarm Strike extensions (designed 2026-11-16)
 
-- **Body Hit Drop** (built, default on): a player hit anywhere but the hand (forearm counts as body while `includeForearm` is off) on a staggered NPC makes it drop its weapon(s) with `bodyHitDropChance` (default 25 %). Every further body hit in the same stagger that did not drop adds `dropChancePerExtraHit` (default 25 %), so 25 / 50 / 75 / 100 %. The count starts over with the next stagger.
+- **Body Hit Disarm** (built, default on): a player hit anywhere but the hand (forearm counts as body while `includeForearm` is off) on a staggered NPC makes it drop its weapon(s) with `bodyHitDropChance` (default 25 %). Every further body hit in the same stagger that did not drop adds `dropChancePerExtraHit` (default 25 %), so 25 / 50 / 75 / 100 %. The count starts over with the next stagger.
 - A body hit that does not drop signals the loosening grip: sparks at the held weapon (`loosenedGripSpark`) and a haptic pulse in the hitting hand (`loosenedGripHaptics`).
 - A knocked-out weapon flies off in the hit's direction (`disarmFlingForce`, m/s, 0 = just drops). Applies to hand hits and body hits.
 - Shields stay in the hand (`shieldsCanBeDisarmed`, default off), as the game's own hand-hit disarm keeps them.
 - After every disarm path: the same no-regrab lock as Disarm Strike.
-- Chances per NPC type for Body Hit Drop (built): `femaleChance` (`CreatureData.gender == Female`) and `smallerChance` (NPC shorter than the player by at least `smallerMargin` cm, default 0; `Creature.GetHeight`), both default 25 % = the base chance. The first-hit chance is the highest of base and the fitting type chances; the extra-hit bonus adds to it. Base 0 % + female 25 % = only female NPCs.
+- Chances per NPC type for Body Hit Disarm (built): `femaleChance` (`CreatureData.gender == Female`) and `smallerChance` (NPC shorter than the player by at least `smallerMargin` cm, default 0; `Creature.GetHeight`), both default 25 % = the base chance. The first-hit chance is the highest of base and the fitting type chances; the extra-hit bonus adds to it. Base 0 % + female 25 % = only female NPCs.
 - Dropped: a Threat mod (HuJohner, Nexus 6830) surrender link, as it cannot be tested yet (2026-11-16).
 - The existing hand-hit rule stays: a hit on a staggered NPC's hand disarms (`disarmChance`, default 100 %); forearm only with `includeForearm` (default off).
 - Dropped design: "grab the handle to take the weapon while staggered". The base game already hands a weapon with a short handle (dagger, short sword) to whoever grabs it, staggered or not (`Handle.OnGrab` releases all other holders when `axisLength == 0`; seen in a BasHarness run 2026-11-16). A chance on top would need DMCS to block the game's own grab.
 
 **Twist Disarm, built 2026-11-18** (docs/IMPLEMENTATION.md, step 3c; roll speed default 400°/s is a guess):
-- **Reworked 2026-11-20 (user): only against a staggered enemy, as Dark Messiah's Disarming skill** (a stunned enemy, a power strike at its weapon or hand; GameSpot walkthrough, Steam discussion 2024). Gate: `Disarm Requires Stagger` (shared with the hand hit). Chance default 100 %. The twist stays required (the VR stand-in for the power strike; either direction). Kept apart from Clash of Might: the clash enemy is swinging, the twist enemy staggered; after a won clash with `clashWinDisarms` off the stagger opens a twist window (DM's flow). A slow touch starts no cooldown (bind, then twist counts).
+- **Reworked 2026-11-20 (user): only against a staggered enemy, as Dark Messiah's Disarming skill** (a stunned enemy, a power strike at its weapon or hand; GameSpot walkthrough, Steam discussion 2024). Gate: `Disarm Only When Staggered` (shared with the hand hit). Chance default 100 %. The twist stays required (the VR stand-in for the power strike; either direction). Kept apart from Clash of Might: the clash enemy is swinging, the twist enemy staggered; after a won clash with `clashWinDisarms` off the stagger opens a twist window (DM's flow). A slow touch starts no cooldown (bind, then twist counts).
 - **Twist Disarm** (default on; first built 2026-11-18 with chance 50 % and no stagger): the player's weapon hits the NPC's **weapon** (blade on blade) while the blade rolls around its own long axis (wrist twist) faster than `twistMinRollSpeed` (deg/s). Total angular speed is not used, because every swing rotates around shoulder and elbow. Contact from the player's weapons' own collision events (not `onCreatureAttackParry`, which the game raises only while the NPC defends).
 
 **Not built yet:**
@@ -273,7 +273,7 @@ Sources for Dark Messiah: the game's manual (https://www.mocagh.org/nwc/darkmess
 | Dark Messiah | DMCS |
 |---|---|
 | Charge: sprint + power strike stuns | Charge Stagger (section 3); a second charge hit knocks the enemy down |
-| Disarming (melee level 2): power strike at a stunned enemy's weapon or hand | Disarm Strike hand hit, Body Hit Drop (extra), Twist Disarm on the weapon (section 2) |
+| Disarming (melee level 2): power strike at a stunned enemy's weapon or hand | Disarm Strike hand hit, Body Hit Disarm (extra), Twist Disarm on the weapon (section 2) |
 | Locked blades: both power-strike at once | Clash of Might, Simple or On mode (section 1) |
 | A won locked-blades contest disarms (with Disarming) | `clashWinDisarms` |
 | Adrenaline bar; full: the next power strike is a fatality | Adrenaline meter; a hard hit is the critical: kill, the hit part cut off, slow-motion, battle cry (section 4) |
@@ -421,7 +421,7 @@ enemy.
   swing grows. A setting `perfectBlockChance` (default 100 %) keeps both possible.
 - **Which enemies:** only armed ones (a weapon or shield to block with); per difficulty or enemy type later.
 - **Interplay:** a blocked hit gives no Adrenaline for hits, but a block by the enemy could count as "parried" for
-  Dark Messiah's counter idea; Disarm Strike's hand hit and Body Hit Drop need an enemy whose guard is down anyway
+  Dark Messiah's counter idea; Disarm Strike's hand hit and Body Hit Disarm need an enemy whose guard is down anyway
   (staggered), so they do not conflict.
 
 **Config (proposal):** `perfectBlock` (on/off), `perfectBlockChance`, `minSwingTravel` (m), `minWindUp`, `blockDeflect`

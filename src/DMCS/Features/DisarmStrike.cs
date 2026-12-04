@@ -15,7 +15,7 @@ namespace DMCS
     /// Release: RagdollHand.TryRelease, then EventManager.InvokeDisarm like the game's own hand-hit disarm
     /// (BrainModuleEquipment.OnDamage). While disarmed, any grab is released again (no picking up, no drawing),
     /// and with "Stand Still" the NPC gets the game's passive HumanDummy brain (Brain.Load) until the time ends.
-    /// Body Hit Drop: a player hit anywhere but the hand on a staggered NPC makes it drop its weapon(s) with a chance
+    /// Body Hit Disarm: a player hit anywhere but the hand on a staggered NPC makes it drop its weapon(s) with a chance
     /// that rises with every earlier such hit in the same stagger; a hit that does not drop shows sparks and a pulse.
     /// </summary>
     public static class DisarmStrike
@@ -44,9 +44,8 @@ namespace DMCS
         public static event Action<Item> KnockedAway;
 
         [ModOption(
-            name = DmcsCategories.DisarmStrike + " Enabled",
-            nameLocalizationId = DmcsCategories.EnabledLocalizationId,
-            tooltip = "Hitting a staggered enemy's hand makes them drop their weapon.",
+            name = DisarmStrikeSettings.AllDisarmsName,
+            tooltip = "Master switch for every way to disarm an enemy: hand hit, body hit, blade hit, twist, power parry and clash. Off: nobody drops a weapon.",
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
             order = 0)]
@@ -58,125 +57,133 @@ namespace DMCS
 
         [ModOption(
             name = DisarmStrikeSettings.RequireStaggerName,
-            tooltip = "Only a staggered (or knocked-down) enemy can be disarmed. Off: any hand hit disarms.",
+            tooltip = "Hand hit, body hit, blade hit and twist work only on a staggered (or knocked-down) enemy. Off: they work on any enemy. Power parry and clash do not need a stagger.",
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
             order = 1)]
         public static bool RequireStagger { get; set; } = DisarmStrikeSettings.DefaultRequireStagger;
 
         [ModOption(
-            name = DisarmStrikeSettings.IncludeForearmName,
-            tooltip = "Hits on the forearm disarm too, not only hits on the hand.",
+            name = DisarmStrikeSettings.HandHitName,
+            tooltip = "Hand hit: hitting an enemy's hand makes it drop its weapon. Off: a hit on the hand never disarms.",
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
-            order = 2)]
+            order = 5)]
+        public static bool HandHit { get; set; } = DisarmStrikeSettings.DefaultHandHit;
+
+        [ModOption(
+            name = DisarmStrikeSettings.IncludeForearmName,
+            tooltip = "Hand hit: a hit on the forearm counts as a hand hit too. Off: a forearm hit counts as a body hit.",
+            category = DmcsCategories.DisarmStrike,
+            categoryOrder = DmcsCategories.DisarmStrikeOrder,
+            order = 7)]
         public static bool IncludeForearm { get; set; } = DisarmStrikeSettings.DefaultIncludeForearm;
 
         [ModOption(
             name = DisarmStrikeSettings.DropBothHandsName,
-            tooltip = "The enemy drops everything it holds. Off: only the hit hand lets go.",
+            tooltip = "Hand hit and body hit: the enemy drops everything it holds. Off: only the hit hand lets go.",
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
-            order = 3)]
+            order = 4)]
         public static bool DropBothHands { get; set; } = DisarmStrikeSettings.DefaultDropBothHands;
 
         [ModOption(
             name = DisarmStrikeSettings.ChanceName,
-            tooltip = "Chance (%) that a qualifying hand hit disarms.",
+            tooltip = "Hand hit: chance (%) that a hit on the hand disarms.",
             valueSourceName = nameof(ChanceOptionValues),
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
-            order = 4)]
+            order = 6)]
         [ModOptionSlider]
         public static int Chance { get; set; } = DisarmStrikeSettings.DefaultChancePercent;
 
-        [ModOption(name = DisarmStrikeSettings.ShockChanceName, tooltip = "How often a disarmed enemy freezes in shock, against the other two reactions. 0: never. Afterwards it goes for a weapon.", valueSourceName = nameof(ReactionChanceValues), category = DmcsCategories.DisarmStrike, categoryOrder = DmcsCategories.DisarmStrikeOrder, order = 5)]
+        [ModOption(name = DisarmStrikeSettings.ShockChanceName, tooltip = "After a disarm: how often the enemy freezes in shock, against the other two reactions. 0: never. Afterwards it goes for a weapon.", valueSourceName = nameof(ReactionChanceValues), category = DmcsCategories.DisarmStrike, categoryOrder = DmcsCategories.DisarmStrikeOrder, order = 19)]
         [ModOptionSlider]
         public static int ShockChance { get; set; } = DisarmStrikeSettings.DefaultShockChance;
 
-        [ModOption(name = DisarmStrikeSettings.ShockTimeName, tooltip = "Seconds a shocked enemy stands frozen.", valueSourceName = nameof(ShockTimeValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.DisarmStrikeOrder * 100 + 6)]
+        [ModOption(name = DisarmStrikeSettings.ShockTimeName, tooltip = "After a disarm: seconds the enemy stands frozen in shock.", valueSourceName = nameof(ShockTimeValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.DisarmStrikeOrder * 100 + 6)]
         [ModOptionSlider]
         public static float ShockTime { get; set; } = DisarmStrikeSettings.ShockTime.Default;
 
-        [ModOption(name = DisarmStrikeSettings.BackOffChanceName, tooltip = "How often a disarmed enemy backs away from you, against the other two reactions. 0: never. Afterwards it goes for a weapon.", valueSourceName = nameof(ReactionChanceValues), category = DmcsCategories.DisarmStrike, categoryOrder = DmcsCategories.DisarmStrikeOrder, order = 7)]
+        [ModOption(name = DisarmStrikeSettings.BackOffChanceName, tooltip = "After a disarm: how often the enemy backs away from you, against the other two reactions. 0: never. Afterwards it goes for a weapon.", valueSourceName = nameof(ReactionChanceValues), category = DmcsCategories.DisarmStrike, categoryOrder = DmcsCategories.DisarmStrikeOrder, order = 20)]
         [ModOptionSlider]
         public static int BackOffChance { get; set; } = DisarmStrikeSettings.DefaultBackOffChance;
 
-        [ModOption(name = DisarmStrikeSettings.BackOffTimeName, tooltip = "Seconds a disarmed enemy keeps backing away.", valueSourceName = nameof(BackOffTimeValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.DisarmStrikeOrder * 100 + 8)]
+        [ModOption(name = DisarmStrikeSettings.BackOffTimeName, tooltip = "After a disarm: seconds the enemy keeps backing away.", valueSourceName = nameof(BackOffTimeValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.DisarmStrikeOrder * 100 + 8)]
         [ModOptionSlider]
         public static float BackOffTime { get; set; } = DisarmStrikeSettings.BackOffTime.Default;
 
-        [ModOption(name = DisarmStrikeSettings.CowerChanceName, tooltip = "How often a disarmed enemy cowers in fear, against the other two reactions. 0: never. Hitting it ends the cowering.", valueSourceName = nameof(ReactionChanceValues), category = DmcsCategories.DisarmStrike, categoryOrder = DmcsCategories.DisarmStrikeOrder, order = 9)]
+        [ModOption(name = DisarmStrikeSettings.CowerChanceName, tooltip = "After a disarm: how often the enemy cowers in fear, against the other two reactions. 0: never. Hitting it ends the cowering.", valueSourceName = nameof(ReactionChanceValues), category = DmcsCategories.DisarmStrike, categoryOrder = DmcsCategories.DisarmStrikeOrder, order = 21)]
         [ModOptionSlider]
         public static int CowerChance { get; set; } = DisarmStrikeSettings.DefaultCowerChance;
 
-        [ModOption(name = DisarmStrikeSettings.CowerTimeName, tooltip = "Seconds a disarmed enemy cowers.", valueSourceName = nameof(CowerTimeValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.DisarmStrikeOrder * 100 + 10)]
+        [ModOption(name = DisarmStrikeSettings.CowerTimeName, tooltip = "After a disarm: seconds the enemy cowers.", valueSourceName = nameof(CowerTimeValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.DisarmStrikeOrder * 100 + 10)]
         [ModOptionSlider]
         public static float CowerTime { get; set; } = DisarmStrikeSettings.CowerTime.Default;
 
         [ModOption(
             name = DisarmStrikeSettings.StayDisarmedName,
-            tooltip = "A disarmed enemy never re-arms: after its reaction it just stands there.",
+            tooltip = "Any disarm: the enemy never re-arms. After its reaction it just stands there.",
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
-            order = 11)]
+            order = 3)]
         public static bool StayDisarmed { get; set; } = DisarmStrikeSettings.DefaultStayDisarmed;
 
         [ModOption(
             name = DisarmStrikeSettings.BodyHitDropName,
-            tooltip = "Hitting a staggered enemy anywhere but the hand can make them drop their weapon too.",
+            tooltip = "Body hit: hitting a staggered enemy anywhere but the hand can make it drop its weapon. Off: a body hit never disarms.",
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
-            order = 12)]
+            order = 8)]
         public static bool BodyHitDrop { get; set; } = DisarmStrikeSettings.DefaultBodyHitDrop;
 
         [ModOption(
             name = DisarmStrikeSettings.BodyHitDropChanceName,
-            tooltip = "Chance (%) that the first body hit in a stagger makes the enemy drop their weapon.",
+            tooltip = "Body hit: chance (%) that the first body hit in a stagger disarms.",
             valueSourceName = nameof(ChanceOptionValues),
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
-            order = 13)]
+            order = 9)]
         [ModOptionSlider]
         public static int BodyHitDropChance { get; set; } = DisarmStrikeSettings.DefaultBodyHitDropChance;
 
         [ModOption(
             name = DisarmStrikeSettings.DropChancePerExtraHitName,
-            tooltip = "Each further body hit in the same stagger adds this much (%) to the drop chance.",
+            tooltip = "Body hit: each further body hit in the same stagger adds this much (%) to the chance.",
             valueSourceName = nameof(ChanceOptionValues),
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
-            order = 14)]
+            order = 10)]
         [ModOptionSlider]
         public static int DropChancePerExtraHit { get; set; } = DisarmStrikeSettings.DefaultDropChancePerExtraHit;
 
         [ModOption(
             name = DisarmStrikeSettings.LoosenedSparkName,
-            tooltip = "Sparks at the enemy's weapon when a body hit loosens their grip without making them drop it.",
+            tooltip = "Body hit: sparks at the enemy's weapon when a hit loosens its grip without making it drop the weapon.",
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
-            order = 15)]
+            order = 11)]
         public static bool LoosenedSpark { get; set; } = DisarmStrikeSettings.DefaultLoosenedSpark;
 
         [ModOption(
             name = DisarmStrikeSettings.LoosenedHapticsName,
-            tooltip = "A pulse in the hitting hand when a body hit loosens the enemy's grip without making them drop it.",
+            tooltip = "Body hit: a pulse in your hitting hand when a hit loosens the enemy's grip without making it drop the weapon.",
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
-            order = 16)]
+            order = 12)]
         public static bool LoosenedHaptics { get; set; } = DisarmStrikeSettings.DefaultLoosenedHaptics;
 
         [ModOption(
             name = DisarmStrikeSettings.ShieldsName,
-            tooltip = "Shields can be knocked away too. Off: a hand holding a shield keeps it, as in the base game.",
+            tooltip = "Any disarm: shields can be knocked away too. Off: a hand holding a shield keeps it, as in the base game.",
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
-            order = 17)]
+            order = 2)]
         public static bool ShieldsCanBeDisarmed { get; set; } = DisarmStrikeSettings.DefaultShieldsCanBeDisarmed;
 
         [ModOption(
             name = DisarmStrikeSettings.FlingForceName,
-            tooltip = "How hard a weapon knocked out of the hand flies away in the hit's direction (m/s). 0: it just drops.",
+            tooltip = "Any disarm: how hard a dropped weapon flies away in the direction of the hit (m/s). 0: it just drops.",
             valueSourceName = nameof(FlingForceValues),
             category = DmcsCategories.Advanced,
             categoryOrder = DmcsCategories.AdvancedOrder,
@@ -186,7 +193,7 @@ namespace DMCS
 
         [ModOption(
             name = DisarmStrikeSettings.FemaleChanceName,
-            tooltip = "First body hit drop chance (%) for female enemies. The highest chance that fits the enemy applies.",
+            tooltip = "Body hit: chance (%) of the first hit for female enemies. The highest chance that fits the enemy applies.",
             valueSourceName = nameof(ChanceOptionValues),
             category = DmcsCategories.Advanced,
             categoryOrder = DmcsCategories.AdvancedOrder,
@@ -196,7 +203,7 @@ namespace DMCS
 
         [ModOption(
             name = DisarmStrikeSettings.SmallerChanceName,
-            tooltip = "First body hit drop chance (%) for enemies shorter than you (by at least the margin below). The highest chance that fits the enemy applies.",
+            tooltip = "Body hit: chance (%) of the first hit for enemies shorter than you (by at least Smaller By). The highest chance that fits the enemy applies.",
             valueSourceName = nameof(ChanceOptionValues),
             category = DmcsCategories.Advanced,
             categoryOrder = DmcsCategories.AdvancedOrder,
@@ -206,7 +213,7 @@ namespace DMCS
 
         [ModOption(
             name = DisarmStrikeSettings.SmallerMarginName,
-            tooltip = "Disarm Strike: how much shorter than you (cm) an enemy must be for Body Hit Drop Chance Smaller. 0: any shorter.",
+            tooltip = "Body hit: how much shorter than you (cm) an enemy must be for Body Hit Chance Smaller. 0: any shorter.",
             valueSourceName = nameof(SmallerMarginValues),
             category = DmcsCategories.Advanced,
             categoryOrder = DmcsCategories.AdvancedOrder,
@@ -237,29 +244,29 @@ namespace DMCS
 
         [ModOption(
             name = BladeHitSettings.EnabledName,
-            tooltip = "Hit a staggered enemy's weapon with yours, hard enough, and it drops it. Parry first, then hit his blade.",
+            tooltip = "Blade hit: hit a staggered enemy's weapon with yours, hard enough, and it drops it. Parry first, then hit its blade.",
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
-            order = 22)]
+            order = 13)]
         public static bool BladeHitEnabled { get; set; } = BladeHitSettings.DefaultEnabled;
 
         [ModOption(
             name = BladeHitSettings.ChanceName,
-            tooltip = "Chance (percent) that a hit on a staggered enemy's weapon makes him drop it.",
+            tooltip = "Blade hit: chance (%) that a hit on a staggered enemy's weapon makes it drop it.",
             valueSourceName = nameof(BladeHitChanceValues),
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
-            order = 23)]
+            order = 14)]
         [ModOptionSlider]
         public static float BladeHitChance { get; set; } = BladeHitSettings.Chance.Default;
 
         [ModOption(
             name = BladeHitSettings.MinSpeedName,
-            tooltip = "How hard your blade must hit his to count as a hit. A slower touch is a bind, which only a twist can break.",
+            tooltip = "Blade hit: how hard your blade must hit its weapon to count as a hit. A slower touch is a bind, which only a twist can break.",
             valueSourceName = nameof(BladeHitMinSpeedValues),
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
-            order = 24)]
+            order = 15)]
         [ModOptionSlider]
         public static float BladeHitMinSpeed { get; set; } = BladeHitSettings.MinSpeed.Default;
 
@@ -271,29 +278,29 @@ namespace DMCS
 
         [ModOption(
             name = TwistSettings.EnabledName,
-            tooltip = "Press your blade against a staggered enemy's weapon, then twist your wrist: it drops it. A hard hit does not count, that is Blade Hit Disarm.",
+            tooltip = "Twist: press your blade against a staggered enemy's weapon, then twist your wrist: it drops it. A hard hit does not count, that is Blade Hit Disarm.",
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
-            order = 25)]
+            order = 16)]
         public static bool TwistEnabled { get; set; } = TwistSettings.DefaultEnabled;
 
         [ModOption(
             name = TwistSettings.ChanceName,
-            tooltip = "Chance (percent) that a twist makes a staggered enemy drop his weapon.",
+            tooltip = "Twist: chance (%) that a twist makes a staggered enemy drop its weapon.",
             valueSourceName = nameof(TwistChanceValues),
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
-            order = 26)]
+            order = 17)]
         [ModOptionSlider]
         public static float TwistChance { get; set; } = TwistSettings.Chance.Default;
 
         [ModOption(
             name = TwistSettings.MinRollSpeedName,
-            tooltip = "How fast you must twist your wrist (degrees per second) while your blade rests on his.",
+            tooltip = "Twist: how fast you must twist your wrist while your blade rests on its weapon.",
             valueSourceName = nameof(TwistMinRollSpeedValues),
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
-            order = 27)]
+            order = 18)]
         [ModOptionSlider]
         public static float TwistMinRollSpeed { get; set; } = TwistSettings.MinRollSpeed.Default;
 
@@ -445,7 +452,8 @@ namespace DMCS
                 holds,
                 (float)Dice.NextDouble(),
                 Chance / 100f,
-                Parry.InDisarmGrace(target)));
+                Parry.InDisarmGrace(target),
+                HandHit));
             if (DisarmRule.IsQuiet(decision))
             {
                 return;
@@ -454,7 +462,7 @@ namespace DMCS
             {
                 if (part != HitPart.Other)
                 {
-                    Dmcs.Log.Debug(Channel, "no disarm on " + target.name + ": " + decision + " (" + part + ", staggered " + staggered + ")");
+                    Dmcs.Log.Debug(Channel, "no hand hit disarm on " + target.name + ": " + decision + " (" + part + ", staggered " + staggered + ")");
                 }
                 return;
             }
@@ -468,7 +476,7 @@ namespace DMCS
             {
                 Release(target, target.handRight, hit, dropped, true);
             }
-            MarkDisarmed(target, hands, part.ToString(), dropped);
+            MarkDisarmed(target, hands, "hand hit, " + part, dropped);
         }
 
         /// <summary>
@@ -637,7 +645,7 @@ namespace DMCS
             Dmcs.Log.Debug(Channel, creature.name + " is done with its reaction (" + Describe(r.Kind) + ")");
         }
 
-        /// <summary>Body Hit Drop: a body hit on a staggered NPC drops its weapons with a chance that rises per earlier hit.</summary>
+        /// <summary>Body Hit Disarm: a body hit on a staggered NPC drops its weapons with a chance that rises per earlier hit.</summary>
         private static void HandleBodyHit(Creature target, CollisionInstance hit, HitSource source, HitPart part, bool staggered)
         {
             var id = target.GetInstanceID();
@@ -680,7 +688,7 @@ namespace DMCS
                     BodyHitCreatures[id] = target;
                     signal = Signal(target, hit);
                 }
-                Dmcs.Log.Debug(Channel, "body hit on " + target.name + " (" + where + "): " + result.Decision
+                Dmcs.Log.Debug(Channel, "no body hit disarm on " + target.name + " (" + where + "): " + result.Decision
                     + (result.Decision == BodyHitDecision.ChanceFailed ? " at " + Percent(result.Chance) + ", hit " + (earlier + 1) + " in this stagger" : string.Empty)
                     + signal);
                 return;
@@ -696,7 +704,7 @@ namespace DMCS
             {
                 Release(target, target.handRight, hit, dropped, true);
             }
-            MarkDisarmed(target, hands, "body hit " + where + ", " + Percent(result.Chance) + ", hit " + (earlier + 1) + " in this stagger", dropped);
+            MarkDisarmed(target, hands, "body hit, " + where + ", " + Percent(result.Chance) + ", hit " + (earlier + 1) + " in this stagger", dropped);
         }
 
         /// <summary>The grip loosened but held: sparks at the held weapons and a pulse in the hitting hand, as set.</summary>

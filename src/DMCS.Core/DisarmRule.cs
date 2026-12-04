@@ -28,6 +28,9 @@ namespace DMCS.Core
         NotStaggered,
         NothingHeld,
         ChanceFailed,
+
+        /// <summary>"Hand Hit Disarm" is off: a hand hit never disarms.</summary>
+        HandHitOff,
     }
 
     /// <summary>The facts and settings that decide one hit (plain values, read from the game by the caller).</summary>
@@ -36,8 +39,9 @@ namespace DMCS.Core
         public DisarmHit(
             bool enabled, bool finalPhase, HitSource source, bool targetIsPlayer, bool targetKilled, HitPart part,
             bool includeForearm, bool requireStagger, bool staggered, bool holdsSomething, float roll, float chance,
-            bool inParryGrace = false)
+            bool inParryGrace = false, bool handHitOn = true)
         {
+            HandHitOn = handHitOn;
             InParryGrace = inParryGrace;
             Enabled = enabled;
             FinalPhase = finalPhase;
@@ -54,6 +58,10 @@ namespace DMCS.Core
         }
 
         public bool Enabled { get; }
+
+        /// <summary>"Hand Hit Disarm": the hand path's own switch (All Disarms is <see cref="Enabled"/>).</summary>
+        public bool HandHitOn { get; }
+
         public bool FinalPhase { get; }
         public HitSource Source { get; }
         public bool TargetIsPlayer { get; }
@@ -102,6 +110,10 @@ namespace DMCS.Core
             if (!IsDisarmPart(hit.Part, hit.IncludeForearm))
             {
                 return DisarmDecision.WrongPart;
+            }
+            if (!hit.HandHitOn)
+            {
+                return DisarmDecision.HandHitOff;
             }
             if (hit.InParryGrace)
             {

@@ -1,4 +1,4 @@
-# Step 6b: Parry Disarm Grace (built 2026-12-02; user: a light block took the enemy's weapon at once). Every player
+# Step 6b: Disarm Grace After Parry (built 2026-12-02; user: a light block took the enemy's weapon at once). Every player
 # parry of an enemy starts a short window in which no hand hit and no body hit disarms it; a strike later in the same
 # stagger still does. player-parry returns 0.8 s after the block event (the controller glides back), so the default
 # 0.5 s is over before the next step can hit: the cases run with the grace at 1.5 s and at 0. The twist's refusal
@@ -8,15 +8,15 @@ wait-level
 # headset pace (BasHarness's own frame limiter)
 frame-rate 90
 press DMCS "Reset To Defaults"
-option-exists DMCS "Parry Disarm Grace" category=Advanced type=Single interaction=Slider save=true
-expect-option DMCS "Parry Disarm Grace" 0.5
+option-exists DMCS "Disarm Grace After Parry" category=Advanced type=Single interaction=Slider save=true
+expect-option DMCS "Disarm Grace After Parry" 0.5
 set-option DMCS "Debug Logging" true
 set-option DMCS "Charge Stagger Enabled" false
 set-option DMCS "Adrenaline Enabled" false
 set-option DMCS "Clash of Might Mode" Off
 # The counter's stagger outlasts every case: the hits below meet a staggered enemy, in the grace and after it.
 set-option DMCS "Counter Stagger Duration" 4
-set-option DMCS "Body Hit Drop Chance" 100
+set-option DMCS "Body Hit Chance" 100
 player-invincible true
 spawn-npc HumanMale distance=1.5 angle=0 brain=HumanDummy
 npc-grab SwordShortCommon
@@ -24,7 +24,7 @@ player-grab SwordShortCommon
 wait 1
 
 # 1. Grace 1.5 s: a counter parry, then a hand hit and a body hit at once (0.8 s after the block): both refused
-set-option DMCS "Parry Disarm Grace" 1.5
+set-option DMCS "Disarm Grace After Parry" 1.5
 mark
 player-parry swing=1.5
 expect-log counter parry on HumanMale
@@ -49,7 +49,7 @@ expect-npc holding false within=0.5
 turn-player 70
 spawn-npc HumanMale distance=1.5 angle=0 brain=HumanDummy
 npc-grab SwordShortCommon
-set-option DMCS "Parry Disarm Grace" 0
+set-option DMCS "Disarm Grace After Parry" 0
 wait 1
 mark
 player-parry swing=1.5
