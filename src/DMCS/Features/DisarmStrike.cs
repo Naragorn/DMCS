@@ -47,7 +47,7 @@ namespace DMCS
 
         [ModOption(
             name = DisarmStrikeSettings.AllDisarmsName,
-            tooltip = "Master switch for every way to disarm an enemy: hand hit, body hit, blade hit, twist, power parry and clash. Off: nobody drops a weapon.",
+            tooltip = "Master switch for every way to disarm an enemy: hand hit, body hit, blade hit, twist, swing end, power parry and clash. Off: nobody drops a weapon.",
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
             order = 0)]
@@ -109,7 +109,7 @@ namespace DMCS
         [ModOptionSlider]
         public static int Chance { get; set; } = DisarmStrikeSettings.DefaultChancePercent;
 
-        [ModOption(name = DisarmStrikeSettings.ShockChanceName, tooltip = "After a disarm: how often the enemy freezes in shock, against the other two reactions. 0: never. Afterwards it goes for a weapon.", valueSourceName = nameof(ReactionChanceValues), category = DmcsCategories.DisarmStrike, categoryOrder = DmcsCategories.DisarmStrikeOrder, order = 22)]
+        [ModOption(name = DisarmStrikeSettings.ShockChanceName, tooltip = "After a disarm: how often the enemy freezes in shock, against the other two reactions. 0: never. Afterwards it goes for a weapon.", valueSourceName = nameof(ReactionChanceValues), category = DmcsCategories.DisarmStrike, categoryOrder = DmcsCategories.DisarmStrikeOrder, order = 24)]
         [ModOptionSlider]
         public static int ShockChance { get; set; } = DisarmStrikeSettings.DefaultShockChance;
 
@@ -117,7 +117,7 @@ namespace DMCS
         [ModOptionSlider]
         public static float ShockTime { get; set; } = DisarmStrikeSettings.ShockTime.Default;
 
-        [ModOption(name = DisarmStrikeSettings.BackOffChanceName, tooltip = "After a disarm: how often the enemy backs away from you, against the other two reactions. 0: never. Afterwards it goes for a weapon.", valueSourceName = nameof(ReactionChanceValues), category = DmcsCategories.DisarmStrike, categoryOrder = DmcsCategories.DisarmStrikeOrder, order = 23)]
+        [ModOption(name = DisarmStrikeSettings.BackOffChanceName, tooltip = "After a disarm: how often the enemy backs away from you, against the other two reactions. 0: never. Afterwards it goes for a weapon.", valueSourceName = nameof(ReactionChanceValues), category = DmcsCategories.DisarmStrike, categoryOrder = DmcsCategories.DisarmStrikeOrder, order = 25)]
         [ModOptionSlider]
         public static int BackOffChance { get; set; } = DisarmStrikeSettings.DefaultBackOffChance;
 
@@ -125,7 +125,7 @@ namespace DMCS
         [ModOptionSlider]
         public static float BackOffTime { get; set; } = DisarmStrikeSettings.BackOffTime.Default;
 
-        [ModOption(name = DisarmStrikeSettings.CowerChanceName, tooltip = "After a disarm: how often the enemy cowers in fear, against the other two reactions. 0: never. Hitting it ends the cowering.", valueSourceName = nameof(ReactionChanceValues), category = DmcsCategories.DisarmStrike, categoryOrder = DmcsCategories.DisarmStrikeOrder, order = 24)]
+        [ModOption(name = DisarmStrikeSettings.CowerChanceName, tooltip = "After a disarm: how often the enemy cowers in fear, against the other two reactions. 0: never. Hitting it ends the cowering.", valueSourceName = nameof(ReactionChanceValues), category = DmcsCategories.DisarmStrike, categoryOrder = DmcsCategories.DisarmStrikeOrder, order = 26)]
         [ModOptionSlider]
         public static int CowerChance { get; set; } = DisarmStrikeSettings.DefaultCowerChance;
 
@@ -345,6 +345,53 @@ namespace DMCS
         public static ModOptionFloat[] TwistMinRollSpeedValues() =>
             TwistSettings.MinRollSpeed.Values().Select(v => new ModOptionFloat(v.ToString("0", CultureInfo.InvariantCulture) + "°/s", v)).ToArray();
 
+        [ModOption(
+            name = SwingEndSettings.EnabledName,
+            tooltip = "Swing end: when an enemy finishes a big swing and still holds it, hit its weapon hard and it flies out of its hand.",
+            category = DmcsCategories.DisarmStrike,
+            categoryOrder = DmcsCategories.DisarmStrikeOrder,
+            order = 22)]
+        public static bool SwingEndEnabled { get; set; } = SwingEndSettings.DefaultEnabled;
+
+        [ModOption(
+            name = SwingEndSettings.MinSpeedName,
+            tooltip = "Swing end: how hard your blade must hit its weapon.",
+            valueSourceName = nameof(SwingEndMinSpeedValues),
+            category = DmcsCategories.DisarmStrike,
+            categoryOrder = DmcsCategories.DisarmStrikeOrder,
+            order = 23)]
+        [ModOptionSlider]
+        public static float SwingEndMinSpeed { get; set; } = SwingEndSettings.MinSpeed.Default;
+
+        [ModOption(
+            name = SwingEndSettings.HoldName,
+            tooltip = "Swing end: seconds after a big swing in which the enemy still holds its end and can be disarmed.",
+            valueSourceName = nameof(SwingEndHoldValues),
+            category = DmcsCategories.Advanced,
+            categoryOrder = DmcsCategories.AdvancedOrder,
+            order = DmcsCategories.DisarmStrikeOrder * 100 + 22)]
+        [ModOptionSlider]
+        public static float SwingEndHold { get; set; } = SwingEndSettings.Hold.Default;
+
+        [ModOption(
+            name = SwingEndSettings.MinArcName,
+            tooltip = "Swing end: how wide an enemy's swing must be (degrees its blade sweeps) to be disarmed at its end.",
+            valueSourceName = nameof(SwingEndMinArcValues),
+            category = DmcsCategories.Advanced,
+            categoryOrder = DmcsCategories.AdvancedOrder,
+            order = DmcsCategories.DisarmStrikeOrder * 100 + 23)]
+        [ModOptionSlider]
+        public static float SwingEndMinArc { get; set; } = SwingEndSettings.MinArc.Default;
+
+        public static ModOptionFloat[] SwingEndMinArcValues() =>
+            SwingEndSettings.MinArc.Values().Select(v => new ModOptionFloat(v.ToString("0", CultureInfo.InvariantCulture) + "°", v)).ToArray();
+
+        public static ModOptionFloat[] SwingEndMinSpeedValues() =>
+            SwingEndSettings.MinSpeed.Values().Select(v => new ModOptionFloat(v.ToString("0.0", CultureInfo.InvariantCulture) + " m/s", v)).ToArray();
+
+        public static ModOptionFloat[] SwingEndHoldValues() =>
+            SwingEndSettings.Hold.Values().Select(v => new ModOptionFloat(v.ToString("0.0", CultureInfo.InvariantCulture) + " s", v)).ToArray();
+
         public static ModOptionFloat[] FlingForceValues() =>
             DisarmStrikeSettings.FlingForce.Values()
                 .Select(v => new ModOptionFloat(v.ToString("0.0", CultureInfo.InvariantCulture) + " m/s", v)).ToArray();
@@ -364,6 +411,7 @@ namespace DMCS
                 EventManager.onCreatureHit += OnCreatureHit;
                 EventManager.onCreatureDespawn += OnCreatureDespawn;
                 TwistDisarm.Hook();
+                SwingEndDisarm.Hook();
                 _hooked = true;
             }
         }
@@ -376,6 +424,7 @@ namespace DMCS
                 EventManager.onCreatureHit -= OnCreatureHit;
                 EventManager.onCreatureDespawn -= OnCreatureDespawn;
                 TwistDisarm.Unhook();
+                SwingEndDisarm.Unhook();
                 _hooked = false;
             }
             RestoreAll();
@@ -398,6 +447,7 @@ namespace DMCS
         public static void Update()
         {
             TwistDisarm.Update();
+            SwingEndDisarm.Update();
             foreach (var id in DisarmedWindows.TakeExpired(Time.time))
             {
                 Restore(id);

@@ -15,7 +15,7 @@
   "showInTree": true,
   "hideInSkillMenu": false,
   "skillTreeDisplayName": "Disarm Strike",
-  "description": "Hit a staggered enemy's hand, or twist your blade against its weapon, and it drops its weapon.",
+  "description": "Hit a staggered enemy's hand, or twist your blade against its weapon, or hit its weapon hard as it finishes a big swing, and it drops its weapon.",
   "imageAddress": "",
   "videoAddress": "",
   "buttonSpriteSheetAddress": "Bas.Ui.SkillTree.Icons",

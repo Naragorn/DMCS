@@ -63,7 +63,7 @@ namespace DMCS.Core
                 "When an enemy's blade flashes in a big swing, block right where it flashes: the blades lock and you push against it, or in Simple mode its sword flies away."),
             new DmcsSkill(
                 DmcsCategories.DisarmStrike, "DMCS_DisarmStrike", 1, Icons + "WeaponTheft]", "Disarm Strike",
-                "Hit a staggered enemy's hand, or twist your blade against its weapon, and it drops its weapon.",
+                "Hit a staggered enemy's hand, or twist your blade against its weapon, or hit its weapon hard as it finishes a big swing, and it drops its weapon.",
                 DisarmStrikeSettings.NeedsSkillName),
             new DmcsSkill(
                 DmcsCategories.ChargeStagger, "DMCS_ChargeStagger", 0, Icons + "Juggernaut]", "Charge Stagger",

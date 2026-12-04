@@ -162,6 +162,8 @@ public class ModOptionMetadataTests
                 (DisarmStrikeSettings.FemaleChanceName, "System.Int32", "Slider"),
                 (DisarmStrikeSettings.SmallerChanceName, "System.Int32", "Slider"),
                 (DisarmStrikeSettings.SmallerMarginName, "System.Single", "Slider"),
+                (SwingEndSettings.HoldName, "System.Single", "Slider"),
+                (SwingEndSettings.MinArcName, "System.Single", "Slider"),
                 (ChargeStaggerSettings.ChanceName, "System.Int32", "Slider"),
                 (ChargeStaggerSettings.SpeedThresholdName, "System.Single", "Slider"),
                 (ChargeStaggerSettings.SpeedWindowName, "System.Single", "Slider"),
@@ -215,7 +217,7 @@ public class ModOptionMetadataTests
             group.Select(o => (o.Name, o.DataType, o.InteractionType)));
         Assert.All(group, o => Assert.True(o.SaveValue, o.Name + " must be saved"));
         Assert.All(group.Where(o => o.DataType != "System.Boolean"), o => Assert.False(string.IsNullOrEmpty(o.ValueSource), o.Name + " needs a value list"));
-        Assert.Equal(73, group.Count);
+        Assert.Equal(75, group.Count);
     }
 
     [Fact]
@@ -313,6 +315,8 @@ public class ModOptionMetadataTests
                 (TwistSettings.EnabledName, "System.Boolean", "ArrowList"),
                 (TwistSettings.ChanceName, "System.Single", "Slider"),
                 (TwistSettings.MinRollSpeedName, "System.Single", "Slider"),
+                (SwingEndSettings.EnabledName, "System.Boolean", "ArrowList"),
+                (SwingEndSettings.MinSpeedName, "System.Single", "Slider"),
                 (DisarmStrikeSettings.ShockChanceName, "System.Int32", "Slider"),
                 (DisarmStrikeSettings.BackOffChanceName, "System.Int32", "Slider"),
                 (DisarmStrikeSettings.CowerChanceName, "System.Int32", "Slider"),

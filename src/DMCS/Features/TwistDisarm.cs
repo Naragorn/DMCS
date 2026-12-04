@@ -120,6 +120,10 @@ namespace DMCS
                 {
                     return;
                 }
+                if (HandleSwingEnd(hit))
+                {
+                    return;
+                }
                 if (BladeHitRule.IsFast(hit.impactVelocity.magnitude, DisarmStrike.BladeHitMinSpeed))
                 {
                     HandleBladeHit(hit);
@@ -207,6 +211,47 @@ namespace DMCS
         }
 
         private static string F(float value, string format) => value.ToString(format, CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// Swing End Disarm: a hit on the weapon of an enemy at the end of a big swing (SwingEndDisarm). True when it
+        /// disarmed; any other outcome leaves the contact to the blade hit and the twist.
+        /// </summary>
+        private static bool HandleSwingEnd(CollisionInstance hit)
+        {
+            var p = new Parties(hit);
+            var decision = SwingEndRule.Decide(new SwingEndContact(
+                DisarmStrike.Toggle.Enabled && DisarmStrike.SwingEndEnabled,
+                p.PlayerHand != null,
+                p.EnemyWeapon,
+                p.EnemyDeadOrPlayer,
+                p.KeepsShield,
+                ClashOfMight.IsLocked,
+                p.Enemy != null && Cooldown.IsCoolingDown(p.Id, p.Now),
+                SwingEndDisarm.InSwingEnd(p.Enemy),
+                p.Speed,
+                DisarmStrike.SwingEndMinSpeed));
+            if (SwingEndRule.IsQuiet(decision, p.Speed, DisarmStrike.SwingEndMinSpeed))
+            {
+                return false;
+            }
+            var facts = "hit " + F(p.Speed, "0.00") + " m/s (min " + F(DisarmStrike.SwingEndMinSpeed, "0.0") + ")";
+            var what = p.Enemy?.name + "'s " + p.Theirs.data?.id;
+            if (decision != SwingEndDecision.Disarm)
+            {
+                Dmcs.Log.Debug(Channel, "blade on " + what + ": no swing end disarm, " + decision + " (" + facts + ")");
+                return false;
+            }
+            var along = hit.impactVelocity.sqrMagnitude > 0.0001f ? hit.impactVelocity : p.Theirs.transform.position - p.PlayerHand.transform.position;
+            if (!DisarmStrike.DisarmAlong(p.Enemy, p.EnemyHand, along, "swing end, " + facts, hit))
+            {
+                return false;
+            }
+            Cooldown.Mark(p.Id, p.Now, TwistSettings.ContactCooldown);
+            HitCooldown.Mark(p.Id, p.Now, TwistSettings.ContactCooldown);
+            SwingEndDisarm.Forget(p.Enemy);
+            Dmcs.Log.Debug(Channel, "swing end disarm on " + what + " (" + facts + ")");
+            return true;
+        }
 
         /// <summary>A fast contact: a blade hit, judged once per contact (no wrist roll involved).</summary>
         private static void HandleBladeHit(CollisionInstance hit)

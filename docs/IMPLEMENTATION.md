@@ -1673,3 +1673,53 @@ enemy moved again after the lock). Debug Logging writes a `grip frame` line per 
 reach: hand 0.43 -> 0.08 m, at most 2.3 cm a frame; fingers 0 -> 59°, at most 1.8° a frame; main hand 0 cm off its swing.
 let go (the enemy moves again): fingers at most 3.6° a frame; the IK's body turn changes up to 6.3° a frame (17.6° with
 the point on the sword). Open: whether that last jitter is seen in the headset at 90 fps.
+
+## Fatality not lost, Swing End Disarm (2026-12-04)
+
+Nadi after the headset run of 2026-12-04: "paar mal habe ich npcs dismembered mit vollem adrenaline und es triggerte nicht
+als fatality sodass ich dann noch paar s adrenaline hatte bis es auslief", and a new disarm: "wenn ein gegner einen großen
+schwung beendet hat oder am ende des schwungs ist und noch am halten des end schwungs ist, kann ich die klinge aus der hand
+schlagen mit genug schwung sagen wir 3 m/s. das soll nur bei großen gegner schwüngen sein. default an".
+
+### Two causes of the lost fatality (read in the play log, reproduced in the harness)
+
+- **A kneeling enemy held it.** A kneel spends the meter on that enemy (`CheckKneel`: `Meter.Consume`). A hard hit on
+  another enemy then found no full meter: plain hit, `+5 Hit 5/100`, while the signals ran on until the kneeling one
+  stood up (`HasExecutionWindow`). Play log 13:10:35: HumanFemale66 killed with a shoulder cut while HumanMale61 knelt,
+  signals off 2 s later at "not executed and stands up"; also 13:11:08-12. Now `CriticalRule.Fund`: the full meter, else
+  the fatality a kneeling enemy holds. A hard hit on another enemy takes it (`AdrenalineCritical.HandOverKneel`), and
+  the kneeling one ends its kneel as if its time ran out (gets up, or dies by Kneel Death Chance).
+- **A slash that sank into the torso was a chest stab.** `IsChestStab` took any penetration; the game gives a biting
+  slash one too (`Damager`: a Slash damager may set `Penetration.Skewer`). Play log 13:10:20: a 16.9 m/s torso slash,
+  "chest-stab fatality: kneels", no slow motion, no throw, signals 5 s waiting for a kick. Now a stab is a Pierce hit
+  only (`CriticalRule.IsStab`), for the chest stab and for the execution of a kneeling enemy.
+- Harness `step4c-c-fatality-not-lost.txt` (BasHarness `hit-npc` got `penetration=`). Red on the old build
+  (20261204-142533: the cut on the second enemy gave `+50 Hit (HumanMale1): 50/100`, no CRITICAL, signals off only at
+  the kneel's end 10 s later; 20261204-142616: Slash with `penetration=Skewer` on the torso, "chest-stab fatality",
+  no slow motion).
+
+### Swing End Disarm
+
+- `SwingEndTracker` follows each NPC's melee attack events (BrainModuleMelee: WindUp, Attack at the strike's start,
+  FollowThrough at the peak, End; Cancel or End without FollowThrough when it stopped early). A combo raises End twice
+  (SwingCombo, 0.26 s apart): the hold counts from the last. A follow-through without End closes after 2 s (guard).
+- Wide, not big: the first build took Clash of Might's big swing (wind-up ≥ 0.45 s, the flashing ones). Nadi: "es gibt
+  auch schwünge ohne stern die weit sind". Now the width is measured: the widest angle the blade (handle → furthest
+  damager, in the NPC's own frame) reaches from where it pointed at the strike's start, sampled each frame from Attack to
+  the hold's end. A first try summed the frame-to-frame angles: 250-890°, wobble and the way back included; dropped.
+- Measured (harness probe 2026-12-04, sword NPC, 3 min, 48 swings): LungeSwingTopToLeft 162-172°, LungeSwingTopToRight
+  124-133°, SwingCombo 132-178°, SwingLeftToRightStep 146-148° (wind-up 0.34 s, no flash), SwingRightToLeftStep 120-127°
+  (0.37 s, no flash). Swing End Min Arc 100° takes all of them; no thrust came, other weapons are not measured. With the
+  one-handed sword, every swing the game has is wide; only pokes are left out.
+- Open from the follow-through until Swing End Hold (0.5 s, a guess) after End. A contact of the player's held weapon on
+  that enemy's weapon at Swing End Min Speed (3 m/s) or more disarms, no stagger, no chance (`SwingEndRule`). Judged first
+  in TwistDisarm's contact handler; any other outcome leaves the contact to Blade Hit and Twist. Same guards: shields,
+  the Clash of Might lock (refused while locked; a locked swing is forgotten), dead enemy, contact cooldown.
+- Clash of Might and Swing End do not meet on one swing: the clash catches the swing at its flash, before the strike
+  lands; a lock freezes the NPC (animator speed 0) and its swing is dropped from the tracker. Swing End only opens after
+  the peak of a swing that was not locked.
+- Part of Disarm Strike: All Disarms and Disarm Needs Skill (default off) gate it; the skill's text names it.
+- Power Parry's and Clash Win's disarms stay in their own features and skills.
+- Harness `step3h-swing-end-disarm.txt`: a dummy with a sword and the game's attack events (npc-attack) for a
+  deterministic strike (a real NPC's moving blade was missed twice by the harness strike: the contact came after a combo's
+  second End, which then still closed the swing; fixed); a real NPC for the width.

@@ -1,0 +1,23 @@
+# Step 3h-b: how wide the game's NPC swings are (Swing End Disarm's Swing End Min Arc). A real NPC with a sword fights the
+# standing player in a clean scene; DMCS logs each swing's attack, wind-up and blade arc (widest angle from where the blade
+# pointed at the strike's start) at its end. At the default 100° its swings count as wide, the plain stepping ones too.
+# Probe 2026-12-04 (3 min, 48 swings): 120-178°. A scene with leftover dummies and flung swords kept the NPC from swinging.
+
+wait-level
+frame-rate 90
+press DMCS "Reset To Defaults"
+set-option DMCS "Debug Logging" true
+set-option DMCS "Adrenaline Enabled" false
+set-option DMCS "Charge Stagger Enabled" false
+set-option DMCS "Clash of Might Mode" Off
+set-option DMCS "Parry Enabled" false
+player-invincible true
+spawn-npc HumanMale distance=1.5 angle=0 container=CivilianMeleeSword
+mark
+await-log 90 : wide, its blade can be hit away for 0.5 s
+wait 60
+expect-no-log : narrow (min 100°)
+
+press DMCS "Reset To Defaults"
+expect-no-log Exception
+quit

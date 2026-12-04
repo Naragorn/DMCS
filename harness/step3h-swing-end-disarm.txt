@@ -1,0 +1,87 @@
+# Step 3h: Swing End Disarm (Nadi 2026-12-04). At the end of a wide enemy swing (its follow-through, then Swing End Hold
+# seconds after it ended) a hit on its weapon at Swing End Min Speed (3 m/s) or more knocks the weapon out of its hand.
+# Wide = its blade turned at least Swing End Min Arc from where it pointed at the strike's start (Nadi: "es gibt auch
+# schwünge ohne stern die weit sind").
+# Sections 1-3: a standing dummy holds a sword; the game's own attack events (npc-attack) stand in for its swing, so the
+# player's strike meets a blade that stands still (a real NPC's blade moves on, the harness strike missed it twice). The
+# dummy does not swing, so Swing End Min Arc is 0 there. Each section hands the player a fresh sword (one was gone
+# by section 3 on the first run). The width of real swings: step3h-b-swing-widths.
+# Section 1 passed in 4 of 5 Windows runs (2026-12-04); in the fifth the strike swept through and met no blade (no
+# contact event at all), a harness physics miss.
+# Hand, Body, Blade Hit and Twist Disarm are off, so only the swing's end can disarm.
+
+wait-level
+# headset pace (headless the game runs at 330-1000 fps; BasHarness's own frame limiter)
+frame-rate 90
+press DMCS "Reset To Defaults"
+option-exists DMCS "Swing End Disarm" category="Disarm Strike" type=Boolean interaction=ArrowList save=true
+option-exists DMCS "Swing End Min Speed" category="Disarm Strike" type=Single interaction=Slider save=true
+option-exists DMCS "Swing End Hold" category=Advanced type=Single interaction=Slider save=true
+option-exists DMCS "Swing End Min Arc" category=Advanced type=Single interaction=Slider save=true
+expect-option DMCS "Swing End Disarm" true
+expect-option DMCS "Swing End Min Speed" 3
+expect-option DMCS "Swing End Hold" 0.5
+expect-option DMCS "Swing End Min Arc" 100
+set-option DMCS "Debug Logging" true
+set-option DMCS "Adrenaline Enabled" false
+set-option DMCS "Charge Stagger Enabled" false
+set-option DMCS "Clash of Might Mode" Off
+set-option DMCS "Parry Enabled" false
+set-option DMCS "Hand Hit Disarm" false
+set-option DMCS "Body Hit Disarm" false
+set-option DMCS "Blade Hit Disarm" false
+set-option DMCS "Twist Disarm" false
+set-option DMCS "Swing End Min Arc" 0
+player-invincible true
+turn-player 180
+player-grab SwordShortCommon
+
+# 1. In the swing's follow-through: a fast strike on its sword disarms
+spawn-npc HumanMale distance=0.9 angle=0 brain=HumanDummy
+npc-grab SwordShortCommon
+wait 1
+player-strike-weapon phase=ready
+npc-attack WindUp
+npc-attack Attack
+npc-attack FollowThrough
+mark
+player-strike-weapon phase=strike twist=0 seconds=0.15 depth=0.4
+expect-log swing end disarm on HumanMale
+expect-npc holding false within=1
+
+# 2. The swing ended longer ago than Swing End Hold: the same strike disarms nothing
+turn-player 70
+spawn-npc HumanMale distance=0.9 angle=0 brain=HumanDummy
+npc-grab SwordShortCommon
+player-grab SwordShortCommon
+wait 1
+player-strike-weapon phase=ready
+npc-attack WindUp
+npc-attack Attack
+npc-attack FollowThrough
+npc-attack End
+wait 1
+mark
+player-strike-weapon phase=strike twist=0 seconds=0.15 depth=0.4
+# only the log is checked: the harness strike sometimes misses the blade or kills the dummy (seen 2026-12-04); when it
+# meets the blade the log says "no swing end disarm, NotInSwingEnd" (2 of 2 such runs)
+expect-no-log swing end disarm on
+
+# 3. Swing End Disarm off: in the follow-through, nothing
+turn-player 70
+set-option DMCS "Swing End Disarm" false
+spawn-npc HumanMale distance=0.9 angle=0 brain=HumanDummy
+npc-grab SwordShortCommon
+player-grab SwordShortCommon
+wait 1
+player-strike-weapon phase=ready
+npc-attack WindUp
+npc-attack Attack
+npc-attack FollowThrough
+mark
+player-strike-weapon phase=strike twist=0 seconds=0.15 depth=0.4
+expect-no-log swing end disarm on
+
+press DMCS "Reset To Defaults"
+expect-no-log Exception
+quit

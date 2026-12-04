@@ -45,6 +45,9 @@ Change any value and the preset shows *Custom*.
 - **Twist (testing):** when the enemy is staggered, lay your blade softly against its weapon and twist your wrist, like
   turning a key, so your blade rolls around itself. It drops the weapon. Either direction counts. A hard hit does not
   twist, that is a Blade Hit. How fast the twist must be is a guess until tested in VR.
+- **Swing End:** when an enemy finishes a wide swing and still holds its end, hit its weapon hard (3 m/s) and it
+  flies out of its hand. Wide swings only, flashing or not; a short poke does not count. No stagger needed. Not
+  during a Clash of Might lock.
 - **Fling:** a knocked-out weapon flies off in the direction of your hit.
 - **Shields** stay in the hand, as in the base game, unless you allow disarming them.
 - **After a disarm** the dice decide what the enemy does: it freezes in shock (2 s), backs away from you (2 s) or
@@ -267,6 +270,8 @@ Every disarm path has its own prefix: Hand Hit, Body Hit, Blade Hit, Twist. The 
 | Twist Disarm | on | | A wrist twist while your blade rests on a staggered enemy's weapon knocks it out |
 | Twist Chance | 100 % | 0–100 % | Chance a fast enough twist disarms |
 | Twist Min Roll Speed | 400°/s | 100–1500°/s | How fast you must twist your wrist while your blade rests on his |
+| Swing End Disarm | on | | When an enemy finishes a wide swing and still holds it, a hard hit on its weapon knocks it out. No stagger needed |
+| Swing End Min Speed | 3 m/s | 1–10 m/s | How hard your blade must hit its weapon |
 | Disarmed Shock Chance | 50 | 0–100 | After a disarm: how often the enemy freezes in shock, against the other two reactions |
 | Disarmed Back Off Chance | 50 | 0–100 | How often it backs away from you |
 | Disarmed Cower Chance | 50 | 0–100 | How often it cowers in fear (a hit ends it) |
@@ -301,7 +306,7 @@ Every disarm path has its own prefix: Hand Hit, Body Hit, Blade Hit, Twist. The 
 | Critical Dismember | on | | A critical with a cutting edge cuts off the hit head, arm or leg (a hit on the hand takes the forearm). Maces, pommels, stabs, fists and kicks kill without a cut |
 | Critical Dismember Chance | 100 % | 0–100 % | Chance that such a critical cuts something off. Lower it for fewer severed limbs |
 | Critical Battle Cry | on | | You shout on the critical |
-| Chest Stab Kneels | on | | A critical chest stab makes the enemy kneel and die |
+| Chest Stab Kneels | on | | A critical stab into the chest (with the point) makes the enemy kneel and die. A slash into the chest is a normal fatality |
 | Kneel And Execution | on | | A full meter without hard hits makes the enemy give up |
 | Surrender Kneel | 5 | Never, 1–10 | How often it kneels, eyes on the ground |
 | Surrender Kneel Looking Up | 5 | Never, 1–10 | How often it kneels low and looks up at you |
@@ -409,6 +414,8 @@ Picking a DMCS vignette style sets *Streaks*, *Streak Length* and *Hue* (in Adva
 | Body Hit Chance Female | 0 % | 0–100 % | First body hit chance for female enemies |
 | Body Hit Chance Smaller | 0 % | 0–100 % | First body hit chance for enemies shorter than you |
 | Smaller By | 0 cm | 0–50 cm | How much shorter an enemy must be for the chance above |
+| Swing End Hold | 0.5 s | 0–1.5 s | How long after a wide swing the enemy still holds its end and can be disarmed |
+| Swing End Min Arc | 100° | 0–180° | How wide a swing must be: how far its blade turns from where the strike began |
 
 The highest chance that fits the enemy applies. Base 0 % with a female chance of 25 % means only female enemies drop
 on body hits.
