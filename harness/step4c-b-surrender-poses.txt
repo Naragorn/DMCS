@@ -1,0 +1,114 @@
+# Step 4c-b: surrender poses (player wish 2026-12-04). A beaten enemy gives up in one of the game's own poses, picked by
+# the Mod Menu weights: Kneel (the classic HumanIdleExamineKneel), Kneel Looking Up (KneelingStart, the game's unused
+# KneelingLoop, KneelingEnd), Cower (HumanCower, the game's panic pose). Each pose is forced in turn (the others at 0),
+# filmed from the NPC's side at 60 fps, left to stand up again (the brain wakes after the stand-up clip, as the game's
+# fear module does), and watched for a snap of the animated head (no "glitch: surrender snap"). Then all at 0 falls back
+# to the classic kneel, and a cowering enemy is executed with a stab (kneeling death, kick).
+# Written 2026-12-04, not run yet.
+
+wait-level
+press DMCS "Reset To Defaults"
+option-exists DMCS "Surrender Kneel" category=Adrenaline type=Int32 interaction=Slider save=true
+option-exists DMCS "Surrender Kneel Looking Up" category=Adrenaline type=Int32 interaction=Slider save=true
+option-exists DMCS "Surrender Cower" category=Adrenaline type=Int32 interaction=Slider save=true
+expect-option DMCS "Surrender Kneel" 5
+expect-option DMCS "Surrender Kneel Looking Up" 5
+expect-option DMCS "Surrender Cower" 5
+# DMCS loads the KneelingLoop clip itself at level load (async).
+await-log 10 surrender: Bas.Animation.Idle.KneelingLoop loaded
+set-option DMCS "Debug Logging" true
+set-option DMCS "Adrenaline Decay" false
+# The enemies of 1-3 fight again after standing up: their hits on the player must not empty the next meter.
+set-option DMCS "Damage Taken Lowers Adrenaline" false
+set-option DMCS "Adrenaline Per Hit" 50
+set-option DMCS "Adrenaline Window" 20
+set-option DMCS "Critical Min Swing Speed" 6
+set-option DMCS "Execution Window" 3
+player-invincible true
+
+# 1. Kneel only: gives up, is not executed, stands up, its brain wakes after KneelingEnd (2.77 s)
+set-option DMCS "Surrender Kneel" 10
+set-option DMCS "Surrender Kneel Looking Up" 0
+set-option DMCS "Surrender Cower" 0
+spawn-npc HumanMale distance=2.5 angle=60
+mark
+record-start step4c-b-kneel fps=60 views=npc angle=90
+hit-npc Torso velocity=8
+hit-npc Torso velocity=8
+expect-log meter full: window open for 20 s
+await-log 5 pose Kneel)
+wait 3
+screenshot step4c-b-kneel of=npc angle=90
+await-log 5 was not executed and stands up
+await-log 5 stood up (Kneel): it fights again
+record-stop
+expect-npc state Alive within=1
+expect-no-log glitch: surrender snap
+expect-no-log Exception
+
+# 2. Kneel Looking Up only
+set-option DMCS "Surrender Kneel" 0
+set-option DMCS "Surrender Kneel Looking Up" 10
+spawn-npc HumanMale distance=2.5 angle=-60
+mark
+record-start step4c-b-looking-up fps=60 views=npc angle=90
+hit-npc Torso velocity=8
+hit-npc Torso velocity=8
+await-log 5 pose Kneel Looking Up)
+wait 3
+screenshot step4c-b-looking-up of=npc angle=90
+await-log 5 was not executed and stands up
+await-log 5 stood up (Kneel Looking Up): it fights again
+record-stop
+expect-npc state Alive within=1
+expect-no-log glitch: surrender snap
+expect-no-log Exception
+
+# 3. Cower only (CowerEnd 2.03 s)
+set-option DMCS "Surrender Kneel Looking Up" 0
+set-option DMCS "Surrender Cower" 10
+spawn-npc HumanMale distance=2.5 angle=0
+mark
+record-start step4c-b-cower fps=60 views=npc angle=90
+hit-npc Torso velocity=8
+hit-npc Torso velocity=8
+await-log 5 pose Cower)
+wait 2
+screenshot step4c-b-cower of=npc angle=90
+await-log 5 was not executed and stands up
+await-log 5 stood up (Cower): it fights again
+record-stop
+expect-npc state Alive within=1
+expect-no-log glitch: surrender snap
+expect-no-log Exception
+
+# 4. All at 0: the classic kneel
+set-option DMCS "Surrender Cower" 0
+spawn-npc HumanMale distance=2.5 angle=30 brain=HumanDummy
+mark
+hit-npc Torso velocity=8
+hit-npc Torso velocity=8
+await-log 5 pose Kneel)
+expect-no-log pose Cower)
+
+# 5. A cowering enemy is executed with a stab: it kneels into death and can be kicked away
+set-option DMCS "Surrender Cower" 10
+set-option DMCS "Execution Window" 5
+spawn-npc HumanMale distance=2.5 angle=-30 brain=HumanDummy
+mark
+hit-npc Torso velocity=8
+hit-npc Torso velocity=8
+await-log 5 pose Cower)
+wait 2
+hit-npc Torso velocity=8 type=Pierce damage=1
+expect-log execution of
+expect-log chest-stab fatality:
+hit-npc Torso by=foot velocity=9 dead=true
+expect-log kicked
+expect-no-log glitch: surrender snap
+
+player-invincible false
+press DMCS "Reset To Defaults"
+expect-no-log Exception
+screenshot step4c-b-surrender-poses
+quit

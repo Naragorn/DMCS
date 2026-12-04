@@ -244,14 +244,50 @@ Not yet verified in game: that `HumanDummy` never picks anything up, and how the
   no hard hit lands for *Kneel After No Hit* or after *Kneel After Light Hits* light hits (below the hard-swing speed).
   The meter is spent; the execution window (*Execution Window*) replaces the adrenaline window.
 - Held as the game's `BrainModuleFear.Panic` holds a cowering NPC: `brain.isIncapacitated`, behaviour tree reset and
-  `updateTree = false`, stance Idle, `StopAnimation(true)`, `PlayAnimation("HumanIdleExamineKneel")` (KneelingStart 2.77 s,
-  Examine_Kneeling loop, KneelingEnd); each frame the dynamic-animation flag is kept as `BrainModuleFear.OnUpdate` keeps it.
+  `updateTree = false`, stance Idle, `StopAnimation(true)`, `PlayAnimation(<pose>)` (until 2026-12-04 always
+  `HumanIdleExamineKneel`: KneelingStart 2.77 s, Examine_Kneeling loop, KneelingEnd; now one of the surrender poses
+  below); each frame the dynamic-animation flag is kept as `BrainModuleFear.OnUpdate` keeps it.
   A first try with a brain swap to `HumanDummy` left the NPC standing (harness screenshot).
 - Any player hit on it is the execution (the critical; a stab kneels it into death with the kick/behead finish).
   Not executed: it stands up (`StopAnimation`, brain runs again) or dies with *Kneel Death Chance*.
 - Harness `step4c-adrenaline-kneel` (2026-11-16): no hit → kneels, animator FullBody `KneelingStart` → `Examine_Kneeling`,
   head height 1.76 → 1.27 m (probe), side screenshot shows it crouched; executed; light hits → kneels → stands up; death
   chance 100 % → dies; a stab execution → kneeling death → kick.
+- **Surrender poses (4c-b, player wish 2026-12-04: "not only the kneeling down"; built 2026-12-04, harness not run).**
+  The enemy gives up in one of three poses, picked by weight (`SurrenderPoseRule.Pick`; Mod Menu *Surrender Kneel*,
+  *Surrender Kneel Looking Up*, *Surrender Cower*, 0–10, default 5 each, 0 = never; all at 0, or none loaded: the classic
+  kneel). Every pose is "kneeling" to the rest of DMCS (`IsKneeling`): the execution window, any-hit execution, the stab
+  into the kneeling death, *Kneel Death Chance*, the Finisher's `Kneeling` refusal and the Clash win kneel work the same
+  for each. The log line keeps `kneels (<reason>): execute within` and ends with `; pose <name>)`.
+  - What the game ships (1.4.0, read 2026-12-04): `bas.jsondb` has 26 AnimationData; `catalog_bas.json` has 183
+    animation clips. No clip or data is named surrender, yield, plead, beg or hands-up. Start/Loop/End trios that fit:
+    `HumanIdleExamineKneel` (KneelingStart 2.77 s, Examine_Kneeling loop 5.00 s, KneelingEnd 2.77 s; the classic),
+    the unused `Bas.Animation.Idle.KneelingLoop` (4.67 s, same Mixamo set as KneelingStart/End; DMCS builds its own
+    AnimationData `DMCS.KneelLookingUp` from the classic's Start and End around it and loads the loop with
+    `Catalog.LoadAssetAsync` at level load), `HumanCower` (CowerStart 1.73 s, CowerLoop 4.80 s, CowerEnd 2.03 s; the
+    game's `BrainModuleFear.cowerAnimationID`). Left out: `HumanStun` (the hit reaction's dazed stagger, not a surrender),
+    the `Sitting*` loops (chair height: root 0.62–0.66, they would float without a chair), `Death_Kneel*` (end lying,
+    dead), the `Threat` emotes.
+  - Clip data read with UnityPy from `animations_assets_all.bundle` (humanoid root height `m_StartX/m_StopX.t.y`, muscle
+    start/stop values `m_ValueArrayDelta`; muscle = binding attribute − 42): standing 0.95; Examine_Kneeling 0.58 (one
+    thigh forward, one back, neck bent down: kneeling, looking at the ground); KneelingLoop 0.46 (chest bent forward,
+    neck and head raised: kneeling low, looking up); CowerLoop 0.83 (slight crouch, back hunched, both shoulders and
+    arms raised). Derived from the numbers, not seen in the headset.
+  - Seams between a trio's clips (start's last pose vs loop's first, loop's last vs end's first): Cower root Δ 0.003 /
+    0.020, mean muscle Δ 0.004 / 0.034 (one capture, seamless); classic kneel root Δ 0.131 / 0.131, mean muscle Δ 0.37 /
+    0.40 (the examine loop is from another set); Kneel Looking Up root Δ 0.014 / 0.014, mean muscle Δ 0.20 / 0.28. The
+    animator's own transitions blend each seam; whether the classic's larger one shows is for the headset.
+  - Stand-up (changed for every pose, also the classic): the brain's tree now wakes when the End clip is over
+    (`SurrenderTiming.BrainWakesAt`, `StandUpQueue`), as `BrainModuleFear.OnCycle` does after `StopPanic`; before, it
+    woke in the same frame as `StopAnimation`, and a running tree stops dynamic animations (BrainModuleMove), which can
+    cut the stand-up short. Executed, dying, feature off or level unload: it wakes at once. A second surrender during
+    the stand-up drops the pending wake. Log: `<name> stood up (<pose>): it fights again`.
+  - Snap watch: from giving up until the brain wakes, the animated head bone (`Animator.GetBoneTransform(Head)`, the
+    ragdoll head if the rig is not humanoid) is read each frame (`PoseSnapWatch`): faster than 3 m/s and farther than
+    5 cm in one frame logs `glitch: surrender snap on …` (both limits are guesses; the kneel moves the head about
+    0.2 m/s). Paused while the ragdoll is destabilized or limp. Each surrender's end logs the fastest head speed.
+  - Harness `step4c-b-surrender-poses` (written, not run): each pose forced and filmed from the side at 60 fps, stands
+    up, no snap; all at 0 → classic kneel; a cowering enemy executed with a stab → kneeling death → kick.
 - `step2`, `step3`, `step3b` switch Adrenaline off: its critical would kill their test NPC. Every combat scenario starts with *Reset To Defaults*, so one that failed before its own reset does not leave its settings to the next (seen 2026-11-17: a `step3` timeout left Adrenaline off and failed all of `step4`). `step3` (fighting
   `HumanMedium` brain) once failed to stagger on `push=1` and passed on the rerun (known flake of the fighting brain).
 

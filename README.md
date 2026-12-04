@@ -71,8 +71,9 @@ fresh window for a second one):
   keep your speed), the hit limb or head comes off, the enemy dies and is thrown back.
 - **Chest stab:** a critical stab into the chest makes the enemy sink to its knees with your blade in it. Kick it away
   or cut off its head to finish it in slow motion, or let it fall.
-- **Kneeling:** if you land no hard hit for 2 s, or only two light hits, the enemy goes down on its knees. Any hit then
-  executes it. Wait too long and it stands up again and fights on. Only an enemy within 3 m of you kneels.
+- **Giving up:** if you land no hard hit for 2 s, or only two light hits, the enemy gives up. It goes down on its knees
+  (eyes on the ground or looking up at you) or cowers with its arms up. Any hit then executes it. Wait too long and it
+  gets up again and fights on. Only an enemy within 3 m of you gives up.
 - **Magic:** your next spell that hits is the critical too, with a big version per element (see Adrenaline Magic).
 
 The window closes unused after its time, and the meter starts over.
@@ -294,7 +295,10 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 | Critical Dismember Chance | 100 % | 0–100 % | Chance that such a critical cuts something off. Lower it for fewer severed limbs |
 | Critical Battle Cry | on | | You shout on the critical |
 | Chest Stab Kneels | on | | A critical chest stab makes the enemy kneel and die |
-| Kneel And Execution | on | | A full meter without hard hits makes the enemy kneel |
+| Kneel And Execution | on | | A full meter without hard hits makes the enemy give up |
+| Surrender Kneel | 5 | Never, 1–10 | How often it kneels, eyes on the ground |
+| Surrender Kneel Looking Up | 5 | Never, 1–10 | How often it kneels low and looks up at you |
+| Surrender Cower | 5 | Never, 1–10 | How often it cowers with its arms up. All three at Never: it kneels |
 | Double Fatality | off | | A full meter holds two fatalities: after the first, a fresh window waits for the second |
 | Kneel Death Chance | 0 % | 0–100 % | Chance it dies instead of standing up again |
 | Adrenaline Ready Sound | on | | Sound when the meter is full |

@@ -24,14 +24,12 @@ namespace DMCS
         /// <summary>Handler key for the game's modifier lists (joint force, speed, physics).</summary>
         private static readonly object Handler = new object();
 
-        private const string KneelAnimationId = "HumanIdleExamineKneel";
-
         private static readonly Dictionary<int, SwappedDeath> Swapped = new Dictionary<int, SwappedDeath>();
 
         /// <summary>Enemies dying on their knees after a chest stab: kick or behead them until the time.</summary>
         private static readonly Dictionary<int, Victim> Finishers = new Dictionary<int, Victim>();
 
-        /// <summary>Enemies kneeling alive (step 4c): any hit executes them until the time.</summary>
+        /// <summary>Enemies that gave up alive (step 4c; kneeling or cowering, SurrenderPoses): any hit executes them until the time.</summary>
         private static readonly Dictionary<int, Victim> Kneeling = new Dictionary<int, Victim>();
 
         private static readonly System.Random Dice = new System.Random();
@@ -95,11 +93,11 @@ namespace DMCS
         [ModOption(name = AdrenalineSettings.ChestStabKneelsName, tooltip = "A critical stab into the chest makes the enemy sink to its knees and die. Kick it away or let it fall.", category = DmcsCategories.Adrenaline, categoryOrder = DmcsCategories.AdrenalineOrder, order = 29)]
         public static bool ChestStabKneels { get; set; } = AdrenalineSettings.DefaultChestStabKneels;
 
-        [ModOption(name = AdrenalineSettings.ExecutionWindowName, tooltip = "Seconds a kneeling enemy waits for you: after a chest stab, kick it away or behead it; after it went down on its own, any hit executes it.", valueSourceName = nameof(ExecutionWindowValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.AdrenalineOrder * 100 + 30)]
+        [ModOption(name = AdrenalineSettings.ExecutionWindowName, tooltip = "Seconds a beaten enemy waits for you: after a chest stab, kick it away or behead it; after it gave up on its own, any hit executes it.", valueSourceName = nameof(ExecutionWindowValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.AdrenalineOrder * 100 + 30)]
         [ModOptionSlider]
         public static float ExecutionWindow { get; set; } = AdrenalineSettings.ExecutionWindow.Default;
 
-        [ModOption(name = AdrenalineSettings.KneelEnabledName, tooltip = "With a full meter, the enemy goes down on its knees when you land no hit for a while or only light hits.", category = DmcsCategories.Adrenaline, categoryOrder = DmcsCategories.AdrenalineOrder, order = 31)]
+        [ModOption(name = AdrenalineSettings.KneelEnabledName, tooltip = "With a full meter, the enemy gives up (kneels or cowers) when you land no hit for a while or only light hits.", category = DmcsCategories.Adrenaline, categoryOrder = DmcsCategories.AdrenalineOrder, order = 31)]
         public static bool KneelEnabled { get; set; } = AdrenalineSettings.DefaultKneelEnabled;
 
         [ModOption(name = AdrenalineSettings.KneelAfterNoHitName, tooltip = "Seconds without a hit (meter full) before the enemy kneels.", valueSourceName = nameof(KneelAfterNoHitValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.AdrenalineOrder * 100 + 32)]
@@ -114,7 +112,7 @@ namespace DMCS
         [ModOptionSlider]
         public static float KneelMaxDistance { get; set; } = AdrenalineSettings.KneelMaxDistance.Default;
 
-        [ModOption(name = AdrenalineSettings.KneelDeathChanceName, tooltip = "Chance (%) that a kneeling enemy you did not execute dies instead of standing up.", valueSourceName = nameof(KneelDeathChanceValues), category = DmcsCategories.Adrenaline, categoryOrder = DmcsCategories.AdrenalineOrder, order = 35)]
+        [ModOption(name = AdrenalineSettings.KneelDeathChanceName, tooltip = "Chance (%) that an enemy who gave up and was not executed dies instead of standing up.", valueSourceName = nameof(KneelDeathChanceValues), category = DmcsCategories.Adrenaline, categoryOrder = DmcsCategories.AdrenalineOrder, order = 35)]
         [ModOptionSlider]
         public static int KneelDeathChance { get; set; } = AdrenalineSettings.DefaultKneelDeathChance;
 
@@ -314,6 +312,7 @@ namespace DMCS
             {
                 EndKneel(pair.Key, pair.Value);
             }
+            SurrenderPoses.Update();
         }
 
         /// <summary>A hit on an enemy dying on its knees after a chest stab: kick it away or behead it (slow-motion).</summary>
@@ -357,9 +356,10 @@ namespace DMCS
         }
 
         /// <summary>
-        /// Step 4c: the enemy goes down on its knees, alive. Held the way the game's own BrainModuleFear.Panic holds a
-        /// cowering NPC: brain incapacitated, behaviour tree reset and paused, stance idle, then the animation
-        /// (a running behaviour tree stops dynamic animations, e.g. BrainModuleMove.StopAnimation while moving).
+        /// Step 4c: the enemy gives up, alive, in one of the surrender poses (SurrenderPoses: kneel, kneel looking up,
+        /// cower). Held the way the game's own BrainModuleFear.Panic holds a cowering NPC: brain incapacitated, behaviour
+        /// tree reset and paused, stance idle, then the animation (a running behaviour tree stops dynamic animations, e.g.
+        /// BrainModuleMove.StopAnimation while moving). Every pose is "kneeling" to the rest of DMCS (IsKneeling).
         /// </summary>
         public static bool KneelAlive(Creature target, KneelReason reason)
         {
@@ -373,37 +373,52 @@ namespace DMCS
             brain.instance.updateTree = false;
             brain.instance.GetModule<BrainModuleStance>(false)?.SetStance(BrainModuleStance.Stance.Idle);
             target.StopAnimation(true);
-            var data = Catalog.GetData<AnimationData>(KneelAnimationId, false);
+            var pose = SurrenderPoses.Pick(out var data);
             if (data == null || data.animationClips.Any(c => c.animationClip == null))
             {
-                Dmcs.Log.Debug(Channel, "kneel animation '" + KneelAnimationId + "' not loaded: "
+                Dmcs.Log.Debug(Channel, "surrender animation " + SurrenderPoseRule.Name(pose) + " not loaded: "
                     + (data == null ? "no catalog entry" : string.Join(", ", data.animationClips.Select(c => c.address + "=" + (c.animationClip != null ? "ok" : "null")))));
             }
-            target.PlayAnimation(KneelAnimationId);
-            Kneeling[target.GetInstanceID()] = new Victim(target, Time.unscaledTime + ExecutionWindow);
+            if (data != null)
+            {
+                target.PlayAnimation(data);
+            }
+            SurrenderPoses.Begin(target, pose);
+            Kneeling[target.GetInstanceID()] = new Victim(target, Time.unscaledTime + ExecutionWindow, data);
             Dmcs.Log.Debug(Channel, target.name + " kneels (" + reason + "): execute within "
                 + ExecutionWindow.ToString("0", CultureInfo.InvariantCulture) + " s (dynamic animation "
                 + (target.isPlayingDynamicAnimation ? "playing" : "NOT playing") + "; clips "
                 + (data != null ? string.Join(", ", data.animationClips.Select(c => c.step + " " + (c.animationClip != null
-                    ? c.animationClip.length.ToString("0.00", CultureInfo.InvariantCulture) + " s" : "null"))) : "-") + ")");
+                    ? c.animationClip.length.ToString("0.00", CultureInfo.InvariantCulture) + " s" : "null"))) : "-")
+                + "; pose " + SurrenderPoseRule.Name(pose) + ")");
             return true;
         }
 
-        /// <summary>As BrainModuleFear.StopPanic: the brain runs again, the kneeling animation ends.</summary>
-        private static void Release(Creature creature)
+        /// <summary>
+        /// As BrainModuleFear.StopPanic: the pose ends (StopAnimation plays its End clip). Standing up, the brain's tree
+        /// wakes when that clip is over, as BrainModuleFear.OnCycle does, so nothing it starts cuts the stand-up short;
+        /// executed, dying or stopped, it wakes at once.
+        /// </summary>
+        private static void Release(Creature creature, AnimationData data, bool standUp)
         {
             if (creature == null || creature.brain == null)
             {
+                SurrenderPoses.Forget(creature);
                 return;
             }
             creature.brain.isIncapacitated = false;
-            if (creature.brain.instance != null)
-            {
-                creature.brain.instance.updateTree = true;
-            }
             if (!creature.isKilled)
             {
                 creature.StopAnimation();
+            }
+            if (standUp && !creature.isKilled && SurrenderPoses.StandUp(creature, data))
+            {
+                return;
+            }
+            SurrenderPoses.Forget(creature);
+            if (creature.brain.instance != null)
+            {
+                creature.brain.instance.updateTree = true;
             }
         }
 
@@ -416,7 +431,7 @@ namespace DMCS
                 return false;
             }
             Kneeling.Remove(id);
-            Release(target);
+            Release(target, victim.Data, standUp: false);
             Dmcs.Log.Debug(Channel, "execution of " + target.name);
             Execute(target, hit, source, stabKneels: true);
             return true;
@@ -428,10 +443,12 @@ namespace DMCS
             var creature = victim.Creature;
             if (creature == null || creature.isKilled)
             {
+                SurrenderPoses.Forget(creature);
                 return;
             }
-            Release(creature);
-            if (KneelOutcome.AfterWindow((float)Dice.NextDouble(), KneelDeathChance / 100f) == KneelEnd.Dies)
+            var dies = KneelOutcome.AfterWindow((float)Dice.NextDouble(), KneelDeathChance / 100f) == KneelEnd.Dies;
+            Release(creature, victim.Data, standUp: !dies);
+            if (dies)
             {
                 creature.Kill();
                 Dmcs.Log.Debug(Channel, creature.name + " was not executed and dies");
@@ -455,8 +472,9 @@ namespace DMCS
             foreach (var pair in Kneeling.ToList())
             {
                 Kneeling.Remove(pair.Key);
-                Release(pair.Value.Creature);
+                Release(pair.Value.Creature, pair.Value.Data, standUp: false);
             }
+            SurrenderPoses.StopAll();
         }
 
         private static void ChestStab(Creature target, CollisionInstance hit)
@@ -926,14 +944,18 @@ namespace DMCS
 
         private sealed class Victim
         {
-            public Victim(Creature creature, float until)
+            public Victim(Creature creature, float until, AnimationData data = null)
             {
                 Creature = creature;
                 Until = until;
+                Data = data;
             }
 
             public Creature Creature { get; }
             public float Until { get; }
+
+            /// <summary>The surrender pose's animation (its End clip is the stand-up); null for a chest-stab finisher.</summary>
+            public AnimationData Data { get; }
         }
 
         private sealed class SwappedDeath

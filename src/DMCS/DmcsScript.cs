@@ -71,6 +71,7 @@ namespace DMCS
             SoundSniffer.Stop();
             SkillGate.Stop();
             FrameWatch.Stop();
+            SurrenderPoses.Unload();
             Dmcs.Log.Debug("Script", "ScriptUnload");
             LoadedMod = null;
         }
@@ -118,6 +119,7 @@ namespace DMCS
             AdrenalineSignals.Prewarm();
             ClashOfMight.Prewarm();
             PowerParrySound.Preload();
+            SurrenderPoses.Preload();
         }
     }
 }
