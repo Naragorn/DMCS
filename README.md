@@ -40,9 +40,11 @@ Change any value and the preset shows *Custom*.
   chance, and every further hit in the same stagger adds 25 % (25 / 50 / 75 / 100 %). A hit that does not knock the
   weapon loose shows sparks on the enemy's weapon and gives a pulse in your hand.
 - Separate chances for female enemies and for enemies shorter than you.
-- **Twist (testing):** when the enemy is staggered, hit its weapon with yours while you twist your wrist, like turning a
-  key, so your blade rolls around itself. It drops the weapon. Either direction counts; a plain swing does not. How fast
-  the twist must be is a guess until tested in VR.
+- **Blade Hit:** when the enemy is staggered, hit its weapon with yours, hard enough, and it drops the weapon. Parry
+  first, then hit his blade. The wrist does not matter. A light touch does not count.
+- **Twist (testing):** when the enemy is staggered, lay your blade softly against its weapon and twist your wrist, like
+  turning a key, so your blade rolls around itself. It drops the weapon. Either direction counts. A hard hit does not
+  twist, that is a Blade Hit. How fast the twist must be is a guess until tested in VR.
 - **Fling:** a knocked-out weapon flies off in the direction of your hit.
 - **Shields** stay in the hand, as in the base game, unless you allow disarming them.
 - **After a disarm** the dice decide what the enemy does: it freezes in shock (2 s), backs away from you (2 s) or
@@ -254,9 +256,12 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 | Loosened Grip Spark | on | | Sparks when a body hit does not disarm |
 | Loosened Grip Haptics | on | | Pulse in your hand when a body hit does not disarm |
 | Shields Can Be Disarmed | off | | Shields can be knocked away too |
-| Twist Disarm | on | | A wrist twist on a staggered enemy's weapon knocks it out (with *Disarm Requires Stagger* off: any enemy) |
+| Blade Hit Disarm | on | | A hard hit on a staggered enemy's weapon knocks it out (with *Disarm Requires Stagger* off: any enemy) |
+| Blade Hit Chance | 100 % | 0–100 % | Chance a hard enough hit disarms |
+| Blade Hit Min Speed | 3 m/s | 1–10 m/s | How hard your blade must hit his. A softer touch is a bind: only a twist breaks it |
+| Twist Disarm | on | | A wrist twist while your blade rests on a staggered enemy's weapon knocks it out (with *Disarm Requires Stagger* off: any enemy) |
 | Twist Disarm Chance | 100 % | 0–100 % | Chance a fast enough twist disarms |
-| Twist Min Roll Speed | 400°/s | 100–1500°/s | How fast your blade must roll around itself when it meets the enemy's weapon |
+| Twist Min Roll Speed | 400°/s | 100–1500°/s | How fast you must twist your wrist while your blade rests on his |
 
 
 **Charge Stagger**

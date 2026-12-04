@@ -1,0 +1,49 @@
+# Step 3g: Twist Disarm out of a bind. Blade Hit Min Speed is set to its top (10 m/s), so the harness's strike is a slow
+# contact, a bind: with a 900°/s wrist roll it twists the sword out ("twist disarm on", "(twist, roll"), the log names the
+# touch speed and the blade hit threshold. Section 2: the other way round, a fresh NPC, Blade Hit Disarm off and Blade Hit Min
+# Speed 1: the same strike is a fast contact, and a fast contact never twists (no twist disarm line). A fresh game for the
+# disarm (see step3d). Written 2026-12-04, not run yet.
+
+wait-level
+# headset pace (headless the game runs at 330-1000 fps; BasHarness's own frame limiter, measured 90 fps)
+frame-rate 90
+press DMCS "Reset To Defaults"
+set-option DMCS "Debug Logging" true
+set-option DMCS "Charge Stagger Enabled" false
+set-option DMCS "Adrenaline Enabled" false
+set-option DMCS "Clash of Might Mode" Off
+set-option DMCS "Body Hit Drop" false
+player-invincible true
+turn-player 180
+set-option DMCS "Blade Hit Min Speed" 10
+spawn-npc HumanMale distance=0.9 angle=0 brain=HumanDummy
+npc-grab SwordShortCommon
+player-grab SwordShortCommon
+wait 1
+player-strike-weapon phase=ready
+mark
+hit-npc Torso push=1
+player-strike-weapon phase=strike twist=900 seconds=0.5 depth=0.4
+expect-log twist disarm on HumanMale
+expect-log (twist, roll
+expect-log blade hit from 10.0
+expect-no-log blade hit disarm on
+expect-npc holding false within=1
+
+# 2. A fast contact never twists: Blade Hit Disarm off, threshold 1 m/s, a fast strike with a roll
+turn-player 70
+spawn-npc HumanMale distance=0.9 angle=0 brain=HumanDummy
+npc-grab SwordShortCommon
+player-grab SwordShortCommon
+set-option DMCS "Blade Hit Disarm" false
+set-option DMCS "Blade Hit Min Speed" 1
+wait 1
+player-strike-weapon phase=ready
+hit-npc Torso push=1
+expect-npc staggered true within=0.2
+mark
+player-strike-weapon phase=strike twist=900 seconds=0.15 depth=0.4
+# only the log is checked: a hard enough blow can knock a sword out through the game's own physics
+expect-no-log twist disarm on
+expect-no-log blade hit disarm on
+quit

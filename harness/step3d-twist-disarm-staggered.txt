@@ -8,6 +8,8 @@ wait-level
 frame-rate 90
 press DMCS "Reset To Defaults"
 set-option DMCS "Debug Logging" true
+# these scenarios are about the twist: every harness contact counts as a bind (Blade Hit Disarm: step3e-step3g)
+set-option DMCS "Blade Hit Min Speed" 10
 set-option DMCS "Charge Stagger Enabled" false
 set-option DMCS "Adrenaline Enabled" false
 set-option DMCS "Clash of Might Mode" Off

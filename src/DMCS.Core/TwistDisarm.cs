@@ -158,6 +158,9 @@ namespace DMCS.Core
 
         NotStaggered,
         ChanceFailed,
+
+        /// <summary>The contact arrived at or above Blade Hit Min Speed: that is a blade hit, never a twist.</summary>
+        FastContact,
     }
 
     /// <summary>One blade contact (plain values read from the game by the caller).</summary>
@@ -166,8 +169,10 @@ namespace DMCS.Core
         public TwistContact(
             bool enabled, bool playerWeapon, bool enemyWeapon, bool enemyDeadOrPlayer, bool keepsShield, bool inLock,
             bool coolingDown, float rollRate, float minRollRate, bool requireStagger, bool staggered, float roll, float chance,
-            bool inParryGrace = false)
+            bool inParryGrace = false, float impactSpeed = 0f, float bladeHitMinSpeed = BladeHitSettings.DefaultMinSpeed)
         {
+            ImpactSpeed = impactSpeed;
+            BladeHitMinSpeed = bladeHitMinSpeed;
             InParryGrace = inParryGrace;
             RequireStagger = requireStagger;
             Staggered = staggered;
@@ -226,10 +231,17 @@ namespace DMCS.Core
 
         /// <summary>Inside Parry's disarm grace: the player parried this enemy moments ago.</summary>
         public bool InParryGrace { get; }
+
+        /// <summary>How fast the contact arrived (m/s, the collision's impact velocity).</summary>
+        public float ImpactSpeed { get; }
+
+        /// <summary>Blade Hit Min Speed (m/s): the one threshold that splits a hit from a bind.</summary>
+        public float BladeHitMinSpeed { get; }
     }
 
     /// <summary>
-    /// Twist Disarm (spec 2b): the player's weapon hits an enemy's weapon while the blade rolls around its own long axis
+    /// Twist Disarm (spec 2b; since 2026-12-04 only out of a bind: a contact slower than Blade Hit Min Speed, then the roll):
+    /// the player's weapon touches an enemy's weapon while the blade rolls around its own long axis
     /// faster than the minimum: the enemy drops it with the chance. Since 2026-11-20 only a staggered enemy, while Disarm
     /// Requires Stagger is on (as Dark Messiah: a stunned enemy, a power strike at its weapon). The stagger is checked after
     /// the roll, so the log names a fast twist that met an unstaggered enemy. This keeps it apart from Clash of Might, whose
@@ -264,6 +276,10 @@ namespace DMCS.Core
             {
                 return TwistDecision.InLock;
             }
+            if (BladeHitRule.IsFast(c.ImpactSpeed, c.BladeHitMinSpeed))
+            {
+                return TwistDecision.FastContact;
+            }
             if (c.RollRate < c.MinRollRate)
             {
                 return TwistDecision.TooSlow;
@@ -286,13 +302,14 @@ namespace DMCS.Core
         /// <summary>Decisions not worth a log line (no blade-on-blade contact with an enemy at all, or repeats).</summary>
         public static bool IsQuiet(TwistDecision d) =>
             d == TwistDecision.Disabled || d == TwistDecision.NotPlayerWeapon || d == TwistDecision.NotEnemyWeapon
-            || d == TwistDecision.EnemyDeadOrPlayer || d == TwistDecision.Cooldown;
+            || d == TwistDecision.EnemyDeadOrPlayer || d == TwistDecision.Cooldown || d == TwistDecision.FastContact;
 
         /// <summary>
         /// A decided contact starts the cooldown; a slow touch does not (see <see cref="TwistContact.CoolingDown"/>), nor a
         /// twist inside the parry grace, so a real twist just after the grace still counts.
         /// </summary>
-        public static bool StartsCooldown(TwistDecision d) => d != TwistDecision.TooSlow && d != TwistDecision.ParryGrace;
+        public static bool StartsCooldown(TwistDecision d) =>
+            d != TwistDecision.TooSlow && d != TwistDecision.ParryGrace && d != TwistDecision.FastContact;
 
         /// <summary>
         /// Bind, then twist: a contact that was only too slow is judged again every frame while the blades keep touching, so

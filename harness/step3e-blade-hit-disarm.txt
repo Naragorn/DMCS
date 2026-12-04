@@ -1,0 +1,50 @@
+# Step 3e: Blade Hit Disarm (Nadi 2026-12-04, split off Twist Disarm). The player's blade waits beside the standing
+# NPC's sword (phase=ready), a pushing torso hit staggers the NPC, then a fast strike (0.15 s) goes through its sword with
+# no wrist roll: it drops the sword and the log says "blade hit", not "twist". Blade Hit Min Speed is set to 2 m/s: the
+# harness's contacts measured 2.1-4.7 m/s (2026-11-20), the default 3 is unit-tested (BladeHitTests). Section 2: Blade Hit
+# Disarm off, the same fast strike on a fresh NPC disarms nothing. A fresh game for the disarm (see step3d).
+# Written 2026-12-04, not run yet.
+
+wait-level
+# headset pace (headless the game runs at 330-1000 fps; BasHarness's own frame limiter, measured 90 fps)
+frame-rate 90
+press DMCS "Reset To Defaults"
+set-option DMCS "Debug Logging" true
+set-option DMCS "Charge Stagger Enabled" false
+set-option DMCS "Adrenaline Enabled" false
+set-option DMCS "Clash of Might Mode" Off
+set-option DMCS "Body Hit Drop" false
+player-invincible true
+turn-player 180
+set-option DMCS "Blade Hit Min Speed" 2
+spawn-npc HumanMale distance=0.9 angle=0 brain=HumanDummy
+npc-grab SwordShortCommon
+player-grab SwordShortCommon
+wait 1
+player-strike-weapon phase=ready
+
+# 1. Staggered, fast strike, no twist: a blade hit
+mark
+hit-npc Torso push=1
+player-strike-weapon phase=strike twist=0 seconds=0.15 depth=0.4
+expect-log blade hit disarm on HumanMale
+expect-log (blade hit, hit
+expect-no-log twist disarm on
+expect-npc holding false within=1
+
+# 2. Blade Hit Disarm off: the same fast strike on a fresh NPC (the player turned 70° away from the first) disarms nothing
+turn-player 70
+spawn-npc HumanMale distance=0.9 angle=0 brain=HumanDummy
+npc-grab SwordShortCommon
+player-grab SwordShortCommon
+set-option DMCS "Blade Hit Disarm" false
+wait 1
+player-strike-weapon phase=ready
+hit-npc Torso push=1
+expect-npc staggered true within=0.2
+mark
+player-strike-weapon phase=strike twist=0 seconds=0.15 depth=0.4
+# only the log is checked: a hard enough blow can knock a sword out through the game's own physics (seen 2026-11-20)
+expect-no-log blade hit disarm on
+expect-no-log twist disarm on
+quit

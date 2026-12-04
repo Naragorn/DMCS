@@ -172,6 +172,37 @@ Not yet verified in game: that `HumanDummy` never picks anything up, and how the
 - Not verified: how fast a real wrist twist is in the headset (400°/s is a guess), and whether real swings in a fight give
   contacts the game reports (CollisionHandler drops slow contacts; the harness strike was 2.2–2.5 m/s).
 
+### Blade Hit Disarm and Twist Disarm as two paths (2026-12-04)
+
+- **Why (headset log 2026-12-03, 21:45-22:11, the player's own):** 26 "twist" disarms, all of them ordinary strikes on a
+  staggered enemy's blade; 24 came 0.6-1.4 s after a counter parry. `TwistRule` counts the fastest wrist roll in the
+  0.15 s before the contact (`TwistSettings.RollWindow`), and a normal swing already rolls 410-1140°/s, above *Twist Min
+  Roll Speed* (400°/s). The impact speeds of those contacts (`hit.impactVelocity.magnitude`) were 4-14 m/s. The player
+  likes "parry, then hit his blade, he drops it", and also wants real twists.
+- **Blade Hit Disarm** (`BladeHitRule`, `BladeHitSettings`, `src/DMCS.Core/BladeHit.cs`): a contact with impact speed >=
+  *Blade Hit Min Speed* (3 m/s, slider 1-10 step 0.5) of the player's held weapon on an enemy's held weapon, enemy
+  staggered (*Disarm Requires Stagger*), disarms with *Blade Hit Chance* (100 %). The wrist roll is not an input.
+- **Twist Disarm** (unchanged settings, narrowed): only out of a bind. One threshold splits the two: below *Blade Hit Min
+  Speed* a contact is a bind (judged every frame while the blades touch, as before), at or above it `TwistRule` answers
+  `FastContact` (quiet, starts no cooldown, never kept as a bind). `BladeHitRule.IsFast` is the single comparison, so
+  there is no gap and no double count (unit-tested at 2.99 / 3 / 3.01 m/s).
+- **Shared guards, both paths:** Disarm Strike on, the player's weapon, an enemy weapon, dead/player, kept shields, the
+  Clash of Might lock, the parry disarm grace (`Parry.InDisarmGrace`; a contact that meets it is no bind,
+  `KeepsJudging`), one decision per enemy per 0.5 s (own cooldown per path; a disarm by either marks both, so one disarm
+  per clash). Parry grace starts no cooldown on either path.
+- **Log lines:** `blade hit disarm on HumanMale0's SwordShortCommon (hit 6.20 m/s (min 3.0), roll 900°/s)` and
+  `blade on X's Y: no blade hit disarm, NotStaggered (hit ..., roll ...)`; `twist disarm on X's Y (roll 904°/s (min 400),
+  touch 2.31 m/s (blade hit from 3.0))` and `blade on X's Y: no twist disarm, TooSlow (...)`. The disarm reason in the
+  game's log starts with `blade hit,` or `twist,`.
+- **Menu (Disarm Strike):** Blade Hit Disarm (on), Blade Hit Chance (100 %), Blade Hit Min Speed (3 m/s), then the three
+  Twist rows. Tests: `BladeHitRuleTests`, `BladeHitVersusTwistTests`, `ModOptionMetadataTests`.
+- **Harness (written 2026-12-04, not run):** `step3e-blade-hit-disarm` (fast strike on a staggered NPC's blade -> "blade
+  hit"; Blade Hit Disarm off -> no disarm), `step3f-blade-hit-with-roll` (fast strike with 900°/s -> "blade hit", no
+  "twist"), `step3g-twist-from-bind` (threshold at 10 m/s, roll 900°/s -> "twist"; fast contact with the hit path off
+  never twists). `step3c`/`step3d` and the two twist films set Blade Hit Min Speed 10 so their contacts stay binds.
+- Not verified: the harness's contact speeds against the thresholds it sets (2.1-4.7 m/s measured 2026-11-20, no run since);
+  whether `impactVelocity` of a real swing matches the player's log (4-14 m/s); how the new split feels in the headset.
+
 ## Adrenaline (step 4a)
 
 - Meter `AdrenalineMeter` (Core): Filling → Ready (window) → empty again when the window runs out unused. Real time

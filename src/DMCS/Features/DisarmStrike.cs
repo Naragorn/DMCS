@@ -236,30 +236,64 @@ namespace DMCS
                 .Select(v => new ModOptionFloat(v.ToString("0", CultureInfo.InvariantCulture) + " cm", v)).ToArray();
 
         [ModOption(
-            name = TwistSettings.EnabledName,
-            tooltip = "Hit a staggered enemy's weapon with yours while you twist your wrist (the blade rolls around itself), and it drops it.",
+            name = BladeHitSettings.EnabledName,
+            tooltip = "Hit a staggered enemy's weapon with yours, hard enough, and it drops it. Parry first, then hit his blade.",
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
             order = 22)]
+        public static bool BladeHitEnabled { get; set; } = BladeHitSettings.DefaultEnabled;
+
+        [ModOption(
+            name = BladeHitSettings.ChanceName,
+            tooltip = "Chance (percent) that a hit on a staggered enemy's weapon makes him drop it.",
+            valueSourceName = nameof(BladeHitChanceValues),
+            category = DmcsCategories.DisarmStrike,
+            categoryOrder = DmcsCategories.DisarmStrikeOrder,
+            order = 23)]
+        [ModOptionSlider]
+        public static float BladeHitChance { get; set; } = BladeHitSettings.Chance.Default;
+
+        [ModOption(
+            name = BladeHitSettings.MinSpeedName,
+            tooltip = "How hard your blade must hit his to count as a hit. A slower touch is a bind, which only a twist can break.",
+            valueSourceName = nameof(BladeHitMinSpeedValues),
+            category = DmcsCategories.DisarmStrike,
+            categoryOrder = DmcsCategories.DisarmStrikeOrder,
+            order = 24)]
+        [ModOptionSlider]
+        public static float BladeHitMinSpeed { get; set; } = BladeHitSettings.MinSpeed.Default;
+
+        public static ModOptionFloat[] BladeHitChanceValues() =>
+            BladeHitSettings.Chance.Values().Select(v => new ModOptionFloat(v.ToString("0", CultureInfo.InvariantCulture) + " %", v)).ToArray();
+
+        public static ModOptionFloat[] BladeHitMinSpeedValues() =>
+            BladeHitSettings.MinSpeed.Values().Select(v => new ModOptionFloat(v.ToString("0.0", CultureInfo.InvariantCulture) + " m/s", v)).ToArray();
+
+        [ModOption(
+            name = TwistSettings.EnabledName,
+            tooltip = "Press your blade against a staggered enemy's weapon, then twist your wrist: it drops it. A hard hit does not count, that is Blade Hit Disarm.",
+            category = DmcsCategories.DisarmStrike,
+            categoryOrder = DmcsCategories.DisarmStrikeOrder,
+            order = 25)]
         public static bool TwistEnabled { get; set; } = TwistSettings.DefaultEnabled;
 
         [ModOption(
             name = TwistSettings.ChanceName,
-            tooltip = "Chance (percent) that a fast enough twist on a staggered enemy's weapon knocks it out.",
+            tooltip = "Chance (percent) that a twist makes a staggered enemy drop his weapon.",
             valueSourceName = nameof(TwistChanceValues),
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
-            order = 23)]
+            order = 26)]
         [ModOptionSlider]
         public static float TwistChance { get; set; } = TwistSettings.Chance.Default;
 
         [ModOption(
             name = TwistSettings.MinRollSpeedName,
-            tooltip = "How fast (degrees per second) your blade must roll around itself when it meets the enemy's weapon.",
+            tooltip = "How fast you must twist your wrist (degrees per second) while your blade rests on his.",
             valueSourceName = nameof(TwistMinRollSpeedValues),
             category = DmcsCategories.DisarmStrike,
             categoryOrder = DmcsCategories.DisarmStrikeOrder,
-            order = 24)]
+            order = 27)]
         [ModOptionSlider]
         public static float TwistMinRollSpeed { get; set; } = TwistSettings.MinRollSpeed.Default;
 

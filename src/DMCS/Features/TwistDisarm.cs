@@ -9,9 +9,11 @@ using UnityEngine;
 namespace DMCS
 {
     /// <summary>
-    /// Twist Disarm (spec 2b, part of Disarm Strike): the player's held weapon hits an enemy's held weapon while the
-    /// player's wrist rolls the blade around its own long axis faster than *Twist Min Roll Speed*: the enemy drops it
-    /// with *Twist Disarm Chance*, only while it is staggered (when Disarm Requires Stagger is on, as the hand hit).
+    /// Two disarm paths on a blade contact (spec 2b, part of Disarm Strike), split 2026-12-04 by one speed, *Blade Hit Min Speed*.
+    /// Blade Hit Disarm: a contact at or above it on a staggered enemy's held weapon disarms with *Blade Hit Chance*; the wrist
+    /// does not matter. Twist Disarm: a contact below it is a bind; while the blades keep touching, a wrist roll of the blade
+    /// around its own long axis faster than *Twist Min Roll Speed* disarms with *Twist Disarm Chance*. Both only while the enemy
+    /// is staggered (when Disarm Requires Stagger is on, as the hand hit).
     /// Blade contacts come from the player's weapons' own collision handlers (CollisionHandler.OnCollisionStartEvent, subscribed while the player holds them, as the game's own
     /// BladeDancer does); the roll from the controller's rig-local rotation (HandSpeeds.PeakRoll).
     /// </summary>
@@ -21,6 +23,7 @@ namespace DMCS
 
         private static readonly System.Random Dice = new System.Random();
         private static readonly ContactCooldown<int> Cooldown = new ContactCooldown<int>();
+        private static readonly ContactCooldown<int> HitCooldown = new ContactCooldown<int>();
         private static readonly ContactCooldown<int> SlowLogged = new ContactCooldown<int>();
         private static readonly HashSet<Item> Watched = new HashSet<Item>();
 
@@ -58,6 +61,7 @@ namespace DMCS
                 Unwatch(item);
             }
             Cooldown.Clear();
+            HitCooldown.Clear();
             SlowLogged.Clear();
             Binds.Clear();
             _hooked = false;
@@ -112,7 +116,15 @@ namespace DMCS
         {
             try
             {
-                if (hit != null && TwistRule.KeepsJudging(Handle(hit, out var inGrace), inGrace))
+                if (hit == null)
+                {
+                    return;
+                }
+                if (BladeHitRule.IsFast(hit.impactVelocity.magnitude, DisarmStrike.BladeHitMinSpeed))
+                {
+                    HandleBladeHit(hit);
+                }
+                else if (TwistRule.KeepsJudging(Handle(hit, out var inGrace), inGrace))
                 {
                     Binds[hit] = Time.unscaledTime;
                 }
@@ -156,38 +168,113 @@ namespace DMCS
             }
         }
 
+        /// <summary>The two sides of one blade contact, resolved from the collision's plain game objects.</summary>
+        private readonly struct Parties
+        {
+            public Parties(CollisionInstance hit)
+            {
+                var a = hit?.sourceColliderGroup?.collisionHandler?.item;
+                var b = hit?.targetColliderGroup?.collisionHandler?.item;
+                if (b != null && Watched.Contains(b) && (a == null || !Watched.Contains(a)))
+                {
+                    // The event's source is the other side: swap so "Mine" is the player's weapon.
+                    (a, b) = (b, a);
+                }
+                Mine = a;
+                Theirs = b;
+                PlayerHand = a?.handlers.FirstOrDefault(h => h != null && h.creature != null && h.creature.isPlayer);
+                EnemyHand = b?.mainHandler;
+                Enemy = EnemyHand?.creature;
+                Now = Time.unscaledTime;
+                Id = Enemy != null ? Enemy.GetInstanceID() : 0;
+                InGrace = Enemy != null && Parry.InDisarmGrace(Enemy);
+                Speed = hit != null ? hit.impactVelocity.magnitude : 0f;
+            }
+
+            public Item Mine { get; }
+            public Item Theirs { get; }
+            public RagdollHand PlayerHand { get; }
+            public RagdollHand EnemyHand { get; }
+            public Creature Enemy { get; }
+            public float Now { get; }
+            public int Id { get; }
+            public bool InGrace { get; }
+            public float Speed { get; }
+
+            public bool EnemyWeapon => EnemyHand != null && Theirs.data != null && Theirs.data.type == ItemData.Type.Weapon;
+            public bool EnemyDeadOrPlayer => Enemy == null || Enemy.isKilled || Enemy.isPlayer;
+            public bool KeepsShield => DisarmShield.Keeps(DisarmStrike.IsShieldItem(Theirs), DisarmStrike.ShieldsCanBeDisarmed);
+        }
+
+        private static string F(float value, string format) => value.ToString(format, CultureInfo.InvariantCulture);
+
+        /// <summary>A fast contact: a blade hit, judged once per contact (no wrist roll involved).</summary>
+        private static void HandleBladeHit(CollisionInstance hit)
+        {
+            var p = new Parties(hit);
+            var decision = BladeHitRule.Decide(new BladeHitContact(
+                DisarmStrike.Toggle.Enabled && DisarmStrike.BladeHitEnabled,
+                p.PlayerHand != null,
+                p.EnemyWeapon,
+                p.EnemyDeadOrPlayer,
+                p.KeepsShield,
+                ClashOfMight.IsLocked,
+                p.Enemy != null && HitCooldown.IsCoolingDown(p.Id, p.Now),
+                p.InGrace,
+                p.Speed,
+                DisarmStrike.BladeHitMinSpeed,
+                DisarmStrike.RequireStagger,
+                p.Enemy != null && HitInfo.IsStaggered(p.Enemy),
+                (float)Dice.NextDouble(),
+                DisarmStrike.BladeHitChance / 100f));
+            if (BladeHitRule.IsQuiet(decision))
+            {
+                return;
+            }
+            if (BladeHitRule.StartsCooldown(decision))
+            {
+                HitCooldown.Mark(p.Id, p.Now, TwistSettings.ContactCooldown);
+            }
+            var roll = p.PlayerHand != null ? HandSpeeds.PeakRoll(p.PlayerHand.side, BladeAxis(p.Mine, p.PlayerHand), TwistSettings.RollWindow) : 0f;
+            var facts = "hit " + F(p.Speed, "0.00") + " m/s (min " + F(DisarmStrike.BladeHitMinSpeed, "0.0") + "), roll " + F(roll, "0") + "°/s";
+            var what = p.Enemy?.name + "'s " + p.Theirs.data?.id;
+            if (decision != BladeHitDecision.Disarm)
+            {
+                Dmcs.Log.Debug(Channel, "blade on " + what + ": no blade hit disarm, " + decision + " (" + facts + ")");
+                return;
+            }
+            var along = hit.impactVelocity.sqrMagnitude > 0.0001f ? hit.impactVelocity : p.Theirs.transform.position - p.PlayerHand.transform.position;
+            if (DisarmStrike.DisarmAlong(p.Enemy, p.EnemyHand, along, "blade hit, " + facts, hit))
+            {
+                Cooldown.Mark(p.Id, p.Now, TwistSettings.ContactCooldown);
+                Dmcs.Log.Debug(Channel, "blade hit disarm on " + what + " (" + facts + ")");
+            }
+        }
+
+        /// <summary>A slow contact (a bind): judged for a twist, once at the contact and again every frame.</summary>
         private static TwistDecision Handle(CollisionInstance hit, out bool inGrace)
         {
-            var mine = hit?.sourceColliderGroup?.collisionHandler?.item;
-            var theirs = hit?.targetColliderGroup?.collisionHandler?.item;
-            if (theirs != null && Watched.Contains(theirs) && (mine == null || !Watched.Contains(mine)))
-            {
-                // The event's source is the other side: swap so "mine" is the player's weapon.
-                (mine, theirs) = (theirs, mine);
-            }
-            var playerHand = mine?.handlers.FirstOrDefault(h => h != null && h.creature != null && h.creature.isPlayer);
-            var enemyHand = theirs?.mainHandler;
-            var enemy = enemyHand?.creature;
-            var now = Time.unscaledTime;
-            var id = enemy != null ? enemy.GetInstanceID() : 0;
-            var axis = BladeAxis(mine, playerHand);
-            var rate = playerHand != null ? HandSpeeds.PeakRoll(playerHand.side, axis, TwistSettings.RollWindow) : 0f;
-            inGrace = enemy != null && Parry.InDisarmGrace(enemy);
+            var p = new Parties(hit);
+            var axis = BladeAxis(p.Mine, p.PlayerHand);
+            var rate = p.PlayerHand != null ? HandSpeeds.PeakRoll(p.PlayerHand.side, axis, TwistSettings.RollWindow) : 0f;
+            inGrace = p.InGrace;
             var decision = TwistRule.Decide(new TwistContact(
                 DisarmStrike.Toggle.Enabled && DisarmStrike.TwistEnabled,
-                playerHand != null,
-                enemyHand != null && theirs.data != null && theirs.data.type == ItemData.Type.Weapon,
-                enemy == null || enemy.isKilled || enemy.isPlayer,
-                DisarmShield.Keeps(DisarmStrike.IsShieldItem(theirs), DisarmStrike.ShieldsCanBeDisarmed),
+                p.PlayerHand != null,
+                p.EnemyWeapon,
+                p.EnemyDeadOrPlayer,
+                p.KeepsShield,
                 ClashOfMight.IsLocked,
-                enemy != null && Cooldown.IsCoolingDown(id, now),
+                p.Enemy != null && Cooldown.IsCoolingDown(p.Id, p.Now),
                 rate,
                 DisarmStrike.TwistMinRollSpeed,
                 DisarmStrike.RequireStagger,
-                enemy != null && HitInfo.IsStaggered(enemy),
+                p.Enemy != null && HitInfo.IsStaggered(p.Enemy),
                 (float)Dice.NextDouble(),
                 DisarmStrike.TwistChance / 100f,
-                inGrace));
+                p.InGrace,
+                p.Speed,
+                DisarmStrike.BladeHitMinSpeed));
             if (TwistRule.IsQuiet(decision))
             {
                 return decision;
@@ -195,28 +282,29 @@ namespace DMCS
             if (!TwistRule.StartsCooldown(decision))
             {
                 // Logged once per enemy per cooldown, so a long blade bind does not flood the log; it starts no cooldown.
-                if (SlowLogged.IsCoolingDown(id, now))
+                if (SlowLogged.IsCoolingDown(p.Id, p.Now))
                 {
                     return decision;
                 }
-                SlowLogged.Mark(id, now, TwistSettings.ContactCooldown);
+                SlowLogged.Mark(p.Id, p.Now, TwistSettings.ContactCooldown);
             }
             else
             {
-                Cooldown.Mark(id, now, TwistSettings.ContactCooldown);
+                Cooldown.Mark(p.Id, p.Now, TwistSettings.ContactCooldown);
             }
-            var facts = "roll " + rate.ToString("0", CultureInfo.InvariantCulture) + "°/s (min "
-                + DisarmStrike.TwistMinRollSpeed.ToString("0", CultureInfo.InvariantCulture) + "), hit "
-                + hit.impactVelocity.magnitude.ToString("0.00", CultureInfo.InvariantCulture) + " m/s";
+            var facts = "roll " + F(rate, "0") + "°/s (min " + F(DisarmStrike.TwistMinRollSpeed, "0") + "), touch "
+                + F(p.Speed, "0.00") + " m/s (blade hit from " + F(DisarmStrike.BladeHitMinSpeed, "0.0") + ")";
+            var what = p.Enemy.name + "'s " + p.Theirs.data?.id;
             if (decision != TwistDecision.Disarm)
             {
-                Dmcs.Log.Debug(Channel, "blade on " + enemy.name + "'s " + theirs.data?.id + ": no twist disarm, " + decision + " (" + facts + ")");
+                Dmcs.Log.Debug(Channel, "blade on " + what + ": no twist disarm, " + decision + " (" + facts + ")");
                 return decision;
             }
-            var along = hit.impactVelocity.sqrMagnitude > 0.0001f ? hit.impactVelocity : theirs.transform.position - playerHand.transform.position;
-            if (DisarmStrike.DisarmAlong(enemy, enemyHand, along, "twist, " + facts, hit))
+            var along = hit.impactVelocity.sqrMagnitude > 0.0001f ? hit.impactVelocity : p.Theirs.transform.position - p.PlayerHand.transform.position;
+            if (DisarmStrike.DisarmAlong(p.Enemy, p.EnemyHand, along, "twist, " + facts, hit))
             {
-                Dmcs.Log.Debug(Channel, "twist disarm on " + enemy.name + "'s " + theirs.data?.id + " (" + facts + ")");
+                HitCooldown.Mark(p.Id, p.Now, TwistSettings.ContactCooldown);
+                Dmcs.Log.Debug(Channel, "twist disarm on " + what + " (" + facts + ")");
             }
             return decision;
         }

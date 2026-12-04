@@ -1,0 +1,29 @@
+# Step 3f: a fast strike that also rolls the wrist is a blade hit, never a twist (headset log 2026-12-03: ordinary swings
+# roll 410-1140°/s, and 24 of 26 "twist" disarms were such strikes). Same set-up as step3e, but twist=900 during the strike.
+# Written 2026-12-04, not run yet.
+
+wait-level
+# headset pace (headless the game runs at 330-1000 fps; BasHarness's own frame limiter, measured 90 fps)
+frame-rate 90
+press DMCS "Reset To Defaults"
+set-option DMCS "Debug Logging" true
+set-option DMCS "Charge Stagger Enabled" false
+set-option DMCS "Adrenaline Enabled" false
+set-option DMCS "Clash of Might Mode" Off
+set-option DMCS "Body Hit Drop" false
+player-invincible true
+turn-player 180
+set-option DMCS "Blade Hit Min Speed" 2
+spawn-npc HumanMale distance=0.9 angle=0 brain=HumanDummy
+npc-grab SwordShortCommon
+player-grab SwordShortCommon
+wait 1
+player-strike-weapon phase=ready
+mark
+hit-npc Torso push=1
+player-strike-weapon phase=strike twist=900 seconds=0.15 depth=0.4
+expect-log blade hit disarm on HumanMale
+expect-log roll
+expect-no-log twist disarm on
+expect-npc holding false within=1
+quit
