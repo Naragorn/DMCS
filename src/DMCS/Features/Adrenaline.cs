@@ -422,7 +422,8 @@ namespace DMCS
                     {
                         return;
                     }
-                    var atStart = AdrenalineCritical.Decide(Toggle.Enabled, Meter.State == AdrenalineState.Ready, target, hit, source, armed);
+                    var fund = CriticalRule.Fund(Meter.State == AdrenalineState.Ready, AdrenalineCritical.KneelerWaits);
+                    var atStart = AdrenalineCritical.Decide(Toggle.Enabled, fund != CriticalFund.None, target, hit, source, armed);
                     if (atStart == CriticalDecision.Critical)
                     {
                         PendingCritical.Add(hit);
@@ -457,7 +458,7 @@ namespace DMCS
                     Critical?.Invoke(target);
                     return;
                 }
-                if (PendingCritical.Remove(hit) && SpendCritical())
+                if (PendingCritical.Remove(hit) && (SpendCritical() || AdrenalineCritical.HandOverKneel(target)))
                 {
                     AdrenalineCritical.Execute(target, hit, source);
                     AdrenalineSignals.Flare();

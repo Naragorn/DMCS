@@ -23,6 +23,18 @@ namespace DMCS.Core
         SameSwing,
     }
 
+    /// <summary>What pays for a critical (CriticalRule.Fund).</summary>
+    public enum CriticalFund
+    {
+        None,
+
+        /// <summary>The full meter.</summary>
+        Meter,
+
+        /// <summary>The fatality an enemy kneeling alive holds: it gets up, the hit enemy takes it.</summary>
+        Kneeler,
+    }
+
     /// <summary>The facts and settings that decide whether a hit is the critical (plain values, read by the caller).</summary>
     public readonly struct CriticalHit
     {
@@ -103,12 +115,26 @@ namespace DMCS.Core
         }
 
         /// <summary>
-        /// The chest-stab fatality: a stab into the torso. The game marks a stab by penetration
-        /// (DamageStruct.penetration != None); a Pierce hit counts too, as its blade went in.
+        /// The chest-stab fatality: a stab into the torso. A stab is a Pierce hit (the point): the game gives a slash
+        /// that bites a penetration too (Damager: a Slash damager may skewer), so penetration alone is no stab (headset
+        /// run 2026-12-04: a 16.9 m/s torso slash knelt the enemy instead of cutting it).
         /// </summary>
-        public static bool IsChestStab(bool hitTorso, bool penetrating, bool pierceDamage)
+        public static bool IsChestStab(bool hitTorso, bool pierceDamage) => hitTorso && IsStab(pierceDamage);
+
+        /// <summary>A stab: a Pierce hit, the point going in (not a slash that sank in).</summary>
+        public static bool IsStab(bool pierceDamage) => pierceDamage;
+
+        /// <summary>
+        /// What pays for a critical: a full meter, else the fatality an enemy kneeling alive still holds (the kneel spent
+        /// the meter on it). A hard hit on another enemy then takes the fatality, and the kneeling one gets up.
+        /// </summary>
+        public static CriticalFund Fund(bool meterReady, bool kneelerWaits)
         {
-            return hitTorso && (penetrating || pierceDamage);
+            if (meterReady)
+            {
+                return CriticalFund.Meter;
+            }
+            return kneelerWaits ? CriticalFund.Kneeler : CriticalFund.None;
         }
 
         /// <summary>

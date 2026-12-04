@@ -442,14 +442,36 @@ public class CriticalRuleTests
         Assert.Equal(CriticalDecision.Ranged, CriticalRule.Decide(Hit(source: HitSource.PlayerThrown, impact: 0f)));
     }
 
+    // Headset run 2026-12-04: a 16.9 m/s slash into the torso that sank in (the game gives a biting slash a penetration
+    // too) was taken for a chest stab: no slow motion, no throw, and 5 s of adrenaline signals waiting for a finish.
     [Theory]
-    [InlineData(true, true, false, true)]
-    [InlineData(true, false, true, true)]
-    [InlineData(true, false, false, false)]
-    [InlineData(false, true, true, false)]
-    public void AChestStab_IsATorsoHitThatWentIn(bool torso, bool penetrating, bool pierce, bool expected)
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, false)]
+    public void AChestStab_IsAPierceIntoTheTorso(bool torso, bool pierce, bool expected)
     {
-        Assert.Equal(expected, CriticalRule.IsChestStab(torso, penetrating, pierce));
+        Assert.Equal(expected, CriticalRule.IsChestStab(torso, pierce));
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void AStab_IsAPierceHit_NotASlashThatSankIn(bool pierce, bool expected)
+    {
+        Assert.Equal(expected, CriticalRule.IsStab(pierce));
+    }
+
+    // Headset run 2026-12-04: while one enemy knelt (the meter spent on its surrender), the player cut another one and
+    // nothing happened; the signals ran on until the kneeling one stood up. The waiting fatality goes to any hard hit.
+    [Theory]
+    [InlineData(true, false, CriticalFund.Meter)]
+    [InlineData(true, true, CriticalFund.Meter)]
+    [InlineData(false, true, CriticalFund.Kneeler)]
+    [InlineData(false, false, CriticalFund.None)]
+    public void TheFatality_ComesFromTheMeter_ElseFromAWaitingKneeler(bool meterReady, bool kneelerWaits, CriticalFund expected)
+    {
+        Assert.Equal(expected, CriticalRule.Fund(meterReady, kneelerWaits));
     }
 
     // User 2026-11-26 (Windows log of the day: a fist and a blunt hit took heads off): only a cutting edge cuts, as in

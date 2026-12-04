@@ -152,8 +152,7 @@ namespace DMCS
                 NeedsHardSwing, hit.impactVelocity.magnitude, MinSwingSpeed, armed));
         }
 
-        private static bool IsStab(CollisionInstance hit) =>
-            hit.damageStruct.penetration != DamageStruct.Penetration.None || hit.damageStruct.damageType == DamageType.Pierce;
+        private static bool IsStab(CollisionInstance hit) => CriticalRule.IsStab(hit.damageStruct.damageType == DamageType.Pierce);
 
         public static bool IsKneeling(Creature target) => target != null && Kneeling.ContainsKey(target.GetInstanceID());
 
@@ -167,7 +166,6 @@ namespace DMCS
             var part = hit.damageStruct.hitRagdollPart;
             return ChestStabKneels && CriticalRule.IsChestStab(
                 part != null && part.type == RagdollPart.Type.Torso,
-                hit.damageStruct.penetration != DamageStruct.Penetration.None,
                 hit.damageStruct.damageType == DamageType.Pierce);
         }
 
@@ -435,6 +433,29 @@ namespace DMCS
             Dmcs.Log.Debug(Channel, "execution of " + target.name);
             Execute(target, hit, source, stabKneels: true);
             return true;
+        }
+
+        /// <summary>An enemy kneels alive and still holds the fatality the meter was spent on (CriticalRule.Fund).</summary>
+        public static bool KneelerWaits => Kneeling.Values.Any(v => v.Creature != null && !v.Creature.isKilled);
+
+        /// <summary>
+        /// A hard hit on another enemy takes the kneeling one's fatality: the kneel ends as if its time ran out (it gets
+        /// up, or dies by Kneel Death Chance). False if nobody kneels alive.
+        /// </summary>
+        public static bool HandOverKneel(Creature hit)
+        {
+            foreach (var pair in Kneeling.ToList())
+            {
+                var kneeler = pair.Value.Creature;
+                if (kneeler == null || kneeler.isKilled || kneeler == hit)
+                {
+                    continue;
+                }
+                Dmcs.Log.Debug(Channel, "the fatality of " + kneeler.name + " (kneeling) goes to " + (hit != null ? hit.name : "?"));
+                EndKneel(pair.Key, pair.Value);
+                return true;
+            }
+            return false;
         }
 
         private static void EndKneel(int id, Victim victim)
