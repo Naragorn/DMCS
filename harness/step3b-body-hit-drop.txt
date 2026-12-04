@@ -73,7 +73,7 @@ expect-npc holding true within=0
 set-option DMCS "Punch Min Speed" 0
 mark
 hit-npc Torso swing=0
-expect-log body hit Torso, 100 %
+expect-log body hit, Torso, 100 %
 expect-npc holding false within=0.5
 set-option DMCS "Punch Min Speed" 1.5
 expect-log may re-arm
@@ -90,7 +90,7 @@ hit-npc Torso
 expect-log ChanceFailed at 0 %, hit 1 in this stagger, sparks 1, haptic pulse
 expect-npc holding true within=0
 hit-npc LeftLeg
-expect-log body hit LeftLeg, 100 %, hit 2 in this stagger
+expect-log body hit, LeftLeg, 100 %, hit 2 in this stagger
 expect-log dropped DaggerCommon (flung at 3.0 m/s)
 expect-npc holding false within=0.5
 expect-log may re-arm
@@ -205,7 +205,7 @@ expect-log TooFewHits, hit 2 of 3
 expect-npc holding true within=0
 mark
 hit-npc Torso
-expect-log body hit Torso, 100 %, hit 3 in this stagger
+expect-log body hit, Torso, 100 %, hit 3 in this stagger
 expect-npc holding false within=0.5
 
 press DMCS "Reset To Defaults"

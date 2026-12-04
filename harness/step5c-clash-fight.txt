@@ -57,7 +57,7 @@ mark
 await-log 30 blade flashes
 player-parry
 expect-log its sword flies away (simple clash)
-expect-log (clash at the star): dropped SwordShortCommon
+expect-log (clash, at the star): dropped SwordShortCommon
 expect-log [DMCS][Adrenaline] +25 ClashWin (HumanMale
 expect-npc holding false within=1
 screenshot simple-disarm of=npc

@@ -1,6 +1,7 @@
 # Persistence part 2 (new game start, same harness prefix): the values from part 1 are back.
 # The game applies saved values after the scripts load (Options.ApplyModOptions), so the check is the
 # Settings line DMCS logs once the level has loaded.
+# harness: keep-options
 wait-level
 expect-log [DMCS] Settings: Debug Logging=on | Clash of Might=Enabled | Disarm Strike=Disabled | Charge Stagger=Enabled | Adrenaline=Enabled | Parry=Enabled
 expect-option DMCS "Debug Logging" true

@@ -59,6 +59,8 @@ set-option DMCS "Blade Hit Disarm" true
 option-exists DMCS "Blade Hit Min Hits" category="Disarm Strike" type=Int32 interaction=Slider save=true
 expect-option DMCS "Blade Hit Min Hits" 1
 set-option DMCS "Blade Hit Min Hits" 2
+# The strike can graze his hand too; a hand hit would disarm first (harness 2026-12-04: "hand hit, RightHand" after hit 1 of 2).
+set-option DMCS "Hand Hit Disarm" false
 wait 1
 player-strike-weapon phase=ready
 hit-npc Torso push=1
