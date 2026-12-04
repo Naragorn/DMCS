@@ -21,31 +21,40 @@ player-grab SwordLongCommon hand=both
 
 # 1. A big swing without a lock: one hand (both hands only in a lock, Nadi 2026-12-04: in a swing the hand trailed the
 # handle by 13-42 cm).
+# One hand on the player's sword: a real block of the swing cannot lock (a lock needs both hands).
+player-release hand=left
 mark
 await-log 30 blade flashes
 wait 1
-expect-no-log in both hands
+expect-no-log in both hands:
 expect-no-log both hands |
+player-grab SwordLongCommon hand=both
 
-# 2. A lock: both hands stay on the handle while the blades are locked, then let go.
+# 2. A lock: the hand reaches the handle over Clash Enemy Grip Blend (0.35 s, eased), the fingers close with it, both stay
+# while the blades are locked, then let go the same way. "grip frame" lines (every frame of both blends) show there is
+# no jump between two frames; the film shows it at the game's pace.
 mark
 await-log 30 blade flashes
+record-start grip fps=30 width=640 height=360 views=npc distance=1.4 rise=1.1 angle=120
 player-parry
 expect-log blades locked with HumanMale
 expect-log in both hands:
-await-log 2 both hands | HumanMale
+await-log 2 grip frame | HumanMale0 | f=
+await-log 2 eased 1.000
 wait 1
 screenshot both-hands-lock-side of=npc distance=2 angle=90
 screenshot both-hands-lock-front of=npc distance=2 angle=150
 await-log 8 blades unlocked (Decided
 await-log 2 lets go with its
 expect-log (the lock is over)
+wait 0.5
+record-stop
 
 # 3. Off: one hand, nothing steered.
 set-option DMCS "Clash Enemy Both Hands" false
 mark
 await-log 30 blade flashes
 wait 1
-expect-no-log in both hands
+expect-no-log in both hands:
 expect-no-log both hands |
 quit

@@ -1661,3 +1661,15 @@ changes: the weapons pass through each other only while the blades do not touch 
 player's weapon uses speculative continuous collision during the lock (a held weapon is Discrete, the game's
 `collisionDetection.grabbed`; at 1-4 m/s it moves several cm per physics step, more than a blade is thick). Derived,
 not measured: the harness's block has no physical contact, so neither change can be seen there. Headset.
+
+**Grip pace (Nadi, 2026-12-04: "flickert seine hand hin oder kommt die im realistischen tempo").** At 0.15 s the hand
+covered about half a metre in at most 0.25 s, and the fingers closed in one frame (the finger meshes were switched from
+the animation's bones to the ragdoll's posed ones). Now: Grip Blend 0.35 s, eased (smoothstep); the finger meshes stay on
+the animation's bones and are blended bone by bone towards the posed grip (at 0 exactly the empty hand's fingers); the
+main hand's pin is fully on while the grip is on (blended with it, the sword moved up to 9 cm mid-reach); the grip point
+rides on the main hand's animated bone (on the sword it moved only in physics steps and the body jittered while the
+enemy moved again after the lock). Debug Logging writes a `grip frame` line per frame of both blends, read in Update
+(the drawn pose). Windows harness `step5e`, run `20261204-130658`, headless (about 400 fps, physics steps between):
+reach: hand 0.43 -> 0.08 m, at most 2.3 cm a frame; fingers 0 -> 59°, at most 1.8° a frame; main hand 0 cm off its swing.
+let go (the enemy moves again): fingers at most 3.6° a frame; the IK's body turn changes up to 6.3° a frame (17.6° with
+the point on the sword). Open: whether that last jitter is seen in the headset at 90 fps.

@@ -40,8 +40,12 @@ namespace DMCS.Core
         /// <summary>Metres between the two hands' grip points along the handle: about one hand's width (a guess).</summary>
         public static readonly SliderSpec HandSpacing = new SliderSpec(HandSpacingName, 0.05f, 0.15f, 0.01f, 0.09f);
 
-        /// <summary>Seconds the off hand takes to reach the handle or to let go (a guess; no snap in either direction).</summary>
-        public static readonly SliderSpec Blend = new SliderSpec(BlendName, 0f, 0.5f, 0.05f, 0.15f);
+        /// <summary>
+        /// Seconds the off hand (and its fingers) take to reach the handle or to let go. 0.15 s moved the hand about half a
+        /// metre in at most 0.25 s, 2-3 m/s or more (Windows harness 2026-12-04; Nadi: does it snap or come at a real pace?).
+        /// 0.35 s is a guess for a calm reach (headset).
+        /// </summary>
+        public static readonly SliderSpec Blend = new SliderSpec(BlendName, 0f, 1f, 0.05f, 0.35f);
     }
 
     public static class ClashTwoHands
@@ -110,5 +114,15 @@ namespace DMCS.Core
         /// flying sword.
         /// </summary>
         public static bool LetGoAtOnce(bool mainHandStillHolds, bool npcAlive) => !mainHandStillHolds || !npcAlive;
+
+        /// <summary>
+        /// The blend as the hand and fingers move: slow at the start and at the end (smoothstep), so neither the reach nor
+        /// the letting go starts or stops with a jolt. 0 and 1 stay 0 and 1; outside them it is clamped.
+        /// </summary>
+        public static float Ease(float weight)
+        {
+            var w = Math.Max(0f, Math.Min(1f, weight));
+            return w * w * (3f - (2f * w));
+        }
     }
 }

@@ -80,10 +80,29 @@ public class ClashTwoHandsTests
         Assert.Equal(atOnce, ClashTwoHands.LetGoAtOnce(mainHolds, alive));
 
     [Fact]
-    public void Defaults_OnWithAHandsWidthAndAShortBlend()
+    public void Defaults_OnWithAHandsWidthAndACalmBlend()
     {
         Assert.True(ClashTwoHandsSettings.DefaultEnabled);
         Assert.Equal(0.09f, ClashTwoHandsSettings.HandSpacing.Default, 3);
-        Assert.Equal(0.15f, ClashTwoHandsSettings.Blend.Default, 3);
+        Assert.Equal(0.35f, ClashTwoHandsSettings.Blend.Default, 3);
+    }
+
+    [Theory]
+    [InlineData(0f, 0f)]
+    [InlineData(1f, 1f)]
+    [InlineData(0.5f, 0.5f)]
+    [InlineData(0.25f, 0.15625f)]
+    [InlineData(0.75f, 0.84375f)]
+    [InlineData(-1f, 0f)]
+    [InlineData(2f, 1f)]
+    public void Ease_IsSmoothstep_Clamped(float weight, float expected) =>
+        Assert.Equal(expected, ClashTwoHands.Ease(weight), 5);
+
+    [Fact]
+    public void Ease_StartsAndEndsSlowly()
+    {
+        // The first and last tenth of the blend move the hand less than a tenth each: no jolt at either end.
+        Assert.True(ClashTwoHands.Ease(0.1f) < 0.1f);
+        Assert.True(1f - ClashTwoHands.Ease(0.9f) < 0.1f);
     }
 }

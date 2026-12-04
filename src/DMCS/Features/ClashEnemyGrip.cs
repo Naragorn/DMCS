@@ -126,6 +126,7 @@ namespace DMCS
                 return;
             }
             grip.Apply(grip.Weight);
+            grip.LogShown();
             if (now >= grip.NextLog)
             {
                 grip.NextLog = now + LogInterval;
@@ -211,13 +212,28 @@ namespace DMCS
                 ik.SetHandAnchor(off.side, Anchor);
                 ik.SetHandWeight(off.side, 0f, 0f);
                 BeginFullBody(main);
+                // The grip point rides on the main hand's animated bone, not on the sword: the sword moves only in physics
+                // steps (an NPC's held weapon follows its hand by a joint), so a target on it moved every other frame
+                // between physics steps and the body jittered 3-6° a frame (once 18°) while the enemy moved again at the
+                // end of the lock (Windows harness 2026-12-04). The main hand is pinned to that bone, the sword to the hand.
+                if (_mainBone != null)
+                {
+                    Point.SetParent(_mainBone, true);
+                }
                 IgnoreWeapon(true);
                 off.poser.SetDefaultPose(pose.defaultHandPoseData);
                 off.poser.SetTargetPose(pose.targetHandPoseData);
                 off.poser.SetTargetWeight(pose.targetWeight);
-                // An NPC's empty hand shows the animation's fingers (RagdollHand.RefreshFingerMeshParent); the posed ones
-                // close around the handle.
-                off.AttachFingerMeshBoneToRagdoll(force: true);
+                if (Dmcs.Log.DebugEnabled)
+                {
+                    var f0 = off.fingers.Count > 0 ? off.fingers[0] : null;
+                    Dmcs.Log.Debug("Clash", "grip fingers | " + off.fingers.Count + " fingers"
+                        + (f0 == null ? "" : ", first: mesh " + (f0.proximal.mesh != null) + " animation " + (f0.proximal.animation != null) + " collider " + (f0.proximal.collider != null))
+                        + ", index in list " + off.fingers.Contains(off.fingerIndex));
+                }
+                // The posed fingers are the ragdoll's; an NPC's empty hand shows the animation's (RagdollHand.
+                // RefreshFingerMeshParent). The visible fingers blend from the one to the other with the grip (PoseFingers),
+                // instead of switching in one frame.
             }
 
             public Creature Npc { get; }
@@ -229,6 +245,11 @@ namespace DMCS
             public Transform Point { get; }
             public Transform Anchor { get; }
             public float Weight { get; set; }
+
+            /// <summary>The weight as applied (eased): the fingers follow it after each IK pass.</summary>
+            public float Eased { get; private set; }
+
+            private float _loggedEased = -1f;
             public float LastStep { get; set; }
             public float NextLog { get; set; }
 
@@ -236,6 +257,10 @@ namespace DMCS
             public float MainDrift { get; private set; } = -1f;
 
             public float ChestTurn { get; private set; } = -1f;
+
+            /// <summary>How far the chest turned (relative to the body) since the last frame, as seen: a jolt shows here.</summary>
+            private Quaternion _chestLast;
+            private bool _hasChestLast;
 
             private readonly List<(Collider Arm, Collider Weapon)> _ignored = new List<(Collider Arm, Collider Weapon)>();
 
@@ -333,9 +358,11 @@ namespace DMCS
                 _fik.SetFullbody(true);
             }
 
-            /// <summary>The grip's weight on both hands and both arm mappings.</summary>
-            public void Apply(float weight)
+            /// <summary>The grip's weight, eased (ClashTwoHands.Ease), on both hands, both arm mappings and the fingers.</summary>
+            public void Apply(float linear)
             {
+                var weight = ClashTwoHands.Ease(linear);
+                Eased = weight;
                 Ik.SetHandWeight(Off.side, weight, weight);
                 if (_fik == null)
                 {
@@ -344,8 +371,13 @@ namespace DMCS
                 _offMapping.weight = Mathf.Lerp(_offMappingBefore, 1f, weight);
                 if (PinOwned())
                 {
-                    Ik.SetHandWeight(Main.side, weight, weight);
-                    _mainMapping.weight = Mathf.Lerp(_mainMappingBefore, 1f, weight);
+                    // The pin is the main hand's animated place, so at full weight it changes nothing by itself; it only
+                    // keeps the hand (and the sword) where the swing put it while the body bends. Blended with the grip it
+                    // let the sword move up to 9 cm mid-reach (Windows harness 2026-12-04, frame log). While the grip is
+                    // on at all, it is fully on.
+                    var pin = weight > 0f ? 1f : 0f;
+                    Ik.SetHandWeight(Main.side, pin, pin);
+                    _mainMapping.weight = weight > 0f ? 1f : _mainMappingBefore;
                 }
             }
 
@@ -392,8 +424,85 @@ namespace DMCS
 
             private void SampleAfterIk()
             {
+                PoseFingers(Eased);
                 MainDrift = _pin != null && _mainBone != null ? Vector3.Distance(_mainBone.position, _pin.position) : -1f;
                 ChestTurn = _chest != null ? Quaternion.Angle(_chestBefore, _chest.rotation) : -1f;
+            }
+
+            /// <summary>
+            /// The visible fingers between the animation's (0) and the ragdoll's posed grip (1), bone by bone down each finger,
+            /// built on the animated hand: at 0 exactly where the game puts an empty NPC hand's fingers, so neither end jumps.
+            /// </summary>
+            private void PoseFingers(float weight)
+            {
+                if (Off == null)
+                {
+                    return;
+                }
+                foreach (var finger in Off.fingers)
+                {
+                    var parent = finger.proximal.animation != null ? finger.proximal.animation.parent : null;
+                    if (parent == null)
+                    {
+                        continue;
+                    }
+                    var position = parent.position;
+                    var rotation = parent.rotation;
+                    var scale = parent.lossyScale.x;
+                    if (PoseBone(finger.proximal, weight, scale, ref position, ref rotation))
+                    {
+                        if (PoseBone(finger.intermediate, weight, scale, ref position, ref rotation))
+                        {
+                            PoseBone(finger.distal, weight, scale, ref position, ref rotation);
+                        }
+                    }
+                }
+            }
+
+            private static bool PoseBone(RagdollHand.Finger.Bone bone, float weight, float scale, ref Vector3 position, ref Quaternion rotation)
+            {
+                if (bone.mesh == null || bone.animation == null || bone.collider == null)
+                {
+                    return false;
+                }
+                var posed = bone.collider.transform;
+                position += rotation * (Vector3.Lerp(bone.animation.localPosition, posed.localPosition, weight) * scale);
+                rotation *= Quaternion.Slerp(bone.animation.localRotation, posed.localRotation, weight);
+                bone.mesh.SetPositionAndRotation(position, rotation);
+                return true;
+            }
+
+            /// <summary>
+            /// Debug Logging: every frame while the hand reaches the handle or lets go, what the last frame showed (read in
+            /// Update, before the animator: the bones still hold the drawn pose; the IK callbacks fire several times a frame
+            /// at different stages). How far the hand is from the handle, how far the fingers have closed, how far the chest
+            /// turned against the body since the frame before: a jump between two frames shows here.
+            /// </summary>
+            public void LogShown()
+            {
+                if (!Dmcs.Log.DebugEnabled || Mathf.Approximately(Eased, _loggedEased))
+                {
+                    return;
+                }
+                _loggedEased = Eased;
+                var closed = 0f;
+                var counted = 0;
+                foreach (var finger in Off.fingers)
+                {
+                    if (finger.proximal.mesh != null && finger.proximal.animation != null)
+                    {
+                        closed += Quaternion.Angle(finger.proximal.mesh.rotation, finger.proximal.animation.rotation);
+                        counted++;
+                    }
+                }
+                var chestLocal = _chest != null && Npc != null ? Quaternion.Inverse(Npc.transform.rotation) * _chest.rotation : Quaternion.identity;
+                var chestStep = _chest != null && _hasChestLast ? Quaternion.Angle(_chestLast, chestLocal) : 0f;
+                _chestLast = chestLocal;
+                _hasChestLast = _chest != null;
+                var ci = CultureInfo.InvariantCulture;
+                Dmcs.Log.Debug("Clash", "grip frame | " + Npc.name + " | f=" + Time.frameCount + " t=" + Time.time.ToString("0.000", ci)
+                    + " eased " + F(Eased) + ", hand " + F(Gap()) + " m from the handle, fingers closed " + (counted > 0 ? closed / counted : -1f).ToString("0.0", ci)
+                    + "°, chest moved " + chestStep.ToString("0.0", ci) + "° (IK turn " + ChestTurn.ToString("0.0", ci) + "°), main hand " + F(MainDrift) + " m off its swing");
             }
 
             /// <summary>The off hand's IK still follows this anchor.</summary>
