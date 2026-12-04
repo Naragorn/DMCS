@@ -17,6 +17,8 @@ set-option DMCS "Clash of Might Mode" Off
 # The counter's stagger outlasts every case: the hits below meet a staggered enemy, in the grace and after it.
 set-option DMCS "Counter Stagger Duration" 4
 set-option DMCS "Body Hit Chance" 100
+# the first body hit of a stagger may disarm (the default needs the second)
+set-option DMCS "Body Hit Min Hits" 1
 player-invincible true
 spawn-npc HumanMale distance=1.5 angle=0 brain=HumanDummy
 npc-grab SwordShortCommon

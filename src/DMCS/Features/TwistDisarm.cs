@@ -226,7 +226,9 @@ namespace DMCS
                 DisarmStrike.RequireStagger,
                 p.Enemy != null && HitInfo.IsStaggered(p.Enemy),
                 (float)Dice.NextDouble(),
-                DisarmStrike.BladeHitChance / 100f));
+                DisarmStrike.BladeHitChance / 100f,
+                DisarmStrike.BladeHitsBefore(p.Enemy),
+                DisarmStrike.BladeHitMinHits));
             if (BladeHitRule.IsQuiet(decision))
             {
                 return;
@@ -235,18 +237,24 @@ namespace DMCS
             {
                 HitCooldown.Mark(p.Id, p.Now, TwistSettings.ContactCooldown);
             }
+            if (BladeHitRule.CountsAsEarlierHit(decision))
+            {
+                DisarmStrike.CountBladeHit(p.Enemy);
+            }
             var roll = p.PlayerHand != null ? HandSpeeds.PeakRoll(p.PlayerHand.side, BladeAxis(p.Mine, p.PlayerHand), TwistSettings.RollWindow) : 0f;
             var facts = "hit " + F(p.Speed, "0.00") + " m/s (min " + F(DisarmStrike.BladeHitMinSpeed, "0.0") + "), roll " + F(roll, "0") + "°/s";
             var what = p.Enemy?.name + "'s " + p.Theirs.data?.id;
             if (decision != BladeHitDecision.Disarm)
             {
-                Dmcs.Log.Debug(Channel, "blade on " + what + ": no blade hit disarm, " + decision + " (" + facts + ")");
+                var of = decision == BladeHitDecision.TooFewHits ? ", hit " + (DisarmStrike.BladeHitsBefore(p.Enemy)) + " of " + DisarmStrike.BladeHitMinHits : string.Empty;
+                Dmcs.Log.Debug(Channel, "blade on " + what + ": no blade hit disarm, " + decision + of + " (" + facts + ")");
                 return;
             }
             var along = hit.impactVelocity.sqrMagnitude > 0.0001f ? hit.impactVelocity : p.Theirs.transform.position - p.PlayerHand.transform.position;
             if (DisarmStrike.DisarmAlong(p.Enemy, p.EnemyHand, along, "blade hit, " + facts, hit))
             {
                 Cooldown.Mark(p.Id, p.Now, TwistSettings.ContactCooldown);
+                DisarmStrike.ForgetBladeHits(p.Enemy);
                 Dmcs.Log.Debug(Channel, "blade hit disarm on " + what + " (" + facts + ")");
             }
         }

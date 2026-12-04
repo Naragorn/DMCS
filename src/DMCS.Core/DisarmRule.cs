@@ -31,6 +31,9 @@ namespace DMCS.Core
 
         /// <summary>"Hand Hit Disarm" is off: a hand hit never disarms.</summary>
         HandHitOff,
+
+        /// <summary>Hit k of "Hand Hit Min Hits" N in this stagger, k below N: earlier hits never disarm.</summary>
+        TooFewHits,
     }
 
     /// <summary>The facts and settings that decide one hit (plain values, read from the game by the caller).</summary>
@@ -39,8 +42,10 @@ namespace DMCS.Core
         public DisarmHit(
             bool enabled, bool finalPhase, HitSource source, bool targetIsPlayer, bool targetKilled, HitPart part,
             bool includeForearm, bool requireStagger, bool staggered, bool holdsSomething, float roll, float chance,
-            bool inParryGrace = false, bool handHitOn = true)
+            bool inParryGrace = false, bool handHitOn = true, int earlierHits = 0, int minHits = 1)
         {
+            EarlierHits = earlierHits;
+            MinHits = minHits;
             HandHitOn = handHitOn;
             InParryGrace = inParryGrace;
             Enabled = enabled;
@@ -78,6 +83,12 @@ namespace DMCS.Core
 
         public float Roll { get; }
         public float Chance { get; }
+
+        /// <summary>Hand hits earlier in this stagger that did not disarm (counted ones only).</summary>
+        public int EarlierHits { get; }
+
+        /// <summary>"Hand Hit Min Hits".</summary>
+        public int MinHits { get; }
 
         /// <summary>Inside Parry's disarm grace: the player parried this enemy moments ago.</summary>
         public bool InParryGrace { get; }
@@ -127,7 +138,17 @@ namespace DMCS.Core
             {
                 return DisarmDecision.NothingHeld;
             }
+            if (!PathHitSettings.Enough(hit.EarlierHits, hit.MinHits))
+            {
+                return DisarmDecision.TooFewHits;
+            }
             return hit.Roll < hit.Chance ? DisarmDecision.Disarm : DisarmDecision.ChanceFailed;
+        }
+
+        /// <summary>A hit that passed every guard and did not disarm counts towards Hand Hit Min Hits (too few, or the dice failed).</summary>
+        public static bool CountsAsEarlierHit(DisarmDecision decision)
+        {
+            return decision == DisarmDecision.TooFewHits || decision == DisarmDecision.ChanceFailed;
         }
 
         public static bool IsDisarmPart(HitPart part, bool includeForearm)

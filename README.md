@@ -251,14 +251,17 @@ Every disarm path has its own prefix: Hand Hit, Body Hit, Blade Hit, Twist. The 
 | Drop Both Hands | on | | Hand hit and body hit: the enemy drops everything. Off: only the hit hand lets go |
 | Hand Hit Disarm | on | | Hitting a staggered enemy's hand disarms it. Off: a hand hit never disarms |
 | Hand Hit Chance | 100 % | 0–100 % | Chance that a hand hit disarms |
+| Hand Hit Min Hits | 1 | 1–5 | A hand hit can disarm only from this hit on, counted within one stagger. 1: the first hit can |
 | Hand Hit Counts Forearm | off | | Forearm hits count as hand hits |
 | Body Hit Disarm | on | | Body hits on staggered enemies can disarm too |
-| Body Hit Chance | 25 % | 0–100 % | Chance of the first body hit in a stagger |
+| Body Hit Chance | 0 % | 0–100 % | Chance of the first body hit in a stagger |
 | Body Hit Chance Per Extra Hit | 25 % | 0–100 % | Added for each further body hit |
+| Body Hit Min Hits | 2 | 1–5 | A body hit can disarm only from this hit on, counted within one stagger. With the defaults the first body hit never disarms, the second has 25 %, the third 50 % |
 | Loosened Grip Spark | on | | Sparks when a body hit does not disarm |
 | Loosened Grip Haptics | on | | Pulse in your hand when a body hit does not disarm |
 | Blade Hit Disarm | on | | A hard hit on a staggered enemy's weapon knocks it out |
 | Blade Hit Chance | 100 % | 0–100 % | Chance a hard enough hit disarms |
+| Blade Hit Min Hits | 1 | 1–5 | A hard hit on his weapon can disarm only from this hit on, counted within one stagger. 1: the first hit can |
 | Blade Hit Min Speed | 3 m/s | 1–10 m/s | How hard your blade must hit his. A softer touch is a bind: only a twist breaks it |
 | Twist Disarm | on | | A wrist twist while your blade rests on a staggered enemy's weapon knocks it out |
 | Twist Chance | 100 % | 0–100 % | Chance a fast enough twist disarms |
@@ -371,7 +374,7 @@ Picking a DMCS vignette style sets *Streaks*, *Streak Length* and *Hue* (in Adva
 
 | Option | Default | What it does |
 |---|---|---|
-| Body Hit Min Speed | 1.5 m/s | How fast your real hand must move for a touch of your hand or arm to count as a punch (0 = every touch). Keeps enemies from disarming themselves by running into your hand |
+| Punch Min Speed | 1.5 m/s | How fast your real hand must move for a touch of your hand or arm to count as a punch (0 = every touch). Keeps enemies from disarming themselves by running into your hand |
 
 *Clash of Might*
 
@@ -400,8 +403,8 @@ Picking a DMCS vignette style sets *Streaks*, *Streak Length* and *Hue* (in Adva
 | Disarmed Back Off Time | 2 s | 1–15 s | How long a disarmed enemy backs away |
 | Disarmed Cower Time | 5 s | 1–15 s | How long a disarmed enemy cowers. After any reaction it goes to pick up a weapon |
 | Drop Fling Force | 3 m/s | 0–10 m/s | How far a knocked-out weapon flies (0 = it just drops) |
-| Body Hit Chance Female | 25 % | 0–100 % | First body hit chance for female enemies |
-| Body Hit Chance Smaller | 25 % | 0–100 % | First body hit chance for enemies shorter than you |
+| Body Hit Chance Female | 0 % | 0–100 % | First body hit chance for female enemies |
+| Body Hit Chance Smaller | 0 % | 0–100 % | First body hit chance for enemies shorter than you |
 | Smaller By | 0 cm | 0–50 cm | How much shorter an enemy must be for the chance above |
 
 The highest chance that fits the enemy applies. Base 0 % with a female chance of 25 % means only female enemies drop

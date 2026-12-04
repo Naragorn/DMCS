@@ -47,4 +47,31 @@ player-strike-weapon phase=strike twist=0 seconds=0.15 depth=0.4
 # only the log is checked: a hard enough blow can knock a sword out through the game's own physics (seen 2026-11-20)
 expect-no-log blade hit disarm on
 expect-no-log twist disarm on
+
+# 3. Blade Hit Min Hits 2 (Nadi 2026-12-04): within one stagger the first fast strike on the sword only counts (TooFewHits,
+#    "hit 1 of 2"), the second disarms. A fresh NPC; the strikes come within the one stagger (0.6 s apart: past the contact
+#    cooldown). Blade Hit Min Hits is 1 by default: the sections above rely on that.
+turn-player 70
+spawn-npc HumanMale distance=0.9 angle=0 brain=HumanDummy
+npc-grab SwordShortCommon
+player-grab SwordShortCommon
+set-option DMCS "Blade Hit Disarm" true
+option-exists DMCS "Blade Hit Min Hits" category="Disarm Strike" type=Int32 interaction=Slider save=true
+expect-option DMCS "Blade Hit Min Hits" 1
+set-option DMCS "Blade Hit Min Hits" 2
+wait 1
+player-strike-weapon phase=ready
+hit-npc Torso push=1
+expect-npc staggered true within=0.2
+mark
+player-strike-weapon phase=strike twist=0 seconds=0.15 depth=0.4
+expect-log TooFewHits, hit 1 of 2
+expect-no-log blade hit disarm on
+wait 0.6
+player-strike-weapon phase=ready
+mark
+player-strike-weapon phase=strike twist=0 seconds=0.15 depth=0.4
+expect-log blade hit disarm on HumanMale
+expect-npc holding false within=1
+set-option DMCS "Blade Hit Min Hits" 1
 quit

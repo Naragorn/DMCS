@@ -100,8 +100,8 @@ Disarm Strike Enabled -> **All Disarms**; Disarm Requires Stagger -> Disarm Only
 Disarm Needs Skill; Parry Disarm Grace -> Disarm Grace After Parry; Disarm Drops Both Hands -> Drop Both Hands; Disarm Fling
 Force -> Drop Fling Force; Disarm Chance -> Hand Hit Chance; Disarm Include Forearm -> Hand Hit Counts Forearm; Body Hit Drop
 -> Body Hit Disarm; Body Hit Drop Chance -> Body Hit Chance; Drop Chance Per Extra Hit -> Body Hit Chance Per Extra Hit; Body Hit
-Drop Chance Female/Smaller -> Body Hit Chance Female/Smaller; Body Hit Min Hand Speed -> Body Hit Min Speed; Twist Disarm Chance
--> Twist Chance. New: **Hand Hit Disarm** (default on; off: a hand hit never disarms). Later sections and the changelog keep the old
+Drop Chance Female/Smaller -> Body Hit Chance Female/Smaller; Body Hit Min Hand Speed -> Body Hit Min Speed -> Punch Min Speed; Twist Disarm Chance
+-> Twist Chance; Body Hit Min Speed -> **Punch Min Speed** (4 Dec, later: it decides for hand and body hits alike; one more row that resets once to its default 1.5 m/s). New: **Hand Hit Disarm** (default on; off: a hand hit never disarms). Later sections and the changelog keep the old
 names as they were then.
 
 What the shared rows gate (read in the code, 2026-12-04):
@@ -112,7 +112,7 @@ What the shared rows gate (read in the code, 2026-12-04):
   would have shown "Enabled" instead of its name.
 - **Disarm Only When Staggered** covers hand hit, body hit, blade hit and twist. Power parry (an attacking enemy is never
   staggered) and clash do not look at it.
-- **Body Hit Min Speed** (Advanced) decides whether a touch of the player's hand or arm is a punch at all, so it applies to hand
+- **Punch Min Speed** (Advanced, was Body Hit Min Speed) decides whether a touch of the player's hand or arm is a punch at all, so it applies to hand
   hit and body hit.
 - The log names the path in every disarm and refusal line: "hand hit", "body hit", "blade hit", "twist", "power parry", "clash".
 
@@ -134,9 +134,19 @@ Not yet verified in game: that `HumanDummy` never picks anything up, and how the
 ### Body Hit Disarm, shields, fling (step 3b)
 
 - **Body Hit Disarm:** a player hit anywhere but the hand (forearm counts as body while *Include Forearm* is off) on an NPC
-  that was staggered before the hit drops its weapons with *Body Hit Chance* (25 %). Each body hit in the same stagger
-  that did not drop adds *Body Hit Chance Per Extra Hit* (25 %): 25 / 50 / 75 / 100 %. The count is cleared once the NPC is no
-  longer staggered. The defaults are a first guess, not tuned in the headset.
+  that was staggered before the hit drops its weapons with *Body Hit Chance* (default 0 %, was 25 % until 4 Dec 2026). Each body
+  hit in the same stagger that did not drop (a hit too early for *Body Hit Min Hits* counts too) adds *Body Hit Chance Per Extra
+  Hit* (25 %). With *Body Hit Min Hits* 2 the first hit never disarms and the chances are 25 / 50 / 75 / 100 % from hit 2 on
+  (chance of hit k = base + (k - 1) x extra). The count is cleared once the NPC is no longer staggered. The defaults are a
+  first guess, not tuned in the headset.
+- **Min Hits (Hand Hit, Body Hit, Blade Hit; 1-5, defaults 1 / 2 / 1; 4 Dec 2026):** within one stagger of an enemy a disarm on
+  a path can only happen from the Nth qualifying hit of that path on; earlier hits are refused with `TooFewHits` and log
+  "hit k of N". A hit qualifies when it passed every other guard (path on, by the player, enemy alive, not in the parry grace,
+  staggered when required, something held / droppable, blade: fast enough and not cooling down); it counts when it was too early or
+  its dice failed, and a disarm clears the count. Counted per enemy and path (`PathHitCounts`, `PathHitSettings.Enough`). The
+  body path shares its count with the chance bonus. Hand and blade counts end with the stagger; with *Disarm Only When
+  Staggered* off no stagger ends them, so they lapse after 4 s without a hit of that path (`UnstaggeredWindowSeconds`, a
+  first guess). Body hits always need a stagger, so its count always ends with it. Min Hits 1 is today's behaviour.
 - A body hit that does not drop shows sparks at each held weapon (the game's `HitMaterialMetal` effect: metal sound +
   `Bas.Particle.Collision.Metal`) and gives a `RagdollHand.HapticTick` in the player's hitting hand.
 - **Fling:** a weapon knocked out by a hand or body hit gets `PhysicBody.AddForce(direction * Fling Force, VelocityChange)`
@@ -145,8 +155,8 @@ Not yet verified in game: that `HumanDummy` never picks anything up, and how the
   (`ItemModuleAI.primaryClass == Shield`).
 - **Chances per NPC type** (Body Hit Disarm): *Body Hit Chance Female* (`CreatureData.gender == Female`) and
   *Body Hit Chance Smaller* (NPC shorter than the player by at least *Smaller By* cm, default 0;
-  `Creature.GetHeight()` = `morphology.height * lossyScale.y` for both). Both default to 25 % = the base chance, so they
-  change nothing until set. The first-hit chance is the highest that fits the NPC; the extra-hit bonus adds to it.
+  `Creature.GetHeight()` = `morphology.height * lossyScale.y` for both). Both default to 0 % = the base chance, so they
+  change nothing until set (the three defaults moved from 25 % to 0 % with the base on 4 Dec 2026). The first-hit chance is the highest that fits the NPC; the extra-hit bonus adds to it.
   Base 0 % with a female chance = only female NPCs.
 - Not built: a link to the Threat mod's surrender state (dropped 2026-11-16, not testable in the harness yet).
 - Not built: "grab the handle while staggered to take the weapon". The base game already gives a dagger or short sword to
@@ -538,7 +548,7 @@ Decided with the user 2026-11-18 (spec, CLAUDE.md section 1).
   staggered by the game's own recoil (`LightAndMedium`), so the next contact rolled the 25 % body-hit chance. Cause: `HitInfo.SourceOf`
   takes any contact of a player body part as a player strike; the part's physics speed cannot tell a punch from being hit.
   **Fixed 2026-11-17:** `PlayerStrikeRule` + `HandSpeeds`: a hand or arm contact counts only when that hand's controller
-  (the `PlayerHand` pose, local to the rig, measured over 0.05 s) reached *Body Hit Min Speed* (General, 1.5 m/s, a guess)
+  (the `PlayerHand` pose, local to the rig, measured over 0.05 s) reached *Punch Min Speed* (General, 1.5 m/s, a guess)
   within 0.2 s before; feet and legs count as kicks; torso and head never. Log: `[Hits] contact by your RightHand not counted as a
   strike (hand 0.00 m/s)`. BasHarness `hit-npc by=hand` now swings the right controller pose at `swing=` m/s (default 3) for 0.12 s
   before the hit. Harness: all scenarios with hand hits PASS; `step3b` checks `swing=0` (no strike) and threshold 0 (counts);
@@ -832,7 +842,7 @@ tab of their own; the user has seen the game show each category as a tab in the 
   every option keeps its name, so saved values carry over (`Options.opt` stores `modName` + `parameterName` + index, read
   in the user's own file). Order inside the tab: the old group's category order × 100 + the old order, so it lists
   General, Clash, Disarm, Charge, Adrenaline, Magic, Parry in menu order.
-- Moved: Body Hit Min Speed; Clash Enemy Reach, Weapon Weight, the seven hold values (style, slack, spring
+- Moved: Punch Min Speed; Clash Enemy Reach, Weapon Weight, the seven hold values (style, slack, spring
   strength/damping, rotation, briefly, time), Flash At Swing Top, Enemy Push, Push Dead Zone, Push Phase; Disarmed
   Shock/Back Off/Cower Time, Drop Fling Force, Body Hit Chance Female/Smaller, Smaller By; the six Charge preset
   values; Adrenaline Meter Max, the eight per-source gains, Dodge Min Speed, Catch Max Air Time, the Hyperfocus and Slow

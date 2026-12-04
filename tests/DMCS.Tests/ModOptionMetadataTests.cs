@@ -295,14 +295,17 @@ public class ModOptionMetadataTests
                 (DisarmStrikeSettings.DropBothHandsName, "System.Boolean", "ArrowList"),
                 (DisarmStrikeSettings.HandHitName, "System.Boolean", "ArrowList"),
                 (DisarmStrikeSettings.ChanceName, "System.Int32", "Slider"),
+                (PathHitSettings.HandName, "System.Int32", "Slider"),
                 (DisarmStrikeSettings.IncludeForearmName, "System.Boolean", "ArrowList"),
                 (DisarmStrikeSettings.BodyHitDropName, "System.Boolean", "ArrowList"),
                 (DisarmStrikeSettings.BodyHitDropChanceName, "System.Int32", "Slider"),
                 (DisarmStrikeSettings.DropChancePerExtraHitName, "System.Int32", "Slider"),
+                (PathHitSettings.BodyName, "System.Int32", "Slider"),
                 (DisarmStrikeSettings.LoosenedSparkName, "System.Boolean", "ArrowList"),
                 (DisarmStrikeSettings.LoosenedHapticsName, "System.Boolean", "ArrowList"),
                 (BladeHitSettings.EnabledName, "System.Boolean", "ArrowList"),
                 (BladeHitSettings.ChanceName, "System.Single", "Slider"),
+                (PathHitSettings.BladeName, "System.Int32", "Slider"),
                 (BladeHitSettings.MinSpeedName, "System.Single", "Slider"),
                 (TwistSettings.EnabledName, "System.Boolean", "ArrowList"),
                 (TwistSettings.ChanceName, "System.Single", "Slider"),
@@ -336,7 +339,7 @@ public class ModOptionMetadataTests
         {
             "Disarm Strike Enabled", "Disarm Requires Stagger", "Disarm Strike Needs Skill", "Parry Disarm Grace", "Disarm Drops Both Hands",
             "Disarm Fling Force", "Disarm Chance", "Disarm Include Forearm", "Body Hit Drop", "Body Hit Drop Chance", "Drop Chance Per Extra Hit",
-            "Body Hit Drop Chance Female", "Body Hit Drop Chance Smaller", "Body Hit Min Hand Speed", "Twist Disarm Chance",
+            "Body Hit Drop Chance Female", "Body Hit Drop Chance Smaller", "Body Hit Min Hand Speed", "Body Hit Min Speed", "Twist Disarm Chance",
         })
         {
             Assert.DoesNotContain(old, all);
@@ -344,8 +347,8 @@ public class ModOptionMetadataTests
         foreach (var name in new[]
         {
             "All Disarms", "Disarm Only When Staggered", "Disarm Needs Skill", "Disarm Grace After Parry", "Drop Both Hands", "Drop Fling Force",
-            "Hand Hit Disarm", "Hand Hit Chance", "Hand Hit Counts Forearm", "Body Hit Disarm", "Body Hit Chance", "Body Hit Chance Per Extra Hit",
-            "Body Hit Chance Female", "Body Hit Chance Smaller", "Body Hit Min Speed", "Twist Chance",
+            "Hand Hit Disarm", "Hand Hit Chance", "Hand Hit Counts Forearm", "Body Hit Disarm", "Body Hit Chance", "Body Hit Chance Per Extra Hit", "Hand Hit Min Hits", "Body Hit Min Hits", "Blade Hit Min Hits",
+            "Body Hit Chance Female", "Body Hit Chance Smaller", "Punch Min Speed", "Twist Chance",
         })
         {
             Assert.Contains(name, all);

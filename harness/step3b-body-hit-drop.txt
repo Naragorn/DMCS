@@ -9,6 +9,9 @@ press DMCS "Reset To Defaults"
 option-exists DMCS "Body Hit Disarm" category="Disarm Strike" type=Boolean save=true
 option-exists DMCS "Body Hit Chance" category="Disarm Strike" type=Int32 interaction=Slider save=true
 option-exists DMCS "Body Hit Chance Per Extra Hit" category="Disarm Strike" type=Int32 interaction=Slider save=true
+option-exists DMCS "Hand Hit Min Hits" category="Disarm Strike" type=Int32 interaction=Slider save=true
+option-exists DMCS "Body Hit Min Hits" category="Disarm Strike" type=Int32 interaction=Slider save=true
+option-exists DMCS "Blade Hit Min Hits" category="Disarm Strike" type=Int32 interaction=Slider save=true
 option-exists DMCS "Loosened Grip Spark" category="Disarm Strike" type=Boolean save=true
 option-exists DMCS "Loosened Grip Haptics" category="Disarm Strike" type=Boolean save=true
 option-exists DMCS "Shields Can Be Disarmed" category="Disarm Strike" type=Boolean save=true
@@ -17,16 +20,21 @@ option-exists DMCS "Body Hit Chance Female" category="Advanced" type=Int32 inter
 option-exists DMCS "Body Hit Chance Smaller" category="Advanced" type=Int32 interaction=Slider save=true
 option-exists DMCS "Smaller By" category="Advanced" type=Single interaction=Slider save=true
 expect-option DMCS "Body Hit Disarm" true
-expect-option DMCS "Body Hit Chance" 25
+expect-option DMCS "Body Hit Chance" 0
+expect-option DMCS "Hand Hit Min Hits" 1
+expect-option DMCS "Body Hit Min Hits" 2
+expect-option DMCS "Blade Hit Min Hits" 1
 expect-option DMCS "Body Hit Chance Per Extra Hit" 25
 expect-option DMCS "Loosened Grip Spark" true
 expect-option DMCS "Loosened Grip Haptics" true
 expect-option DMCS "Shields Can Be Disarmed" false
 expect-option DMCS "Drop Fling Force" 3
-expect-option DMCS "Body Hit Chance Female" 25
-expect-option DMCS "Body Hit Chance Smaller" 25
+expect-option DMCS "Body Hit Chance Female" 0
+expect-option DMCS "Body Hit Chance Smaller" 0
 expect-option DMCS "Smaller By" 0
 set-option DMCS "Debug Logging" true
+# The sections below count hits from the first one; Body Hit Min Hits (default 2) is section 10.
+set-option DMCS "Body Hit Min Hits" 1
 # Adrenaline (step 4) would fill its meter from these hits and kill the NPC with a critical; tested in step4*.
 set-option DMCS "Adrenaline Enabled" false
 # the dice fixed on a 4 s shock, so "may re-arm" comes at a known time (the reactions: step3 section 7)
@@ -50,8 +58,8 @@ expect-no-log body hit
 
 # 1b. Staggered, 100 %, but the player's hand only was run into (no controller swing): no strike, nothing drops.
 # Found 2026-11-17: a fighting NPC swinging into the standing player's hand disarmed itself this way.
-option-exists DMCS "Body Hit Min Speed" category=Advanced type=Single interaction=Slider save=true
-expect-option DMCS "Body Hit Min Speed" 1.5
+option-exists DMCS "Punch Min Speed" category=Advanced type=Single interaction=Slider save=true
+expect-option DMCS "Punch Min Speed" 1.5
 hit-npc Torso push=1
 expect-npc staggered true
 # The stagger hit above swung the hand and the harness moved it back at once: wait until that is out of the 0.2 s window
@@ -62,12 +70,12 @@ expect-log [DMCS][Hits] contact by your RightHand not counted as a strike (hand 
 expect-no-log body hit
 expect-npc holding true within=0
 # The same with the threshold at 0: every touch counts again, and it drops
-set-option DMCS "Body Hit Min Speed" 0
+set-option DMCS "Punch Min Speed" 0
 mark
 hit-npc Torso swing=0
 expect-log body hit Torso, 100 %
 expect-npc holding false within=0.5
-set-option DMCS "Body Hit Min Speed" 1.5
+set-option DMCS "Punch Min Speed" 1.5
 expect-log may re-arm
 npc-grab DaggerCommon hand=right
 expect-npc holding true
@@ -176,6 +184,28 @@ expect-npc staggered true
 mark
 hit-npc Torso
 expect-log dropped DaggerCommon
+expect-npc holding false within=0.5
+
+# 10. Body Hit Min Hits 3 (Nadi 2026-12-04): the first two body hits of a stagger only count (TooFewHits, "hit k of 3"),
+#     the third disarms. 100 % base chance, so only the count decides. The hits come within the one stagger.
+set-option DMCS "Body Hit Min Hits" 3
+set-option DMCS "Body Hit Chance" 100
+set-option DMCS "Body Hit Chance Per Extra Hit" 0
+spawn-npc HumanMale distance=4 angle=90 brain=HumanDummy
+npc-grab DaggerCommon hand=right
+hit-npc Torso push=1
+expect-npc staggered true
+mark
+hit-npc Torso
+expect-log TooFewHits, hit 1 of 3
+expect-npc holding true within=0
+mark
+hit-npc Torso
+expect-log TooFewHits, hit 2 of 3
+expect-npc holding true within=0
+mark
+hit-npc Torso
+expect-log body hit Torso, 100 %, hit 3 in this stagger
 expect-npc holding false within=0.5
 
 press DMCS "Reset To Defaults"

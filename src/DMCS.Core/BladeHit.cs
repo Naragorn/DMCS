@@ -39,6 +39,10 @@ namespace DMCS.Core
         Cooldown,
         ParryGrace,
         NotStaggered,
+
+        /// <summary>Hit k of "Blade Hit Min Hits" N in this stagger, k below N: earlier hits never disarm.</summary>
+        TooFewHits,
+
         ChanceFailed,
     }
 
@@ -48,8 +52,10 @@ namespace DMCS.Core
         public BladeHitContact(
             bool enabled, bool playerWeapon, bool enemyWeapon, bool enemyDeadOrPlayer, bool keepsShield, bool inLock,
             bool coolingDown, bool inParryGrace, float impactSpeed, float minSpeed, bool requireStagger, bool staggered,
-            float roll, float chance)
+            float roll, float chance, int earlierHits = 0, int minHits = 1)
         {
+            EarlierHits = earlierHits;
+            MinHits = minHits;
             Enabled = enabled;
             PlayerWeapon = playerWeapon;
             EnemyWeapon = enemyWeapon;
@@ -87,6 +93,12 @@ namespace DMCS.Core
 
         /// <summary>0..1.</summary>
         public float Chance { get; }
+
+        /// <summary>Blade hits earlier in this stagger that did not disarm (counted ones only).</summary>
+        public int EarlierHits { get; }
+
+        /// <summary>"Blade Hit Min Hits".</summary>
+        public int MinHits { get; }
     }
 
     /// <summary>
@@ -141,6 +153,10 @@ namespace DMCS.Core
             {
                 return BladeHitDecision.NotStaggered;
             }
+            if (!PathHitSettings.Enough(c.EarlierHits, c.MinHits))
+            {
+                return BladeHitDecision.TooFewHits;
+            }
             return c.Roll < c.Chance ? BladeHitDecision.Disarm : BladeHitDecision.ChanceFailed;
         }
 
@@ -148,6 +164,9 @@ namespace DMCS.Core
         public static bool IsQuiet(BladeHitDecision d) =>
             d == BladeHitDecision.Disabled || d == BladeHitDecision.NotPlayerWeapon || d == BladeHitDecision.NotEnemyWeapon
             || d == BladeHitDecision.EnemyDeadOrPlayer || d == BladeHitDecision.Cooldown || d == BladeHitDecision.TooSlow;
+
+        /// <summary>A hit that passed every guard and did not disarm counts towards Blade Hit Min Hits.</summary>
+        public static bool CountsAsEarlierHit(BladeHitDecision d) => d == BladeHitDecision.TooFewHits || d == BladeHitDecision.ChanceFailed;
 
         /// <summary>A decided hit starts the cooldown; a slow contact does not, nor one inside the parry grace.</summary>
         public static bool StartsCooldown(BladeHitDecision d) => d != BladeHitDecision.TooSlow && d != BladeHitDecision.ParryGrace;

@@ -51,7 +51,7 @@ namespace DMCS.Core
         public const string FlingForceName = "Drop Fling Force";
 
         public const bool DefaultBodyHitDrop = true;
-        public const int DefaultBodyHitDropChance = 25;
+        public const int DefaultBodyHitDropChance = 0;
         public const int DefaultDropChancePerExtraHit = 25;
         public const bool DefaultLoosenedSpark = true;
         public const bool DefaultLoosenedHaptics = true;

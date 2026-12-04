@@ -19,6 +19,10 @@ namespace DMCS.Core
 
         NotStaggered,
         NothingToDrop,
+
+        /// <summary>Hit k of "Body Hit Min Hits" N in this stagger, k below N: earlier hits never disarm.</summary>
+        TooFewHits,
+
         ChanceFailed,
     }
 
@@ -28,8 +32,9 @@ namespace DMCS.Core
         public BodyHit(
             bool enabled, bool modeOn, HitSource source, bool targetIsPlayer, bool targetKilled, HitPart part,
             bool includeForearm, bool staggered, bool holdsDroppable, int earlierHits, float roll, float baseChance,
-            float perExtraHit, bool inParryGrace = false)
+            float perExtraHit, bool inParryGrace = false, int minHits = 1)
         {
+            MinHits = minHits;
             InParryGrace = inParryGrace;
             Enabled = enabled;
             ModeOn = modeOn;
@@ -64,7 +69,10 @@ namespace DMCS.Core
         /// <summary>A hand holds an item it may drop (shields only when allowed).</summary>
         public bool HoldsDroppable { get; }
 
-        /// <summary>Body hits in this stagger that did not drop the weapon.</summary>
+        /// <summary>"Body Hit Min Hits".</summary>
+        public int MinHits { get; }
+
+        /// <summary>Body hits in this stagger that did not drop the weapon (too few, or the dice failed).</summary>
         public int EarlierHits { get; }
 
         public float Roll { get; }
@@ -129,6 +137,10 @@ namespace DMCS.Core
             {
                 return Refuse(BodyHitDecision.NothingToDrop);
             }
+            if (!PathHitSettings.Enough(h.EarlierHits, h.MinHits))
+            {
+                return Refuse(BodyHitDecision.TooFewHits);
+            }
             var chance = Chance(h.BaseChance, h.PerExtraHit, h.EarlierHits);
             return new BodyHitResult(h.Roll < chance ? BodyHitDecision.Drop : BodyHitDecision.ChanceFailed, chance);
         }
@@ -154,10 +166,13 @@ namespace DMCS.Core
             return Math.Min(1f, baseChance + (perExtraHit * Math.Max(0, earlierHits)));
         }
 
-        /// <summary>Only a hit that rolled and missed raises the next hit's chance.</summary>
+        /// <summary>
+        /// A hit that rolled and missed, or was too early to roll, counts: it raises the next hit's chance and brings the
+        /// Min Hits gate closer (with the defaults hit 1 never rolls, hit 2 rolls base + one step, hit 3 base + two).
+        /// </summary>
         public static bool CountsAsEarlierHit(BodyHitDecision decision)
         {
-            return decision == BodyHitDecision.ChanceFailed;
+            return decision == BodyHitDecision.ChanceFailed || decision == BodyHitDecision.TooFewHits;
         }
 
         /// <summary>Decisions not about a player body hit on a staggered living NPC: not worth a debug line.</summary>

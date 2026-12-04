@@ -173,7 +173,7 @@ public class BodyHitDropSettingsTests
     public void Defaults_MatchTheSpec()
     {
         Assert.True(DisarmStrikeSettings.DefaultBodyHitDrop);
-        Assert.Equal(25, DisarmStrikeSettings.DefaultBodyHitDropChance);
+        Assert.Equal(0, DisarmStrikeSettings.DefaultBodyHitDropChance);
         Assert.Equal(25, DisarmStrikeSettings.DefaultDropChancePerExtraHit);
         Assert.False(DisarmStrikeSettings.DefaultShieldsCanBeDisarmed);
         Assert.True(DisarmStrikeSettings.DefaultLoosenedSpark);
