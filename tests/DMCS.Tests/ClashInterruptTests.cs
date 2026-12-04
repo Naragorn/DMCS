@@ -100,6 +100,17 @@ public class ClashInterruptTests
         Assert.False(ClashFront.IsBackInFront(null));
     }
 
+    [Theory]
+    [InlineData(-0.03f, false, true)]
+    [InlineData(-0.03f, true, false)]
+    [InlineData(-0.01f, false, false)]
+    [InlineData(0.05f, false, false)]
+    public void LetsThrough_OnlyBehindAndApart(float side, bool touching, bool expected) =>
+        Assert.Equal(expected, ClashFront.LetsThrough(side, touching));
+
+    [Fact]
+    public void LetsThrough_NeedsASide() => Assert.False(ClashFront.LetsThrough(null, false));
+
     [Fact]
     public void Keeping_the_blade_in_front_is_on_by_default()
     {

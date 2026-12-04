@@ -74,6 +74,14 @@ namespace DMCS
 
         internal static Vector3? LockPoint => Lock.IsLocked && _lockFlash != null && _lockFlash.Weapon != null ? LockPointNow() : (Vector3?)null;
         private static int _lockNpc;
+
+        /// <summary>The player's weapon's collision detection before the lock (restored when it ends).</summary>
+        private static CollisionDetectionMode _lockDetection;
+
+        /// <summary>The enemy whose sword goes into both hands (Clash Enemy Both Hands): the locked one, or none. Reused, no allocation per frame.</summary>
+        private static readonly (int, Creature, Item, RagdollHand)[] LockedGrip = new (int, Creature, Item, RagdollHand)[1];
+
+        private static readonly (int, Creature, Item, RagdollHand)[] NoLock = new (int, Creature, Item, RagdollHand)[0];
         private static Flash _lockFlash;
         private static Item _lockItem;
         private static RagdollHand _lockHand;
@@ -169,7 +177,7 @@ namespace DMCS
         [ModOptionSlider]
         public static float ContactGrace { get; set; } = ClashBindSettings.ContactGrace.Default;
 
-        [ModOption(name = ClashTwoHandsSettings.EnabledName, tooltip = "An enemy with a free hand takes its sword in both hands for a big swing and in a blade lock.", category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 33)]
+        [ModOption(name = ClashTwoHandsSettings.EnabledName, tooltip = "In a blade lock, an enemy with a free hand takes its sword in both hands.", category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 33)]
         public static bool EnemyBothHands { get; set; } = ClashTwoHandsSettings.DefaultEnabled;
 
         [ModOption(name = ClashTwoHandsSettings.HandSpacingName, tooltip = "How far apart (m) the enemy's two hands sit. On a short handle the second hand holds the pommel.", valueSourceName = nameof(EnemyHandSpacingValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.ClashOfMightOrder * 100 + 33)]
@@ -408,9 +416,14 @@ namespace DMCS
             }
             var cam = Player.local != null && Player.local.head != null ? Player.local.head.cam : null;
             UpdateFading(cam);
-            if (Flashes.Count > 0 || ClashEnemyGrip.Active)
+            var locked = Lock.IsLocked && _lockFlash != null;
+            if (locked || ClashEnemyGrip.Active)
             {
-                ClashEnemyGrip.Sync(Flashes.Select(p => (p.Key, p.Value.Npc, p.Value.Weapon, p.Value.Hand)), EnemyBothHands, EnemyHandSpacing, EnemyGripBlend);
+                if (locked)
+                {
+                    LockedGrip[0] = (_lockNpc, _lockFlash.Npc, _lockFlash.Weapon, _lockFlash.Hand);
+                }
+                ClashEnemyGrip.Sync(locked ? LockedGrip : NoLock, EnemyBothHands, EnemyHandSpacing, EnemyGripBlend);
             }
             if (Flashes.Count == 0)
             {
@@ -964,6 +977,14 @@ namespace DMCS
             {
                 flash.Npc.animator.speed = 0f;
             }
+            _lockDetection = item.physicBody != null ? item.physicBody.collisionDetectionMode : CollisionDetectionMode.Discrete;
+            if (item.physicBody != null)
+            {
+                // A held weapon is Discrete (the game's collisionDetection.grabbed): at the lock's swing speed it moves several
+                // centimetres per physics step, more than a blade is thick, and can pass through the enemy's blade. Speculative
+                // CCD also catches the turning of the blade (sweep CCD only the straight motion: Unity manual).
+                item.physicBody.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            }
             _lockMass = item.physicBody != null ? item.physicBody.mass : 0f;
             if (item.physicBody != null)
             {
@@ -1020,7 +1041,8 @@ namespace DMCS
                 _lockHand = _lockItem.mainHandler;
             }
             var bladeSide = SideNow();
-            KeepBladeInFront(bladeSide);
+            var contact = BladesTouch(out var apart);
+            KeepBladeInFront(bladeSide, contact);
             var now = Time.unscaledTime;
             if (_hold != null)
             {
@@ -1038,7 +1060,6 @@ namespace DMCS
             }
             var dt = now - _lastTick;
             _lastTick = now;
-            var contact = BladesTouch(out var apart);
             var near = !float.IsNaN(apart) && apart <= ContactDistance + ClashBindSettings.CircleSlack;
             var forearm = ForearmNow();
             var step = _bind.Tick(new ClashBindFrame(dt, ArcStep(), CircleStep(dt), contact, near, forearm));
@@ -1200,17 +1221,20 @@ namespace DMCS
 
         /// <summary>
         /// Clash Keeps Blade In Front (user 2026-11-28: "sometimes my blade is behind his"): a swing can carry the blade
-        /// past the frozen enemy blade, and then the two collide from the wrong side. While it is behind (ClashFront), the two
-        /// weapons pass through each other and the hold pulls the blade to the player's side; then they collide again.
+        /// past the frozen enemy blade, and then the two collide from the wrong side. While it is behind and the blades no
+        /// longer touch (ClashFront.LetsThrough), the two weapons pass through each other and the hold pulls the blade to the
+        /// player's side; then they collide again. Never while they touch (Nadi 2026-12-04: "my blade is often behind his at
+        /// the lock, I have to go around once"): in the headset log of 2026-12-03 it started 0.08-0.3 s into 5 of 9 locks at
+        /// 2-4 cm "behind" in contact, and with the collision off the follow-through then carried the blade 14-26 cm behind.
         /// Needs the hold (Clash Hold Blade) to pull.
         /// </summary>
-        private static void KeepBladeInFront(float? side)
+        private static void KeepBladeInFront(float? side, bool touching)
         {
             if (!KeepInFront || _hold == null || _lockItem == null || _lockFlash == null || _lockFlash.Weapon == null)
             {
                 return;
             }
-            if (!_letThrough && ClashFront.IsBehind(side))
+            if (!_letThrough && ClashFront.LetsThrough(side, touching))
             {
                 _letThrough = true;
                 _lockItem.IgnoreItemCollision(_lockFlash.Weapon, true);
@@ -1486,6 +1510,10 @@ namespace DMCS
             if (_lockItem != null && _lockItem.physicBody != null && _lockMass > 0f)
             {
                 _lockItem.physicBody.mass = _lockMass;
+            }
+            if (_lockItem != null && _lockItem.physicBody != null)
+            {
+                _lockItem.physicBody.collisionDetectionMode = _lockDetection;
             }
             Telegraph.Ended(_lockNpc);
             RemoveFlash(_lockNpc);

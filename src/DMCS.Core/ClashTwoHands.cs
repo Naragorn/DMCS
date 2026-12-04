@@ -23,11 +23,11 @@ namespace DMCS.Core
 
     /// <summary>
     /// Clash Enemy Both Hands (Nadi 2026-12-04: "wenn der gegner den clash of might ausholt dass er den beidhändig macht
-    /// und beim clash auch"). From the flash of a big swing to the end of the lock the enemy's free hand is steered onto
-    /// its sword's handle by the game's own hand IK (IkController.SetHandAnchor, as the game does for an NPC holding one
-    /// item in both hands: Handle.OnGrab, GripInfo.Type.IKOnly). No grab: a grab would change the enemy's held items and
-    /// with them its stance (BrainModuleStance.EquipmentChange: a one-handed sword in both hands matches the dual-wield
-    /// stance) in the middle of its swing.
+    /// und beim clash auch"; after the probe: "ja bau nur im lock"). In a blade lock the enemy's free hand is steered onto
+    /// its sword's handle by the game's own IK (IkController.SetHandAnchor, as the game does for an NPC holding one item in
+    /// both hands: Handle.OnGrab, GripInfo.Type.IKOnly). No grab: a grab would change the enemy's held items and with them
+    /// its stance (BrainModuleStance.EquipmentChange: a one-handed sword in both hands matches the dual-wield stance). Not
+    /// in the swing before the lock: there the hand's physics trailed the handle by 13-42 cm (Windows harness 2026-12-04).
     /// </summary>
     public static class ClashTwoHandsSettings
     {

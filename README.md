@@ -229,6 +229,7 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 | Clash Forearm Angle | 25° | 0–60° | How close to his own forearm you must press his blade to make him stagger (0: off) |
 | Clash Lever Angle | 90° | 30–180° | How far you must force his blade open, away from his forearm, to beat his arm |
 | Clash Enemy Wind Speed | 60°/s | 0–360°/s | How fast the enemy winds your blade at difficulty 50 (0: never). At 60 you lose after 4.5 s if you do nothing; your own winding holds him back |
+| Clash Enemy Both Hands | on | | In a blade lock, an enemy with a free hand takes its sword in both hands |
 | Clash Win Disarms | on | | Forcing his blade open knocks his sword away too (winding it out always does; a press always staggers) |
 | Clash Win Kneel Chance | 25 % | 0–100 % | Chance a beaten enemy kneels for an execution instead of staggering |
 | Clash Lose Outcome | Disarm + Hit | Disarm + Hit, Disarm, Hit, None | What a lost lock costs you |
@@ -390,10 +391,12 @@ Picking a DMCS vignette style sets *Streaks*, *Streak Length* and *Hue* (in Adva
 | Clash Hold Rotation | off | | Your held blade also cannot turn around that point |
 | Clash Hold Briefly | off | | Hold your blade only for the first moment, to catch your swing; then only its weight holds it |
 | Clash Hold Time | 0.3 s | 0.1–1 s | How long the hold lasts with Clash Hold Briefly |
-| Clash Keeps Blade In Front | on | | If your blade slips past the enemy's blade during a lock, it is let back through to your side |
+| Clash Keeps Blade In Front | on | | If your blade slips past the enemy's blade during a lock and the blades no longer touch, it is let back through to your side |
 | Clash Enemy Wind Force | 20 N·m | 0–100 N·m | How hard the enemy turns its weapon while it winds (what you feel of it) |
 | Clash Contact Distance | 0.1 m | 0.02–0.3 m | Up to this distance the blades count as touching |
 | Clash Contact Grace | 0.3 s | 0–1 s | How long the blades may part without your winding starting over |
+| Clash Enemy Hand Spacing | 0.09 m | 0.05–0.15 m | How far apart the enemy's two hands sit; on a short handle the second hand holds the pommel |
+| Clash Enemy Grip Blend | 0.15 s | 0–0.5 s | How long the enemy's second hand takes to reach the handle and to let go |
 
 *Disarm Strike*
 

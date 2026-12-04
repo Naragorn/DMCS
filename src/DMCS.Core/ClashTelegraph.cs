@@ -131,6 +131,13 @@ namespace DMCS.Core
         public static bool IsBehind(float? side) => side.HasValue && side.Value < -BehindBy;
 
         public static bool IsBackInFront(float? side) => side.HasValue && side.Value > FrontBy;
+
+        /// <summary>
+        /// The weapons pass through each other only while the blade is behind and the blades do not touch: "behind" in
+        /// contact is the blades pressing into each other, and with the collision off the swing carried the blade far
+        /// behind (headset 2026-12-03: 2-4 cm at the start, 14-26 cm after).
+        /// </summary>
+        public static bool LetsThrough(float? side, bool touching) => !touching && IsBehind(side);
     }
 
     public enum BlockVerdict

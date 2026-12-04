@@ -1,7 +1,7 @@
-# Step 5e: Clash Enemy Both Hands (Nadi 2026-12-04). From the flash of a big swing to the end of the lock the enemy's
-# free hand is steered onto its sword's handle by the game's hand IK (no grab: its stance stays). Debug Logging writes
-# "takes ... in both hands", "both hands | ... weight W gap G m" every 0.25 s and "lets go with its ... hand (why)".
-# The gap (how far the hand is from where the IK puts it) is read from the log; how it looks: headset.
+# Step 5e: Clash Enemy Both Hands (Nadi 2026-12-04). In a blade lock the enemy's free hand is steered onto its sword's
+# handle by the game's full-body IK (no grab: its stance stays). Debug Logging writes "takes ... in both hands",
+# "both hands | ... hand H m from the handle ..." every 0.25 s and "lets go with its ... hand (why)". The distance is
+# read from the log (1-4 cm in the lock, Windows 2026-12-04); how it looks: the screenshots and the headset.
 
 wait-level
 press DMCS "Reset To Defaults"
@@ -19,15 +19,13 @@ player-invincible true
 spawn-npc HumanMale distance=1.5 angle=0 container=CivilianMeleeSword
 player-grab SwordLongCommon hand=both
 
-# 1. A big swing: the free hand goes onto the handle with the flash, and lets go when the swing is over.
+# 1. A big swing without a lock: one hand (both hands only in a lock, Nadi 2026-12-04: in a swing the hand trailed the
+# handle by 13-42 cm).
 mark
 await-log 30 blade flashes
-expect-log in both hands:
-await-log 2 both hands | HumanMale
-screenshot both-hands-swing-side of=npc distance=2 angle=90
-screenshot both-hands-swing-front of=npc distance=2 angle=150
-await-log 8 lets go with its
-expect-log (the swing is over)
+wait 1
+expect-no-log in both hands
+expect-no-log both hands |
 
 # 2. A lock: both hands stay on the handle while the blades are locked, then let go.
 mark
@@ -41,6 +39,7 @@ screenshot both-hands-lock-side of=npc distance=2 angle=90
 screenshot both-hands-lock-front of=npc distance=2 angle=150
 await-log 8 blades unlocked (Decided
 await-log 2 lets go with its
+expect-log (the lock is over)
 
 # 3. Off: one hand, nothing steered.
 set-option DMCS "Clash Enemy Both Hands" false

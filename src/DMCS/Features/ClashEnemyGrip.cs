@@ -9,10 +9,11 @@ using UnityEngine;
 namespace DMCS
 {
     /// <summary>
-    /// Clash Enemy Both Hands (rules: DMCS.Core.ClashTwoHands). While an enemy's swing flashes and while its blades are
-    /// locked with the player's, its free hand is steered onto its sword's handle by the game's own hand IK, the way the
-    /// game holds an item in both hands for an NPC (Handle.OnGrab, GripInfo.Type.IKOnly). Nothing is grabbed, so the
-    /// enemy's held items and stance stay as they are.
+    /// Clash Enemy Both Hands (rules: DMCS.Core.ClashTwoHands). While its blades are locked with the player's, the enemy's
+    /// free hand is steered onto its sword's handle by the game's own IK (the full-body solver, so spine and shoulder bend
+    /// towards the handle), the way the game holds an item in both hands for an NPC (Handle.OnGrab, GripInfo.Type.IKOnly).
+    /// Nothing is grabbed, so the enemy's held items and stance stay as they are. Only in the lock (Nadi 2026-12-04, after
+    /// the probe: in a lock the hand reached 1-4 cm from the handle; in a swing its physics trailed by 13-42 cm).
     /// </summary>
     internal static class ClashEnemyGrip
     {
@@ -121,16 +122,15 @@ namespace DMCS
             grip.LastStep = now;
             if (!holding && grip.Weight <= 0f)
             {
-                Finish(id, grip, "the swing is over");
+                Finish(id, grip, "the lock is over");
                 return;
             }
             grip.Apply(grip.Weight);
             if (now >= grip.NextLog)
             {
                 grip.NextLog = now + LogInterval;
-                Dmcs.Log.Debug(Channel, "both hands | " + grip.Npc.name + " | weight " + F(grip.Weight) + " gap " + F(grip.Gap()) + " m | after IK: "
-                    + grip.IkPasses + " passes, bone gap " + F(grip.BoneGap) + " m, main hand drift " + F(grip.MainDrift) + " m, chest turned " + F(grip.ChestTurn) + "° | " + grip.Reach() + " | " + grip.Solvers());
-                grip.IkPasses = 0;
+                Dmcs.Log.Debug(Channel, "both hands | " + grip.Npc.name + " | weight " + F(grip.Weight) + ", hand " + F(grip.Gap()) + " m from the handle, main hand "
+                    + F(grip.MainDrift) + " m off its swing, chest turned " + F(grip.ChestTurn) + "°");
             }
         }
 
@@ -231,11 +231,6 @@ namespace DMCS
             public float Weight { get; set; }
             public float LastStep { get; set; }
             public float NextLog { get; set; }
-
-            /// <summary>Solver passes since the last log line, and the animated hand bone's distance to the anchor after the last one.</summary>
-            public int IkPasses { get; set; }
-
-            public float BoneGap { get; private set; } = -1f;
 
             /// <summary>After the last IK pass: the main hand's drift from its animated place, and how far the chest turned (degrees).</summary>
             public float MainDrift { get; private set; } = -1f;
@@ -397,38 +392,9 @@ namespace DMCS
 
             private void SampleAfterIk()
             {
-                IkPasses++;
-                var bone = Off != null && Off.bone != null ? Off.bone.animation : null;
-                BoneGap = bone != null && Anchor != null ? Vector3.Distance(bone.position, Anchor.position) : -1f;
                 MainDrift = _pin != null && _mainBone != null ? Vector3.Distance(_mainBone.position, _pin.position) : -1f;
                 ChestTurn = _chest != null ? Quaternion.Angle(_chestBefore, _chest.rotation) : -1f;
             }
-
-            /// <summary>The off arm's length and its shoulder's distance to the anchor (metres): can the hand reach it at all?</summary>
-            public string Reach()
-            {
-                var animator = Npc != null ? Npc.animator : null;
-                if (animator == null || Anchor == null)
-                {
-                    return "-";
-                }
-                var left = Off.side == Side.Left;
-                var upper = animator.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
-                var lower = animator.GetBoneTransform(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
-                var hand = animator.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
-                if (upper == null || lower == null || hand == null)
-                {
-                    return "-";
-                }
-                var arm = Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, hand.position);
-                return "arm " + F(arm) + " m, shoulder to anchor " + F(Vector3.Distance(upper.position, Anchor.position)) + " m, anchor to main hand " + F(Vector3.Distance(Main.transform.position, Anchor.position)) + " m";
-            }
-
-            /// <summary>The IK components on the enemy and whether they run (which solver the game picked).</summary>
-            public string Solvers() => Ik == null ? "-" : string.Join(", ", Ik.GetComponents<Behaviour>()
-                .Where(b => b != null && b.GetType().Name.Contains("IK"))
-                .Select(b => b.GetType().Name + (b.enabled ? " on" : " off")))
-                + (_fik != null ? " | FBBIK weight " + F(_fik.fullBodyBipedIk.solver.IKPositionWeight) + ", off arm mapping " + F(_offMapping.weight) + ", pin " + (PinOwned() ? "ours" : "none") : string.Empty);
 
             /// <summary>The off hand's IK still follows this anchor.</summary>
             public bool Owns() => Ik != null && Off != null && Anchor != null && (Off.side == Side.Left ? Ik.handLeftTarget : Ik.handRightTarget) == Anchor;

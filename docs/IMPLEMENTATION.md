@@ -1636,3 +1636,28 @@ First full run of the 24 scenarios through BasHarness's Windows runner, DMCS 4c7
 - `step3c-twist-disarm`, **cause found and fixed 2026-12-03 on Linux (game 1.4.0 there too, so the game update, not Windows):** with 1.4.0 the player's blade already touches the NPC's while it is brought beside it (roll 0°/s, "TooSlow"), and the twist then comes in the same contact. DMCS judged only a new collision, so a twist inside a running contact was never judged: a real gap against the spec's "bind, then twist counts", in the headset too. Now a contact that was only too slow (or inside the parry grace) is judged again every frame until the game's `OnCollisionStopEvent` (at most `TwistSettings.BindMaxSeconds`, 3 s; `TwistRule.KeepsJudging`, `BindStillJudged`). Section 2 of `step3c` marks before the approach, as the bind logs its "too slow" there. Before the fix: (the player's blade touches the NPC's during the approach of `player-strike-weapon`). Passed on Linux with game 1.3.2; whether Windows or 1.4.0 changed it is not separated.
 - `step3-disarm-strike`: 1 pass in 3 (once the run-up ran into the NPC, 2.05 instead of 6 m/s; once the disarmed NPC drew its buckler before `holding false` was read).
 - Seen in `step8`, **fixed 2026-12-03** (`MagicRule.ImpactCounts`: the window is now game time, so the slow-motion stretches it with the flight; `step8` PASS on Linux, game 1.4.0): the telekinesis throw's impact window (*Magic Telekinesis Impact Time*, 3 s) runs in real time while the critical's Hyperfocus slows the world to 0.1x for 3 s. The impact came 1.58, 2.51 and 2.51 s after the throw and once not within the window (Linux, 1.3.2: 0.75 s). In the headset a thrown enemy can still be in the air when the window closes.
+
+## Clash: enemy both hands in the lock, blade no longer let behind (2026-12-04)
+
+Nadi, 2026-12-04: the enemy should take its sword in both hands for the clash; after the probe "ja bau nur im lock".
+Also: "es passiert oft das meine klinge beim lock hinter seiner ist ... erstmal einmal herum" ("fix das auch").
+
+**Both hands (Clash Enemy Both Hands, on; Advanced: Hand Spacing 0.09 m, Grip Blend 0.15 s).** Read in 1.4.0's
+ThunderRoad.dll: an NPC holding one item in both hands gets its second hand by IK only (Handle.OnGrab,
+GripInfo.Type.IKOnly). DMCS does the same without a grab (a grab changes the held items, and BrainModuleStance then
+picks the dual-wield stance for a one-handed sword in both hands). The game has no two-handed stance (catalog 1.4.0:
+1h, dual wield, shield; greatswords use the 1h one), and one-handed swords have a point handle (axis length 0), so the
+second hand goes one Hand Spacing behind the main hand, onto the pommel. Measured, Windows harness `step5e`:
+- limb IK only: the handle sat 0.55-0.86 m from the free shoulder, the arm is 0.49 m: hand 0.06-0.37 m off.
+- full-body IK (arm mapping raised from the game's 0, main hand pinned to its animated place before each pass), the off
+  arm passing through the sword and the main arm, fingers on the ragdoll's posed fingers: in a lock 1-8 cm from the
+  handle, chest turned 0-38°; in a swing 13-42 cm (the hand's physics trails its bone). Stiffer arm pins (6x) made the
+  swing worse (37-42 cm) and were dropped. So: only in the lock.
+
+**Blade behind at the lock.** Headset log 2026-12-03 (9 locks): in 5 the blade went "behind" 0.08-0.3 s into the lock
+at 2-4 cm, mostly while the blades still touched; Keeps Blade In Front then switched the collision off and the
+follow-through carried the blade 14-26 cm (once 48 cm) behind his, where the player had to bring it round again. Two
+changes: the weapons pass through each other only while the blades do not touch (`ClashFront.LetsThrough`), and the
+player's weapon uses speculative continuous collision during the lock (a held weapon is Discrete, the game's
+`collisionDetection.grabbed`; at 1-4 m/s it moves several cm per physics step, more than a blade is thick). Derived,
+not measured: the harness's block has no physical contact, so neither change can be seen there. Headset.
