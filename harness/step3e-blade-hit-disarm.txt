@@ -2,8 +2,9 @@
 # NPC's sword (phase=ready), a pushing torso hit staggers the NPC, then a fast strike (0.15 s) goes through its sword with
 # no wrist roll: it drops the sword and the log says "blade hit", not "twist". Blade Hit Min Speed is set to 2 m/s: the
 # harness's contacts measured 2.1-4.7 m/s (2026-11-20), the default 3 is unit-tested (BladeHitTests). Section 2: Blade Hit
-# Disarm off, the same fast strike on a fresh NPC disarms nothing. A fresh game for the disarm (see step3d).
-# Written 2026-12-04, not run yet.
+# Disarm off, the same fast strike on a fresh NPC disarms nothing. A fresh game for the disarm (see step3d). Blade Hit
+# Min Hits is step3e-b.
+# Sections 1 and 2 pass on Windows (2026-12-04).
 
 wait-level
 # headset pace (headless the game runs at 330-1000 fps; BasHarness's own frame limiter, measured 90 fps)
@@ -47,33 +48,4 @@ player-strike-weapon phase=strike twist=0 seconds=0.15 depth=0.4
 # only the log is checked: a hard enough blow can knock a sword out through the game's own physics (seen 2026-11-20)
 expect-no-log blade hit disarm on
 expect-no-log twist disarm on
-
-# 3. Blade Hit Min Hits 2 (Nadi 2026-12-04): within one stagger the first fast strike on the sword only counts (TooFewHits,
-#    "hit 1 of 2"), the second disarms. A fresh NPC; the strikes come within the one stagger (0.6 s apart: past the contact
-#    cooldown). Blade Hit Min Hits is 1 by default: the sections above rely on that.
-turn-player 70
-spawn-npc HumanMale distance=0.9 angle=0 brain=HumanDummy
-npc-grab SwordShortCommon
-player-grab SwordShortCommon
-set-option DMCS "Blade Hit Disarm" true
-option-exists DMCS "Blade Hit Min Hits" category="Disarm Strike" type=Int32 interaction=Slider save=true
-expect-option DMCS "Blade Hit Min Hits" 1
-set-option DMCS "Blade Hit Min Hits" 2
-# The strike can graze his hand too; a hand hit would disarm first (harness 2026-12-04: "hand hit, RightHand" after hit 1 of 2).
-set-option DMCS "Hand Hit Disarm" false
-wait 1
-player-strike-weapon phase=ready
-hit-npc Torso push=1
-expect-npc staggered true within=0.2
-mark
-player-strike-weapon phase=strike twist=0 seconds=0.15 depth=0.4
-expect-log TooFewHits, hit 1 of 2
-expect-no-log blade hit disarm on
-wait 0.6
-player-strike-weapon phase=ready
-mark
-player-strike-weapon phase=strike twist=0 seconds=0.15 depth=0.4
-expect-log blade hit disarm on HumanMale
-expect-npc holding false within=1
-set-option DMCS "Blade Hit Min Hits" 1
 quit

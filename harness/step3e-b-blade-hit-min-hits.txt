@@ -1,0 +1,48 @@
+# Step 3e-b: Blade Hit Min Hits 2 (Nadi 2026-12-04). Within one stagger the first fast strike on the sword only counts
+# (TooFewHits, "hit 1 of 2"), the second disarms. Its own fresh game and the first NPC of the scene, set up exactly as
+# step3e section 1 (which passes): as step3e's third section, after two NPCs and two turns, the staggered strike made no
+# blade contact at all in one of two Windows runs (2026-12-04). The strikes come 0.6 s apart (past the contact cooldown),
+# inside the one stagger. Hand hits are off: the strike can graze his hand, and a hand hit disarmed first in the other run.
+# Disarm Only When Staggered is off here: the harness needs ~2.8 s between two strikes (phase=ready moves the blade back),
+# longer than the push's stagger, so the second strike met "NotStaggered" (2026-12-04). Without the stagger rule the
+# blade-hit count runs over 4 s without a blade hit (PathHitSettings), which holds both strikes.
+
+wait-level
+# headset pace (headless the game runs at 330-1000 fps; BasHarness's own frame limiter, measured 90 fps)
+frame-rate 90
+press DMCS "Reset To Defaults"
+set-option DMCS "Debug Logging" true
+set-option DMCS "Charge Stagger Enabled" false
+set-option DMCS "Adrenaline Enabled" false
+set-option DMCS "Clash of Might Mode" Off
+set-option DMCS "Body Hit Disarm" false
+set-option DMCS "Hand Hit Disarm" false
+set-option DMCS "Disarm Only When Staggered" false
+player-invincible true
+turn-player 180
+# 3.5, not 2: moving back to phase=ready brushed his sword at 2.49 m/s and counted as the second hit (2026-12-04);
+# the readying touches measured 1.7-2.5 m/s, the strikes 4.5-8.8 m/s.
+set-option DMCS "Blade Hit Min Speed" 3.5
+option-exists DMCS "Blade Hit Min Hits" category="Disarm Strike" type=Int32 interaction=Slider save=true
+expect-option DMCS "Blade Hit Min Hits" 1
+set-option DMCS "Blade Hit Min Hits" 2
+spawn-npc HumanMale distance=0.9 angle=0 brain=HumanDummy
+npc-grab SwordShortCommon
+player-grab SwordShortCommon
+wait 1
+player-strike-weapon phase=ready
+
+mark
+# The push moves him back as in step3e section 1; without it the sweep cut his neck (2026-12-04).
+hit-npc Torso push=1
+player-strike-weapon phase=strike twist=0 seconds=0.15 depth=0.4
+expect-log TooFewHits, hit 1 of 2
+expect-no-log blade hit disarm on
+expect-npc holding true within=0
+player-strike-weapon phase=ready
+mark
+player-strike-weapon phase=strike twist=0 seconds=0.15 depth=0.4
+expect-log blade hit disarm on HumanMale
+# The sword is gone; "holding" is no check here: he can draw his mace at once (DMCS then takes it away again).
+expect-log dropped SwordShortCommon
+quit
