@@ -153,6 +153,8 @@ public class ModOptionMetadataTests
                 (ClashBindSettings.EnemyWindForceName, "System.Single", "Slider"),
                 (ClashBindSettings.ContactDistanceName, "System.Single", "Slider"),
                 (ClashBindSettings.ContactGraceName, "System.Single", "Slider"),
+                (ClashTwoHandsSettings.HandSpacingName, "System.Single", "Slider"),
+                (ClashTwoHandsSettings.BlendName, "System.Single", "Slider"),
                 (DisarmStrikeSettings.ShockTimeName, "System.Single", "Slider"),
                 (DisarmStrikeSettings.BackOffTimeName, "System.Single", "Slider"),
                 (DisarmStrikeSettings.CowerTimeName, "System.Single", "Slider"),
@@ -213,7 +215,7 @@ public class ModOptionMetadataTests
             group.Select(o => (o.Name, o.DataType, o.InteractionType)));
         Assert.All(group, o => Assert.True(o.SaveValue, o.Name + " must be saved"));
         Assert.All(group.Where(o => o.DataType != "System.Boolean"), o => Assert.False(string.IsNullOrEmpty(o.ValueSource), o.Name + " needs a value list"));
-        Assert.Equal(71, group.Count);
+        Assert.Equal(73, group.Count);
     }
 
     [Fact]
@@ -266,6 +268,7 @@ public class ModOptionMetadataTests
                 (ClashBindSettings.ForearmAngleName, "System.Single", "Slider"),
                 (ClashBindSettings.LeverAngleName, "System.Single", "Slider"),
                 (ClashBindSettings.EnemyWindSpeedName, "System.Single", "Slider"),
+                (ClashTwoHandsSettings.EnabledName, "System.Boolean", "ArrowList"),
                 (ClashFightSettings.WinDisarmsName, "System.Boolean", "ArrowList"),
                 (ClashFightSettings.WinKneelChanceName, "System.Single", "Slider"),
                 (ClashFightSettings.LoseOutcomeName, "System.String", "ArrowList"),

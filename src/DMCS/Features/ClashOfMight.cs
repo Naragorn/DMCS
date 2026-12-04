@@ -169,6 +169,21 @@ namespace DMCS
         [ModOptionSlider]
         public static float ContactGrace { get; set; } = ClashBindSettings.ContactGrace.Default;
 
+        [ModOption(name = ClashTwoHandsSettings.EnabledName, tooltip = "An enemy with a free hand takes its sword in both hands for a big swing and in a blade lock.", category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 33)]
+        public static bool EnemyBothHands { get; set; } = ClashTwoHandsSettings.DefaultEnabled;
+
+        [ModOption(name = ClashTwoHandsSettings.HandSpacingName, tooltip = "How far apart (m) the enemy's two hands sit. On a short handle the second hand holds the pommel.", valueSourceName = nameof(EnemyHandSpacingValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.ClashOfMightOrder * 100 + 33)]
+        [ModOptionSlider]
+        public static float EnemyHandSpacing { get; set; } = ClashTwoHandsSettings.HandSpacing.Default;
+
+        [ModOption(name = ClashTwoHandsSettings.BlendName, tooltip = "How long (s) the enemy's second hand takes to reach the handle and to let go.", valueSourceName = nameof(EnemyGripBlendValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.ClashOfMightOrder * 100 + 34)]
+        [ModOptionSlider]
+        public static float EnemyGripBlend { get; set; } = ClashTwoHandsSettings.Blend.Default;
+
+        public static ModOptionFloat[] EnemyHandSpacingValues() => Floats(ClashTwoHandsSettings.HandSpacing, "0.00", " m");
+
+        public static ModOptionFloat[] EnemyGripBlendValues() => Floats(ClashTwoHandsSettings.Blend, "0.00", " s");
+
         [ModOption(name = ClashFightSettings.WinDisarmsName, tooltip = "Clash: forcing his blade open (Clash Lever Angle) knocks his sword away too. Off: he staggers or kneels. Winding it out always disarms; pressing it against his forearm always staggers him. Needs All Disarms.", category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 35)]
         public static bool WinDisarms { get; set; } = ClashFightSettings.DefaultWinDisarms;
 
@@ -375,6 +390,7 @@ namespace DMCS
             }
             Fading.Clear();
             CueTicks.Clear();
+            ClashEnemyGrip.ReleaseAll();
             EndTime();
         }
 
@@ -392,6 +408,10 @@ namespace DMCS
             }
             var cam = Player.local != null && Player.local.head != null ? Player.local.head.cam : null;
             UpdateFading(cam);
+            if (Flashes.Count > 0 || ClashEnemyGrip.Active)
+            {
+                ClashEnemyGrip.Sync(Flashes.Select(p => (p.Key, p.Value.Npc, p.Value.Weapon, p.Value.Hand)), EnemyBothHands, EnemyHandSpacing, EnemyGripBlend);
+            }
             if (Flashes.Count == 0)
             {
                 return;

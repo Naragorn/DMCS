@@ -1,0 +1,114 @@
+using System;
+
+namespace DMCS.Core
+{
+    /// <summary>Why an enemy does or does not take its sword in both hands for a clash.</summary>
+    public enum TwoHandsVerdict
+    {
+        /// <summary>The off hand goes onto the handle.</summary>
+        Go,
+
+        /// <summary>Clash Enemy Both Hands is off.</summary>
+        Off,
+
+        /// <summary>The off hand holds something (a shield, a second weapon, a torch).</summary>
+        OffHandBusy,
+
+        /// <summary>Something else steers the off hand by IK already (the game's own two-handed grip, a grab).</summary>
+        OffHandSteered,
+
+        /// <summary>The handle has no grip pose for the off hand's side (a handle made for one hand only).</summary>
+        NoGripPose,
+    }
+
+    /// <summary>
+    /// Clash Enemy Both Hands (Nadi 2026-12-04: "wenn der gegner den clash of might ausholt dass er den beidhändig macht
+    /// und beim clash auch"). From the flash of a big swing to the end of the lock the enemy's free hand is steered onto
+    /// its sword's handle by the game's own hand IK (IkController.SetHandAnchor, as the game does for an NPC holding one
+    /// item in both hands: Handle.OnGrab, GripInfo.Type.IKOnly). No grab: a grab would change the enemy's held items and
+    /// with them its stance (BrainModuleStance.EquipmentChange: a one-handed sword in both hands matches the dual-wield
+    /// stance) in the middle of its swing.
+    /// </summary>
+    public static class ClashTwoHandsSettings
+    {
+        public const string EnabledName = "Clash Enemy Both Hands";
+        public const string HandSpacingName = "Clash Enemy Hand Spacing";
+        public const string BlendName = "Clash Enemy Grip Blend";
+
+        public const bool DefaultEnabled = true;
+
+        /// <summary>Metres between the two hands' grip points along the handle: about one hand's width (a guess).</summary>
+        public static readonly SliderSpec HandSpacing = new SliderSpec(HandSpacingName, 0.05f, 0.15f, 0.01f, 0.09f);
+
+        /// <summary>Seconds the off hand takes to reach the handle or to let go (a guess; no snap in either direction).</summary>
+        public static readonly SliderSpec Blend = new SliderSpec(BlendName, 0f, 0.5f, 0.05f, 0.15f);
+    }
+
+    public static class ClashTwoHands
+    {
+        /// <summary>Whether the enemy's free hand goes onto the handle.</summary>
+        public static TwoHandsVerdict Judge(bool enabled, bool offHandHolds, bool offHandSteered, bool hasGripPose)
+        {
+            if (!enabled)
+            {
+                return TwoHandsVerdict.Off;
+            }
+            if (offHandHolds)
+            {
+                return TwoHandsVerdict.OffHandBusy;
+            }
+            if (offHandSteered)
+            {
+                return TwoHandsVerdict.OffHandSteered;
+            }
+            return hasGripPose ? TwoHandsVerdict.Go : TwoHandsVerdict.NoGripPose;
+        }
+
+        /// <summary>
+        /// Where along the handle's axis (metres from its centre, as the game's axis position) the off hand grips: one
+        /// <paramref name="spacing"/> from the main hand towards the pommel if the handle reaches that far, else towards the
+        /// blade if it reaches that far, else one spacing towards the pommel anyway, cupping the pommel (OnPommel). The
+        /// one-handed swords have a point handle (axis length 0: SwordShortCommon, Windows harness 2026-12-04), so they
+        /// always end on the pommel. The handle reaches from −<paramref name="axisLength"/>/2 to +<paramref name="axisLength"/>/2;
+        /// <paramref name="pommelSign"/> is the axis direction that points away from the blade (+1 or −1).
+        /// </summary>
+        public static (float Axis, bool OnPommel) OffHandAxis(float mainAxis, float axisLength, float spacing, float pommelSign)
+        {
+            var half = Math.Max(0f, axisLength) / 2f;
+            var sign = pommelSign < 0f ? -1f : 1f;
+            var gap = Math.Max(0f, spacing);
+            var towardsPommel = mainAxis + (sign * gap);
+            if (half > 0f && Math.Abs(towardsPommel) <= half)
+            {
+                return (towardsPommel, false);
+            }
+            var towardsBlade = mainAxis - (sign * gap);
+            if (half > 0f && Math.Abs(towardsBlade) <= half)
+            {
+                return (towardsBlade, false);
+            }
+            return (towardsPommel, true);
+        }
+
+        /// <summary>
+        /// The IK weight of the off hand: it rises from <paramref name="from"/> towards 1 while held, falls towards 0 while
+        /// letting go, at 1/<paramref name="blend"/> per second (0: at once).
+        /// </summary>
+        public static float Weight(float from, bool holding, float elapsed, float blend)
+        {
+            var target = holding ? 1f : 0f;
+            if (blend <= 0f)
+            {
+                return target;
+            }
+            var step = Math.Max(0f, elapsed) / blend;
+            return holding ? Math.Min(1f, from + step) : Math.Max(0f, from - step);
+        }
+
+        /// <summary>
+        /// The off hand lets go at once (no blend) when the sword left the main hand: a blend would drag the hand after a
+        /// flying sword.
+        /// </summary>
+        public static bool LetGoAtOnce(bool mainHandStillHolds, bool npcAlive) => !mainHandStillHolds || !npcAlive;
+    }
+}

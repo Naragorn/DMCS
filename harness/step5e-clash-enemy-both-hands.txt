@@ -1,0 +1,49 @@
+# Step 5e: Clash Enemy Both Hands (Nadi 2026-12-04). From the flash of a big swing to the end of the lock the enemy's
+# free hand is steered onto its sword's handle by the game's hand IK (no grab: its stance stays). Debug Logging writes
+# "takes ... in both hands", "both hands | ... weight W gap G m" every 0.25 s and "lets go with its ... hand (why)".
+# The gap (how far the hand is from where the IK puts it) is read from the log; how it looks: headset.
+
+wait-level
+press DMCS "Reset To Defaults"
+option-exists DMCS "Clash Enemy Both Hands" category="Clash of Might" type=Boolean save=true
+expect-option DMCS "Clash Enemy Both Hands" true
+option-exists DMCS "Clash Enemy Hand Spacing" category="Advanced" type=Single interaction=Slider save=true
+option-exists DMCS "Clash Enemy Grip Blend" category="Advanced" type=Single interaction=Slider save=true
+set-option DMCS "Debug Logging" true
+set-option DMCS "Adrenaline Enabled" false
+set-option DMCS "Charge Stagger Enabled" false
+set-option DMCS "Clash of Might Mode" On
+set-option DMCS "Clash Min Wind Up" 0.2
+set-option DMCS "Clash Lose Outcome" Hit
+player-invincible true
+spawn-npc HumanMale distance=1.5 angle=0 container=CivilianMeleeSword
+player-grab SwordLongCommon hand=both
+
+# 1. A big swing: the free hand goes onto the handle with the flash, and lets go when the swing is over.
+mark
+await-log 30 blade flashes
+expect-log in both hands:
+await-log 2 both hands | HumanMale
+await-log 8 lets go with its
+expect-log (the swing is over)
+screenshot both-hands-swing of=npc
+
+# 2. A lock: both hands stay on the handle while the blades are locked, then let go.
+mark
+await-log 30 blade flashes
+player-parry
+expect-log blades locked with HumanMale
+expect-log in both hands:
+await-log 2 both hands | HumanMale
+screenshot both-hands-lock of=npc
+await-log 8 blades unlocked (Decided
+await-log 2 lets go with its
+
+# 3. Off: one hand, nothing steered.
+set-option DMCS "Clash Enemy Both Hands" false
+mark
+await-log 30 blade flashes
+wait 1
+expect-no-log in both hands
+expect-no-log both hands |
+quit
