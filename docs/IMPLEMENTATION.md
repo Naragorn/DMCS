@@ -1755,3 +1755,27 @@ Designed with the user the same day (spec section 9 in AGENTS.md). Built:
 Not verified: everything in the game. Guessed: the speeds (3 m/s blade, 2 m/s hand), the 45° angle, the 1 s window, the
 throw strength (1×, at most 5 m/s), the touch reach (0.12 m), and whether the tip's fastest sideways motion is the way a
 swing pulls (`step3h-b` would measure it on real swings).
+
+### Headset 2026-12-05: a topple, not a catapult
+
+The user reached it once at the blade: "der gegner wurde zu sehr katapultiert, es soll eher ein aus balance kommen sein
+statt ein starker stubser". The play log (Player.log 13:16-13:35) has five throws, every part of the body given the
+player's speed at 1x, at most 5 m/s:
+
+| Way | Player's move | Off the swing | Body pushed at |
+|---|---|---|---|
+| blade | 5.92 m/s | 34° | 5.0 m/s |
+| blade | 4.38 m/s | 35° | 4.4 m/s |
+| blade | 27.66 m/s | 39° | 5.0 m/s |
+| push, right hand | 2.56 m/s | 14° | 2.6 m/s |
+| push, left hand | 3.30 m/s | 38° | 3.3 m/s |
+
+Cause: the whole body got that speed, feet included, so it flew as one piece. Now only the upper body (torso, neck,
+head, arms, hands; `OverswingRule.Topples`) is pushed, at 0.3x the player's speed, at most 2 m/s: the same five would be
+1.8 / 1.3 / 2.0 / 0.8 / 1.0 m/s, and the feet stay, so it topples over them. Both options were renamed
+(*Overswing Fall Strength*, *Overswing Max Fall Speed*) so the first build's saved 1x / 5 m/s do not carry over.
+0.3 and 2 m/s are guesses for the next headset round; not run in the harness (no B&S runs that day).
+
+The same log, for how often each way came up: 84 wide swing ends, 9 Swing End Disarms, 5 throws; 57 blade contacts
+refused: 34 NotInWindow (the blade met outside the swing's end, mostly a block during the strike), 18 OffDirection with the player's blade 85-166°
+off the swing (hitting into the swing, not along it), 5 TooSlow.

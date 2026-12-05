@@ -21,8 +21,8 @@ namespace DMCS.Core
         public const string PushSpeedName = "Overswing Push Speed";
         public const string WindowName = "Overswing Push Window";
         public const string MaxAngleName = "Overswing Max Angle";
-        public const string StrengthName = "Overswing Throw Strength";
-        public const string MaxThrowName = "Overswing Max Throw";
+        public const string StrengthName = "Overswing Fall Strength";
+        public const string MaxFallName = "Overswing Max Fall Speed";
 
         /// <summary>A blade hit that both Overswing and Swing End Disarm would take: chance (%) that it throws.</summary>
         public static readonly SliderSpec Chance = new SliderSpec(ChanceName, 0f, 100f, 5f, 50f);
@@ -45,11 +45,16 @@ namespace DMCS.Core
         /// <summary>Degrees the player's move may be off the swing's direction; 180 = any direction.</summary>
         public static readonly SliderSpec MaxAngle = new SliderSpec(MaxAngleName, 15f, 180f, 15f, 45f);
 
-        /// <summary>The thrown enemy's speed (m/s) per m/s of the player's move.</summary>
-        public static readonly SliderSpec Strength = new SliderSpec(StrengthName, 0.5f, 3f, 0.25f, 1f);
+        /// <summary>
+        /// The upper body's push (m/s) per m/s of the player's move. Headset 2026-12-05 (first build, the whole body at 1x,
+        /// at most 5 m/s): a blade hit at 5.9 m/s threw the enemy at 5 m/s, "zu sehr katapultiert, es soll eher ein aus balance
+        /// kommen sein". 0.3 and 2 m/s are a guess for the headset. Renamed with the change, so the first build's saved
+        /// values do not carry over.
+        /// </summary>
+        public static readonly SliderSpec Strength = new SliderSpec(StrengthName, 0.1f, 2f, 0.05f, 0.3f);
 
-        /// <summary>The thrown enemy's speed (m/s) at most.</summary>
-        public static readonly SliderSpec MaxThrow = new SliderSpec(MaxThrowName, 1f, 10f, 0.5f, 5f);
+        /// <summary>The upper body's push (m/s) at most.</summary>
+        public static readonly SliderSpec MaxFall = new SliderSpec(MaxFallName, 0.5f, 6f, 0.25f, 2f);
 
         /// <summary>Metres between the player's hand and the enemy's body that count as touching it (a push).</summary>
         public const float TouchReach = 0.12f;
@@ -60,7 +65,7 @@ namespace DMCS.Core
         /// </summary>
         public const float MinTipSpeed = 0.5f;
 
-        public static IEnumerable<SliderSpec> Sliders => new[] { Chance, DropChance, BladeSpeed, PushSpeed, Window, MaxAngle, Strength, MaxThrow };
+        public static IEnumerable<SliderSpec> Sliders => new[] { Chance, DropChance, BladeSpeed, PushSpeed, Window, MaxAngle, Strength, MaxFall };
     }
 
     /// <summary>How the player adds to the swing.</summary>
@@ -206,8 +211,14 @@ namespace DMCS.Core
         /// <summary>The fall drops the weapon: <paramref name="roll"/> (0..1) below <paramref name="chance"/> (0..1).</summary>
         public static bool Drops(float roll, float chance) => roll < chance;
 
-        /// <summary>The thrown enemy's speed (m/s): the player's speed times the strength, at most <paramref name="max"/>.</summary>
-        public static float ThrowSpeed(float speed, float strength, float max) => Math.Min(max, Math.Max(0f, speed) * strength);
+        /// <summary>The push on the falling enemy's upper body (m/s): the player's speed times the strength, at most <paramref name="max"/>.</summary>
+        public static float FallSpeed(float speed, float strength, float max) => Math.Min(max, Math.Max(0f, speed) * strength);
+
+        /// <summary>
+        /// The fall pushes the upper body only (torso, neck, head, arms, hands): the feet stay where they are and the enemy
+        /// topples over them the way it swung, instead of flying off as a whole.
+        /// </summary>
+        public static bool Topples(BodyPartKind kind) => kind != BodyPartKind.FootOrLeg;
     }
 
     /// <summary>

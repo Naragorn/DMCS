@@ -77,13 +77,23 @@ public class OverswingTests
         Assert.Equal(expected, OverswingRule.Drops(roll, chance));
 
     [Theory]
-    [InlineData(3f, 1f, 5f, 3f)]
-    [InlineData(3f, 1.5f, 5f, 4.5f)]
-    [InlineData(8f, 1f, 5f, 5f)]
-    [InlineData(-2f, 1f, 5f, 0f)]
-    [InlineData(0f, 1f, 5f, 0f)]
-    public void TheThrow_GrowsWithYourSpeed_UpToItsMax(float speed, float strength, float max, float expected) =>
-        Assert.Equal(expected, OverswingRule.ThrowSpeed(speed, strength, max), 3);
+    [InlineData(4f, 0.3f, 2f, 1.2f)]
+    [InlineData(6f, 0.3f, 2f, 1.8f)]
+    // Headset 2026-12-05: a blade hit at 5.9 m/s threw the whole body at 5 m/s, "zu sehr katapultiert".
+    [InlineData(27.7f, 0.3f, 2f, 2f)]
+    [InlineData(-2f, 0.3f, 2f, 0f)]
+    [InlineData(0f, 0.3f, 2f, 0f)]
+    public void TheFall_GrowsWithYourSpeed_UpToItsMax(float speed, float strength, float max, float expected) =>
+        Assert.Equal(expected, OverswingRule.FallSpeed(speed, strength, max), 3);
+
+    [Theory]
+    // Only the upper body is pushed: the feet stay and it topples over them, it does not fly (Nadi 2026-12-05: "eher ein
+    // aus balance kommen ... statt ein starker stubser").
+    [InlineData(BodyPartKind.Other, true)]
+    [InlineData(BodyPartKind.HandOrArm, true)]
+    [InlineData(BodyPartKind.FootOrLeg, false)]
+    public void TheFall_PushesTheUpperBody_NotTheLegs(BodyPartKind kind, bool expected) =>
+        Assert.Equal(expected, OverswingRule.Topples(kind));
 
     [Fact]
     public void ThePull_IsTheTipsFastestSidewaysMotion()
@@ -120,6 +130,11 @@ public class OverswingTests
         Assert.Equal(1f, OverswingSettings.Window.Default, 3);
         Assert.Equal(45f, OverswingSettings.MaxAngle.Default, 3);
         Assert.Equal(180f, OverswingSettings.MaxAngle.Max, 3);
+        Assert.Equal(0.3f, OverswingSettings.Strength.Default, 3);
+        Assert.Equal(2f, OverswingSettings.MaxFall.Default, 3);
+        // New names, so the first build's saved 1x / 5 m/s do not carry over.
+        Assert.Equal("Overswing Fall Strength", OverswingSettings.Strength.Name);
+        Assert.Equal("Overswing Max Fall Speed", OverswingSettings.MaxFall.Name);
         Assert.All(OverswingSettings.Sliders, s => Assert.InRange(s.Default, s.Min, s.Max));
     }
 }

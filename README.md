@@ -149,7 +149,7 @@ feels has not been checked in VR yet; the values are guesses.
 ### Overswing (testing)
 
 When an enemy finishes a wide swing, help it along: hit its blade, push it, or grab its arm and pull, the way it swung.
-It loses its balance and falls that way. The faster your move, the harder it falls.
+It loses its balance, stumbles and falls that way. The faster your move, the harder it falls.
 
 - **Blade:** a hit on its blade (3 m/s) while it still holds the swing's end. If the same hit could also knock its
   weapon away (Swing End, above), the dice decide: 50 % it falls, else it loses the weapon.
@@ -523,8 +523,8 @@ The Charge Stagger Preset (in the Charge Stagger tab) sets these six values; cha
 |---|---|---|---|
 | Overswing Push Window | 1 s | 0.2–2 s | How long after its swing a push or a pull still makes it fall. A hit on its blade keeps Swing End Hold |
 | Overswing Max Angle | 45° | 15–180° | How far your move may be off the way it swung (180 = any direction) |
-| Overswing Throw Strength | 1× | 0.5–3× | How hard it falls: its speed for each m/s of your move |
-| Overswing Max Throw | 5 m/s | 1–10 m/s | How fast it falls at most |
+| Overswing Fall Strength | 0.3× | 0.1–2× | How hard its upper body is pushed over, for each m/s of your move. Its feet stay, so it stumbles and falls |
+| Overswing Max Fall Speed | 2 m/s | 0.5–6 m/s | How hard its upper body is pushed over at most |
 
 ## Reporting bugs
 

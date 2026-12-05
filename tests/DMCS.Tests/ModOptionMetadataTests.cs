@@ -216,7 +216,7 @@ public class ModOptionMetadataTests
                 (OverswingSettings.Window.Name, "System.Single", "Slider"),
                 (OverswingSettings.MaxAngle.Name, "System.Single", "Slider"),
                 (OverswingSettings.Strength.Name, "System.Single", "Slider"),
-                (OverswingSettings.MaxThrow.Name, "System.Single", "Slider"),
+                (OverswingSettings.MaxFall.Name, "System.Single", "Slider"),
             },
             group.Select(o => (o.Name, o.DataType, o.InteractionType)));
         Assert.All(group, o => Assert.True(o.SaveValue, o.Name + " must be saved"));

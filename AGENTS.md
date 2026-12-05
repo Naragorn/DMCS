@@ -407,8 +407,10 @@ die geschsindigkeit erhöht sich dann dadurch und er fällt in diese richtung da
   before the impact), a push of its body with a hand or a held shield, a pull of a part the player's hand holds
   (`Overswing Push Speed`, 2 m/s). A hand push is found by distance (palm within 0.12 m of a body collider) each frame
   while a window is open, as the game raises no collision event for a hand slower than 2 m/s.
-- Effect: destabilized, every part pushed along the pull at the player's speed × `Overswing Throw Strength`, at most
-  `Overswing Max Throw` (5 m/s). It stands up the game's way.
+- Effect: destabilized, its upper body (not legs and feet) pushed along the pull at the player's speed ×
+  `Overswing Fall Strength` (0.3), at most `Overswing Max Fall Speed` (2 m/s): it topples over its feet. It stands up the
+  game's way. First build (every part, 1×, at most 5 m/s): headset 2026-12-05, "zu sehr katapultiert, es soll eher ein
+  aus balance kommen sein statt ein starker stubser".
 - Blade hit vs Swing End Disarm (user: "wir machen ein percentage roll"): when both could take the hit,
   `Overswing Chance` (50 %) throws, else it disarms; when only one can, it does.
 - Weapon in the fall (user: "percentage"): `Overswing Drop Chance` (25 %), through the Disarm Strike path (fling, reaction).

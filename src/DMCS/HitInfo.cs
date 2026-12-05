@@ -126,7 +126,7 @@ namespace DMCS
             return strike;
         }
 
-        private static BodyPartKind KindOf(RagdollPart.Type type, out Side side)
+        internal static BodyPartKind KindOf(RagdollPart.Type type, out Side side)
         {
             side = Side.Right;
             switch (type)

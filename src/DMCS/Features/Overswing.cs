@@ -14,7 +14,9 @@ namespace DMCS
     /// Three ways: a hit on its blade (TwistDisarm hands the contact over; Swing End Hold after the swing's end), a push of its
     /// body with a hand or a shield, or a pull of a part the player's hand holds (both up to Overswing Push Window after the
     /// swing's end). The move must go along the swing (Overswing Max Angle) and be fast enough. The fall: the game's
-    /// destabilized ragdoll, every part pushed the swing's way (AdrenalineCritical.Fling), the faster the move the harder.
+    /// destabilized ragdoll, its upper body pushed the swing's way, the faster the move the harder (up to Overswing Max Fall
+    /// Speed); the legs get nothing, so it topples over its feet (headset 2026-12-05: the first build pushed every part at
+    /// up to 5 m/s and catapulted the enemy).
     /// The game raises no collision event for a player hand slower than Ragdoll.collisionMinVelocity (2 m/s,
     /// CollisionHandler.IsRagdollNotMinimumVelocityForHit), so a hand push is found by distance each frame while a window is open.
     /// </summary>
@@ -45,11 +47,11 @@ namespace DMCS
             set => Toggle.Set(value);
         }
 
-        [ModOption(name = OverswingSettings.ChanceName, tooltip = "A hit on its blade that could also knock its weapon away (Swing End Disarm): chance (%) that it throws the enemy instead.", valueSourceName = nameof(PercentValues), category = DmcsCategories.Overswing, categoryOrder = DmcsCategories.OverswingOrder, order = 1)]
+        [ModOption(name = OverswingSettings.ChanceName, tooltip = "A hit on its blade that could also knock its weapon away (Swing End Disarm): chance (%) that it makes the enemy fall instead.", valueSourceName = nameof(PercentValues), category = DmcsCategories.Overswing, categoryOrder = DmcsCategories.OverswingOrder, order = 1)]
         [ModOptionSlider]
         public static float Chance { get; set; } = OverswingSettings.Chance.Default;
 
-        [ModOption(name = OverswingSettings.DropChanceName, tooltip = "Chance (%) that the thrown enemy loses its weapon in the fall.", valueSourceName = nameof(PercentValues), category = DmcsCategories.Overswing, categoryOrder = DmcsCategories.OverswingOrder, order = 2)]
+        [ModOption(name = OverswingSettings.DropChanceName, tooltip = "Chance (%) that the falling enemy loses its weapon.", valueSourceName = nameof(PercentValues), category = DmcsCategories.Overswing, categoryOrder = DmcsCategories.OverswingOrder, order = 2)]
         [ModOptionSlider]
         public static float DropChance { get; set; } = OverswingSettings.DropChance.Default;
 
@@ -69,13 +71,13 @@ namespace DMCS
         [ModOptionSlider]
         public static float MaxAngle { get; set; } = OverswingSettings.MaxAngle.Default;
 
-        [ModOption(name = OverswingSettings.StrengthName, tooltip = "How hard it is thrown: its speed for each m/s of your move.", valueSourceName = nameof(StrengthValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.OverswingOrder * 100 + 7)]
+        [ModOption(name = OverswingSettings.StrengthName, tooltip = "How hard its upper body is pushed over: its speed for each m/s of your move. Its feet stay, so it stumbles and falls.", valueSourceName = nameof(StrengthValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.OverswingOrder * 100 + 7)]
         [ModOptionSlider]
         public static float Strength { get; set; } = OverswingSettings.Strength.Default;
 
-        [ModOption(name = OverswingSettings.MaxThrowName, tooltip = "How fast (m/s) it is thrown at most.", valueSourceName = nameof(MaxThrowValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.OverswingOrder * 100 + 8)]
+        [ModOption(name = OverswingSettings.MaxFallName, tooltip = "How fast (m/s) its upper body is pushed over at most.", valueSourceName = nameof(MaxFallValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.OverswingOrder * 100 + 8)]
         [ModOptionSlider]
-        public static float MaxThrow { get; set; } = OverswingSettings.MaxThrow.Default;
+        public static float MaxFall { get; set; } = OverswingSettings.MaxFall.Default;
 
         public static ModOptionFloat[] PercentValues() => Floats(OverswingSettings.Chance, "0", " %");
 
@@ -89,7 +91,7 @@ namespace DMCS
 
         public static ModOptionFloat[] StrengthValues() => Floats(OverswingSettings.Strength, "0.00", "×");
 
-        public static ModOptionFloat[] MaxThrowValues() => Floats(OverswingSettings.MaxThrow, "0.0", " m/s");
+        public static ModOptionFloat[] MaxFallValues() => Floats(OverswingSettings.MaxFall, "0.00", " m/s");
 
         private static ModOptionFloat[] Floats(SliderSpec spec, string format, string unit) =>
             spec.Values().Select(v => new ModOptionFloat(v.ToString(format, CultureInfo.InvariantCulture) + unit, v)).ToArray();
@@ -272,10 +274,10 @@ namespace DMCS
         {
             var enemy = move.Enemy;
             var weapon = SwingEndDisarm.Weapon(enemy);
-            var speed = OverswingRule.ThrowSpeed(move.Speed, Strength, MaxThrow);
+            var speed = OverswingRule.FallSpeed(move.Speed, Strength, MaxFall);
             Thrown.Mark(enemy.GetInstanceID(), Time.unscaledTime, Pause);
             SwingEndDisarm.Forget(enemy);
-            AdrenalineCritical.Fling(enemy, move.Pull, speed);
+            Topple(enemy, move.Pull, speed);
             var drop = "keeps its weapon";
             if (OverswingRule.Drops((float)Dice.NextDouble(), DropChance / 100f))
             {
@@ -285,7 +287,28 @@ namespace DMCS
                     : "would drop its weapon, holds none";
             }
             Dmcs.Log.Debug(Channel, "threw " + enemy.name + " along its swing (" + how + ", " + move.Facts(PushOrBladeSpeed(move))
-                + "): falls at " + F(speed, "0.0") + " m/s, " + drop);
+                + "): topples, upper body pushed at " + F(speed, "0.0") + " m/s, " + drop);
+        }
+
+        /// <summary>Destabilized, and only its upper body pushed along the pull: it topples over its feet.</summary>
+        private static void Topple(Creature enemy, Vector3 direction, float speed)
+        {
+            if (enemy.ragdoll == null)
+            {
+                return;
+            }
+            enemy.ragdoll.SetState(Ragdoll.State.Destabilized);
+            if (speed <= 0f)
+            {
+                return;
+            }
+            foreach (var part in enemy.ragdoll.parts)
+            {
+                if (part != null && part.physicBody != null && OverswingRule.Topples(HitInfo.KindOf(part.type, out _)))
+                {
+                    part.physicBody.AddForce(direction * speed, ForceMode.VelocityChange);
+                }
+            }
         }
 
         private static float PushOrBladeSpeed(Move move) => move.Way == OverswingWay.Blade ? BladeSpeed : PushSpeed;
