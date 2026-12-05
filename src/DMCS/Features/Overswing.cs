@@ -34,6 +34,16 @@ namespace DMCS
         private static readonly ContactCooldown<int> Logged = new ContactCooldown<int>();
         private static readonly List<Creature> Open = new List<Creature>();
 
+        /// <summary>Toppled enemies followed for the debug log: how low their head came and how they ended up.</summary>
+        private static readonly List<Toppled> Watch = new List<Toppled>();
+
+        /// <summary>Fallen enemies kept down (Brain.AddNoStandUpModifier, which BrainModuleHitReaction.OnCycle checks), and since when.</summary>
+        private static readonly Dictionary<Creature, float> Down = new Dictionary<Creature, float>();
+        private static readonly List<Creature> Up = new List<Creature>();
+
+        /// <summary>Seconds after the topple over which the debug log follows the enemy's head.</summary>
+        private const float WatchAfter = 1.5f;
+
         [ModOption(
             name = OverswingSettings.EnabledName,
             nameLocalizationId = DmcsCategories.EnabledLocalizationId,
@@ -75,7 +85,13 @@ namespace DMCS
         [ModOptionSlider]
         public static float Strength { get; set; } = OverswingSettings.Strength.Default;
 
-        [ModOption(name = OverswingSettings.MaxFallName, tooltip = "How fast (m/s) its upper body is pushed over at most.", valueSourceName = nameof(MaxFallValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.OverswingOrder * 100 + 8)]
+        [ModOption(name = OverswingSettings.MinFallName, tooltip = "How hard (m/s) its upper body is pushed over at least. Below about 1.5 it may only sag instead of falling.", valueSourceName = nameof(MinFallValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.OverswingOrder * 100 + 8)]
+        [ModOptionSlider]
+        public static float MinFall { get; set; } = OverswingSettings.MinFall.Default;
+
+        public static ModOptionFloat[] MinFallValues() => Floats(OverswingSettings.MinFall, "0.00", " m/s");
+
+        [ModOption(name = OverswingSettings.MaxFallName, tooltip = "How fast (m/s) its upper body is pushed over at most.", valueSourceName = nameof(MaxFallValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.OverswingOrder * 100 + 9)]
         [ModOptionSlider]
         public static float MaxFall { get; set; } = OverswingSettings.MaxFall.Default;
 
@@ -91,6 +107,12 @@ namespace DMCS
 
         public static ModOptionFloat[] StrengthValues() => Floats(OverswingSettings.Strength, "0.00", "×");
 
+        [ModOption(name = OverswingSettings.DownTimeName, tooltip = "How long (s) the fallen enemy stays down before it gets up. 0: it gets up as soon as the game lets it.", valueSourceName = nameof(DownTimeValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.OverswingOrder * 100 + 10)]
+        [ModOptionSlider]
+        public static float DownTime { get; set; } = OverswingSettings.DownTime.Default;
+
+        public static ModOptionFloat[] DownTimeValues() => Floats(OverswingSettings.DownTime, "0.0", " s");
+
         public static ModOptionFloat[] MaxFallValues() => Floats(OverswingSettings.MaxFall, "0.00", " m/s");
 
         private static ModOptionFloat[] Floats(SliderSpec spec, string format, string unit) =>
@@ -102,6 +124,12 @@ namespace DMCS
             Thrown.Clear();
             Logged.Clear();
             Open.Clear();
+            Watch.Clear();
+            foreach (var enemy in Down.Keys)
+            {
+                enemy?.brain?.RemoveNoStandUpModifier(Toggle);
+            }
+            Down.Clear();
         }
 
         /// <summary>
@@ -154,12 +182,14 @@ namespace DMCS
         /// <summary>Each frame: while an enemy's swing is open, a player hand that pushes it or pulls a part it holds.</summary>
         public static void Update()
         {
+            ReleaseDown();
             if (!Toggle.Enabled)
             {
                 return;
             }
             try
             {
+                ReportTopples();
                 SwingEndDisarm.OpenSwings(Open, Window);
                 if (Open.Count == 0)
                 {
@@ -201,7 +231,9 @@ namespace DMCS
             {
                 return false;
             }
-            var move = new Move(enemy, holds ? OverswingWay.Throw : OverswingWay.Push, hand.physicBody.velocity);
+            // The player's move is the controller's (the game measures a telekinesis throw the same way): a hand holding an
+            // enemy's arm lags behind it (harness 2026-12-05: the controller at 3 m/s, the held arm at most 1.9 m/s).
+            var move = new Move(enemy, holds ? OverswingWay.Throw : OverswingWay.Push, HandSpeeds.WorldVelocity(hand.side));
             var decision = Decide(move, SwingEndDisarm.InWindow(enemy, Window), PushSpeed);
             var how = (holds ? "pull" : "push") + " with the " + hand.side.ToString().ToLowerInvariant() + " hand";
             if (decision == OverswingDecision.Overswing)
@@ -274,10 +306,14 @@ namespace DMCS
         {
             var enemy = move.Enemy;
             var weapon = SwingEndDisarm.Weapon(enemy);
-            var speed = OverswingRule.FallSpeed(move.Speed, Strength, MaxFall);
+            var speed = OverswingRule.FallSpeed(move.Speed, Strength, MinFall, MaxFall);
             Thrown.Mark(enemy.GetInstanceID(), Time.unscaledTime, Pause);
             SwingEndDisarm.Forget(enemy);
             Topple(enemy, move.Pull, speed);
+            if (Dmcs.Log.DebugEnabled)
+            {
+                Watch.Add(new Toppled(enemy, Time.time + WatchAfter, HeadAboveGround(enemy), move.Pull));
+            }
             var drop = "keeps its weapon";
             if (OverswingRule.Drops((float)Dice.NextDouble(), DropChance / 100f))
             {
@@ -290,6 +326,95 @@ namespace DMCS
                 + "): topples, upper body pushed at " + F(speed, "0.0") + " m/s, " + drop);
         }
 
+        /// <summary>
+        /// Debug log: follows each toppled enemy's head for <see cref="WatchAfter"/> s, then says how low it came and how the
+        /// enemy ended up. The game stands a destabilized creature up again once its root has moved slower than 1 m/s near
+        /// the ground for 0.5-2 s (Creature.UpdateFall, BrainModuleHitReaction.OnCycle), so the state alone does not tell
+        /// whether it fell.
+        /// </summary>
+        private static void ReportTopples()
+        {
+            for (var i = Watch.Count - 1; i >= 0; i--)
+            {
+                var t = Watch[i];
+                if (t.Enemy == null || t.Enemy.ragdoll == null || t.Enemy.isKilled || t.Enemy.name != t.Name)
+                {
+                    // Dead, gone, or its pooled body already spawned as someone else (harness 2026-12-05).
+                    Watch.RemoveAt(i);
+                    continue;
+                }
+                t.Lowest = Math.Min(t.Lowest, HeadAboveGround(t.Enemy));
+                if (Time.time < t.Until)
+                {
+                    continue;
+                }
+                Watch.RemoveAt(i);
+                var moved = t.Enemy.ragdoll.headPart != null ? t.Enemy.ragdoll.headPart.transform.position - t.HeadFrom : Vector3.zero;
+                Dmcs.Log.Debug(Channel, t.Enemy.name + " after the topple: head from " + F(t.Start, "0.00") + " m down to "
+                    + F(t.Lowest, "0.00") + " m above the ground within " + F(WatchAfter, "0.0") + " s, moved "
+                    + F(Vector3.Dot(moved, t.Pull), "0.00") + " m along the swing and " + F(Vector3.Cross(t.Pull, moved).y, "0.00")
+                    + " m to its side, now " + t.Enemy.state);
+            }
+        }
+
+        /// <summary>Lets the fallen enemies get up once their down time is over (or they are gone, dead or the feature off).</summary>
+        private static void ReleaseDown()
+        {
+            if (Down.Count == 0)
+            {
+                return;
+            }
+            Up.Clear();
+            foreach (var pair in Down)
+            {
+                if (pair.Key == null || pair.Key.isKilled || !Toggle.Enabled || !OverswingRule.KeepsDown(pair.Value, Time.time, DownTime))
+                {
+                    Up.Add(pair.Key);
+                }
+            }
+            foreach (var enemy in Up)
+            {
+                enemy?.brain?.RemoveNoStandUpModifier(Toggle);
+                Down.Remove(enemy);
+            }
+        }
+
+        /// <summary>The head's height above the ground below it (the game's ground layer), 9 m when there is none within 3 m.</summary>
+        private static float HeadAboveGround(Creature enemy)
+        {
+            var head = enemy.ragdoll?.headPart;
+            if (head == null)
+            {
+                return 9f;
+            }
+            var from = head.transform.position;
+            return Physics.Raycast(from, Vector3.down, out var hit, 3f, ThunderRoadSettings.current.groundLayer) ? from.y - hit.point.y : 9f;
+        }
+
+        /// <summary>One toppled enemy followed for the debug log.</summary>
+        private sealed class Toppled
+        {
+            public Toppled(Creature enemy, float until, float start, Vector3 pull)
+            {
+                Enemy = enemy;
+                Name = enemy.name;
+                Until = until;
+                Start = start;
+                Lowest = start;
+                Pull = pull;
+                HeadFrom = enemy.ragdoll?.headPart != null ? enemy.ragdoll.headPart.transform.position : enemy.transform.position;
+            }
+
+            public Vector3 Pull { get; }
+            public Vector3 HeadFrom { get; }
+
+            public Creature Enemy { get; }
+            public string Name { get; }
+            public float Until { get; }
+            public float Start { get; }
+            public float Lowest { get; set; }
+        }
+
         /// <summary>Destabilized, and only its upper body pushed along the pull: it topples over its feet.</summary>
         private static void Topple(Creature enemy, Vector3 direction, float speed)
         {
@@ -298,6 +423,11 @@ namespace DMCS
                 return;
             }
             enemy.ragdoll.SetState(Ragdoll.State.Destabilized);
+            if (DownTime > 0f && enemy.brain != null && !Down.ContainsKey(enemy))
+            {
+                enemy.brain.AddNoStandUpModifier(Toggle);
+                Down[enemy] = Time.time;
+            }
             if (speed <= 0f)
             {
                 return;

@@ -194,6 +194,23 @@ public class SwingEndDisarmTests
     }
 
     [Fact]
+    public void ASwing_IsSwinging_FromItsStrike_UntilItsEnd_NotInItsHold()
+    {
+        // Overswing's pull is read only while the swing moves: in the hold after it the player's own hit or shove moves the
+        // blade (harness 2026-12-05: a shove against the swing re-aimed the pull and threw the dummy).
+        var t = new SwingEndTracker<int>();
+        Assert.False(t.IsSwinging(1));
+        t.Attack(1);
+        Assert.True(t.IsSwinging(1));
+        t.FollowThrough(1, 1f);
+        Assert.True(t.IsSwinging(1));
+        t.End(1, 2f);
+        Assert.False(t.IsSwinging(1));
+        t.WindUp(1);
+        Assert.False(t.IsSwinging(1));
+    }
+
+    [Fact]
     public void Defaults_OnAt3MetresPerSecond()
     {
         Assert.True(SwingEndSettings.DefaultEnabled);

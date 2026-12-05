@@ -6,8 +6,8 @@
 # is 0 here. Where the dummy faces is what each section sets up: its back to the player for a push, facing the player
 # for a pull towards the player. Real swings' pulls: step3h-b.
 # Hand, Body, Blade Hit and Twist Disarm are off; the drop chance is 0, so a thrown dummy keeps its sword.
-# Not run yet (2026-12-05: Nadi tests Overswing in the headset directly, no B&S runs). The changed lines of step7 and
-# step3h-b have not run either.
+# 2026-12-05 first run: section 1 failed, the dummy fell and the game stood it up again before the check (see step3i-b);
+# since then Overswing Down Time keeps it down.
 
 wait-level
 frame-rate 90
@@ -50,10 +50,15 @@ npc-attack Attack
 npc-attack FollowThrough
 npc-attack End
 mark
+record-start push views=side,npc fps=30
 player-slam 0,0,0.7 speed=3 hold=0.3
 expect-log threw HumanMale
 expect-log (push with the right hand,
-expect-npc state Destabilized within=2
+# about 1.3 s after the fall (the slam's way back): without Overswing Down Time the game had stood it up by then
+expect-npc state Destabilized within=0.2
+expect-log after the topple: head from
+wait 2
+record-stop
 
 # 2. The same push against the way it swung (the dummy faces the player): no fall, the log says why
 turn-player 90
@@ -88,7 +93,10 @@ turn-player 90
 spawn-npc HumanMale distance=0.7 angle=0 brain=HumanDummy
 npc-grab SwordShortCommon
 wait 1
-player-grab-npc LeftArm
+player-grab-npc LeftArm section=Lower
+# held by its arm the dummy's blade wobbles and its tip's motion can read as a swing in any direction (2026-12-05: 100°
+# off in one run, its facing in the next); the direction is sections 1 and 2's business, so any direction counts here
+set-option DMCS "Overswing Max Angle" 180
 npc-attack WindUp
 npc-attack Attack
 npc-attack FollowThrough
@@ -100,47 +108,9 @@ expect-log (pull with the right hand,
 expect-npc state Destabilized within=2
 player-release
 
-# 5. Blade: in the swing's follow-through a fast strike on its sword; Swing End Disarm off, so no roll; any direction
-#    (the harness strike's direction is set by the blades' places, not the dummy's facing)
-turn-player 90
-set-option DMCS "Swing End Disarm" false
-set-option DMCS "Overswing Max Angle" 180
-spawn-npc HumanMale distance=0.9 angle=0 brain=HumanDummy
-npc-grab SwordShortCommon
-player-grab SwordShortCommon
-wait 1
-player-strike-weapon phase=ready
-npc-attack WindUp
-npc-attack Attack
-npc-attack FollowThrough
-mark
-player-strike-weapon phase=strike twist=0 seconds=0.15 depth=0.4
-expect-log threw HumanMale
-expect-log (blade on SwordShortCommon,
-expect-npc state Destabilized within=2
-
-# 6. Blade with Swing End Disarm on and Overswing Chance 0: the roll gives the disarm
-turn-player 70
-set-option DMCS "Swing End Disarm" true
-set-option DMCS "Overswing Chance" 0
-spawn-npc HumanMale distance=0.9 angle=0 brain=HumanDummy
-npc-grab SwordShortCommon
-player-grab SwordShortCommon
-wait 1
-player-strike-weapon phase=ready
-npc-attack WindUp
-npc-attack Attack
-npc-attack FollowThrough
-mark
-player-strike-weapon phase=strike twist=0 seconds=0.15 depth=0.4
-expect-log swing end disarm on HumanMale
-expect-log (overswing below 0)
-expect-no-log threw HumanMale
-
-# 7. Overswing off: the push of section 1 does nothing
+# 5. Overswing off: the push of section 1 does nothing
 turn-player 70
 set-option DMCS "Overswing Enabled" false
-player-release
 spawn-npc HumanMale distance=0.7 angle=0 facing=180 brain=HumanDummy
 npc-grab SwordShortCommon
 wait 1
@@ -151,6 +121,11 @@ npc-attack End
 mark
 player-slam 0,0,0.7 speed=3 hold=0.3
 expect-no-log threw HumanMale
+
+set-option DMCS "Overswing Enabled" true
+
+# The blade ways (a hit on its blade, and the roll against Swing End Disarm): step3i-c, as the harness strike is
+# physics and misses the blade now and then.
 
 press DMCS "Reset To Defaults"
 expect-no-log Exception

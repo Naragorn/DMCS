@@ -1,0 +1,58 @@
+# Step 3i-c: Overswing's blade hit against Swing End Disarm (Nadi 2026-12-05: "wir machen ein percentage roll"). With
+# Swing End Disarm on and Overswing Chance 0, a fast strike on the sword of a dummy in its swing's follow-through could be
+# taken by both, is rolled, and the roll gives the disarm. The plain blade throw: step3i-d.
+# One strike per scenario: the harness strike is physics and the second strike of a run missed the blade in 4 of 4 runs
+# (2026-12-05 Windows); a first strike hit in 5 of 7.
+# The dummy's blade does not move, so any direction counts here (Overswing Max Angle 180); direction: step3i.
+
+wait-level
+frame-rate 90
+press DMCS "Reset To Defaults"
+option-exists DMCS "Overswing Enabled" category=Overswing type=Boolean interaction=ArrowList save=true
+option-exists DMCS "Overswing Chance" category=Overswing type=Single interaction=Slider save=true
+option-exists DMCS "Overswing Drop Chance" category=Overswing type=Single interaction=Slider save=true
+option-exists DMCS "Overswing Blade Speed" category=Overswing type=Single interaction=Slider save=true
+option-exists DMCS "Overswing Push Speed" category=Overswing type=Single interaction=Slider save=true
+option-exists DMCS "Overswing Push Window" category=Advanced type=Single interaction=Slider save=true
+option-exists DMCS "Overswing Max Angle" category=Advanced type=Single interaction=Slider save=true
+expect-option DMCS "Overswing Enabled" true
+expect-option DMCS "Overswing Chance" 50
+expect-option DMCS "Overswing Drop Chance" 25
+expect-option DMCS "Overswing Push Speed" 2
+expect-option DMCS "Overswing Push Window" 1
+expect-option DMCS "Overswing Max Angle" 45
+set-option DMCS "Debug Logging" true
+set-option DMCS "Adrenaline Enabled" false
+set-option DMCS "Charge Stagger Enabled" false
+set-option DMCS "Clash of Might Mode" Off
+set-option DMCS "Parry Enabled" false
+set-option DMCS "Hand Hit Disarm" false
+set-option DMCS "Body Hit Disarm" false
+set-option DMCS "Blade Hit Disarm" false
+set-option DMCS "Twist Disarm" false
+set-option DMCS "Swing End Min Arc" 0
+set-option DMCS "Overswing Drop Chance" 0
+player-invincible true
+player-eyes
+set-option DMCS "Overswing Max Angle" 180
+
+# Blade with Swing End Disarm on and Overswing Chance 0: the roll gives the disarm
+set-option DMCS "Overswing Chance" 0
+spawn-npc HumanMale distance=0.9 angle=0 brain=HumanDummy
+npc-grab SwordShortCommon
+player-grab SwordShortCommon
+wait 1
+player-strike-weapon phase=ready
+npc-attack WindUp
+npc-attack Attack
+npc-attack FollowThrough
+mark
+player-strike-weapon phase=strike twist=0 seconds=0.15 depth=0.4
+expect-log swing end disarm on HumanMale
+expect-log (overswing below 0)
+expect-no-log threw HumanMale
+
+
+press DMCS "Reset To Defaults"
+expect-no-log Exception
+quit

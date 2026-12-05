@@ -23,6 +23,8 @@ namespace DMCS.Core
         public const string MaxAngleName = "Overswing Max Angle";
         public const string StrengthName = "Overswing Fall Strength";
         public const string MaxFallName = "Overswing Max Fall Speed";
+        public const string DownTimeName = "Overswing Down Time";
+        public const string MinFallName = "Overswing Min Fall Speed";
 
         /// <summary>A blade hit that both Overswing and Swing End Disarm would take: chance (%) that it throws.</summary>
         public static readonly SliderSpec Chance = new SliderSpec(ChanceName, 0f, 100f, 5f, 50f);
@@ -53,8 +55,23 @@ namespace DMCS.Core
         /// </summary>
         public static readonly SliderSpec Strength = new SliderSpec(StrengthName, 0.1f, 2f, 0.05f, 0.3f);
 
+        /// <summary>
+        /// The upper body's push (m/s) at least. Harness 2026-12-05 (step3i-b, a dummy shoved with its back to the player): at
+        /// 1 m/s it once only sagged (head 1.43 -> 0.77 m) and once fell half sideways (1.30 m along the swing, 1.26 m to the
+        /// side); at 1.5-2.8 m/s it fell along the swing every time (1.7-2.0 m along, 0.15-0.54 m aside).
+        /// </summary>
+        public static readonly SliderSpec MinFall = new SliderSpec(MinFallName, 0f, 4f, 0.25f, 1.5f);
+
         /// <summary>The upper body's push (m/s) at most.</summary>
         public static readonly SliderSpec MaxFall = new SliderSpec(MaxFallName, 0.5f, 6f, 0.25f, 2f);
+
+        /// <summary>
+        /// Seconds the fallen enemy stays down before the game may stand it up. Harness 2026-12-05 (step3i-b): a dummy pushed
+        /// at 1-2.8 m/s fell (head 1.4 m -> 0.1 m above the ground) and the game stood it up again within 1.5 s (it stands a
+        /// destabilized creature up once its root moved slower than 1 m/s near the ground for 0.5-2 s); Nadi: "kaum
+        /// bemerkt". 2 s is a guess for the headset; 0: the game's own stand-up.
+        /// </summary>
+        public static readonly SliderSpec DownTime = new SliderSpec(DownTimeName, 0f, 5f, 0.5f, 2f);
 
         /// <summary>Metres between the player's hand and the enemy's body that count as touching it (a push).</summary>
         public const float TouchReach = 0.12f;
@@ -65,7 +82,7 @@ namespace DMCS.Core
         /// </summary>
         public const float MinTipSpeed = 0.5f;
 
-        public static IEnumerable<SliderSpec> Sliders => new[] { Chance, DropChance, BladeSpeed, PushSpeed, Window, MaxAngle, Strength, MaxFall };
+        public static IEnumerable<SliderSpec> Sliders => new[] { Chance, DropChance, BladeSpeed, PushSpeed, Window, MaxAngle, Strength, MinFall, MaxFall, DownTime };
     }
 
     /// <summary>How the player adds to the swing.</summary>
@@ -211,8 +228,15 @@ namespace DMCS.Core
         /// <summary>The fall drops the weapon: <paramref name="roll"/> (0..1) below <paramref name="chance"/> (0..1).</summary>
         public static bool Drops(float roll, float chance) => roll < chance;
 
-        /// <summary>The push on the falling enemy's upper body (m/s): the player's speed times the strength, at most <paramref name="max"/>.</summary>
-        public static float FallSpeed(float speed, float strength, float max) => Math.Min(max, Math.Max(0f, speed) * strength);
+        /// <summary>
+        /// The push on the falling enemy's upper body (m/s): the player's speed times the strength, at least
+        /// <paramref name="min"/> (below it the enemy may not fall) and at most <paramref name="max"/> (the max wins).
+        /// </summary>
+        public static float FallSpeed(float speed, float strength, float min, float max) =>
+            Math.Min(max, Math.Max(min, Math.Max(0f, speed) * strength));
+
+        /// <summary>The fallen enemy is kept down from <paramref name="since"/> for <paramref name="downTime"/> seconds (0: not at all).</summary>
+        public static bool KeepsDown(float since, float now, float downTime) => downTime > 0f && now - since <= downTime;
 
         /// <summary>
         /// The fall pushes the upper body only (torso, neck, head, arms, hands): the feet stay where they are and the enemy

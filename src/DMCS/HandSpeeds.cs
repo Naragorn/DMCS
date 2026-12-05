@@ -31,6 +31,10 @@ namespace DMCS
                 return;
             }
             var now = Time.unscaledTime;
+            var dt = _lastWorldTime >= 0f ? now - _lastWorldTime : 0f;
+            SampleWorld(player.handLeft, ref _leftWorld, ref _leftVelocity, dt);
+            SampleWorld(player.handRight, ref _rightWorld, ref _rightVelocity, dt);
+            _lastWorldTime = now;
             Sample(player.handLeft, LeftMeter, LeftHistory, now);
             Sample(player.handRight, RightMeter, RightHistory, now);
             SampleSpin(player.handLeft, LeftRoll, LeftSpins, now);
@@ -62,6 +66,30 @@ namespace DMCS
                 }
             }
             return peak;
+        }
+
+        private static Vector3 _leftWorld;
+        private static Vector3 _rightWorld;
+        private static Vector3 _leftVelocity;
+        private static Vector3 _rightVelocity;
+        private static float _lastWorldTime = -1f;
+
+        /// <summary>
+        /// That hand's controller velocity in the world (m/s) over the last frame: the player's real move plus the rig's
+        /// walking and turning (Overswing: pulling an enemy while stepping back pulls too).
+        /// </summary>
+        public static Vector3 WorldVelocity(Side side) => side == Side.Left ? _leftVelocity : _rightVelocity;
+
+        private static void SampleWorld(PlayerHand hand, ref Vector3 last, ref Vector3 velocity, float dt)
+        {
+            if (hand == null)
+            {
+                velocity = Vector3.zero;
+                return;
+            }
+            var position = hand.transform.position;
+            velocity = dt > 0f && dt < 0.5f ? (position - last) / dt : Vector3.zero;
+            last = position;
         }
 
         /// <summary>Fastest speed (m/s) of that hand's controller in the last <paramref name="window"/> seconds.</summary>

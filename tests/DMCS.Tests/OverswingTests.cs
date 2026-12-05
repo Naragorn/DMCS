@@ -77,14 +77,27 @@ public class OverswingTests
         Assert.Equal(expected, OverswingRule.Drops(roll, chance));
 
     [Theory]
-    [InlineData(4f, 0.3f, 2f, 1.2f)]
-    [InlineData(6f, 0.3f, 2f, 1.8f)]
+    // Harness 2026-12-05 (step3i-b): at 1 m/s on the upper body a dummy once only sagged and once fell sideways; from 1.5
+    // m/s it fell along the swing every time. So the push is at least Overswing Min Fall Speed.
+    [InlineData(3f, 0.3f, 1.5f, 2f, 1.5f)]
+    [InlineData(6f, 0.3f, 1.5f, 2f, 1.8f)]
     // Headset 2026-12-05: a blade hit at 5.9 m/s threw the whole body at 5 m/s, "zu sehr katapultiert".
-    [InlineData(27.7f, 0.3f, 2f, 2f)]
-    [InlineData(-2f, 0.3f, 2f, 0f)]
-    [InlineData(0f, 0.3f, 2f, 0f)]
-    public void TheFall_GrowsWithYourSpeed_UpToItsMax(float speed, float strength, float max, float expected) =>
-        Assert.Equal(expected, OverswingRule.FallSpeed(speed, strength, max), 3);
+    [InlineData(27.7f, 0.3f, 1.5f, 2f, 2f)]
+    [InlineData(0f, 0.3f, 1.5f, 2f, 1.5f)]
+    // A max below the min wins: the push never exceeds the max.
+    [InlineData(6f, 0.3f, 1.5f, 1f, 1f)]
+    public void TheFall_GrowsWithYourSpeed_BetweenItsMinAndMax(float speed, float strength, float min, float max, float expected) =>
+        Assert.Equal(expected, OverswingRule.FallSpeed(speed, strength, min, max), 3);
+
+    [Theory]
+    // Harness 2026-12-05 (step3i-b): a dummy pushed at 1-2.8 m/s fell (head 1.4 m -> 0.1 m) and the game stood it up again
+    // within 1.5 s; Nadi had "kaum bemerkt" it. It now stays down Overswing Down Time.
+    [InlineData(10f, 10f, 2f, true)]
+    [InlineData(10f, 12f, 2f, true)]
+    [InlineData(10f, 12.01f, 2f, false)]
+    [InlineData(10f, 10f, 0f, false)]
+    public void TheFallen_StaysDown_ForItsDownTime(float since, float now, float downTime, bool expected) =>
+        Assert.Equal(expected, OverswingRule.KeepsDown(since, now, downTime));
 
     [Theory]
     // Only the upper body is pushed: the feet stay and it topples over them, it does not fly (Nadi 2026-12-05: "eher ein
@@ -132,6 +145,10 @@ public class OverswingTests
         Assert.Equal(180f, OverswingSettings.MaxAngle.Max, 3);
         Assert.Equal(0.3f, OverswingSettings.Strength.Default, 3);
         Assert.Equal(2f, OverswingSettings.MaxFall.Default, 3);
+        Assert.Equal(2f, OverswingSettings.DownTime.Default, 3);
+        Assert.Equal(1.5f, OverswingSettings.MinFall.Default, 3);
+        Assert.Equal("Overswing Min Fall Speed", OverswingSettings.MinFall.Name);
+        Assert.Equal("Overswing Down Time", OverswingSettings.DownTime.Name);
         // New names, so the first build's saved 1x / 5 m/s do not carry over.
         Assert.Equal("Overswing Fall Strength", OverswingSettings.Strength.Name);
         Assert.Equal("Overswing Max Fall Speed", OverswingSettings.MaxFall.Name);

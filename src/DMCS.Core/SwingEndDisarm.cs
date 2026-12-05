@@ -212,6 +212,10 @@ namespace DMCS.Core
         /// <summary>The widest angle the blade reached from its direction at the strike's start; 0 when no swing is followed.</summary>
         public float Arc(TKey key) => _swings.TryGetValue(key, out var swing) ? swing.Arc : 0f;
 
+        /// <summary>The swing still moves (from its strike until its End): where it pulls is read only then.</summary>
+        public bool IsSwinging(TKey key) =>
+            _swings.TryGetValue(key, out var swing) && (swing.Stage == Stage.Striking || swing.Stage == Stage.FollowingThrough);
+
         /// <summary>The swing is still followed (striking, following through or in its hold): its blade is sampled.</summary>
         public bool IsFollowed(TKey key, float now, float hold) =>
             _swings.TryGetValue(key, out var swing) && (swing.Stage == Stage.Striking || Open(swing, now, hold));

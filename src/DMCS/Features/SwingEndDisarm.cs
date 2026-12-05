@@ -131,7 +131,8 @@ namespace DMCS
                     continue;
                 }
                 Swings.Widen(pair.Key, Vector3.Angle(s.Start, s.Direction()));
-                if (Infos.TryGetValue(pair.Key, out var info) && s.TipVelocity(now, out var velocity))
+                // The pull only while the swing moves: in its hold the player's own hit or shove moves the blade.
+                if (s.TipVelocity(now, out var velocity) && Swings.IsSwinging(pair.Key) && Infos.TryGetValue(pair.Key, out var info))
                 {
                     info.Pull.Offer(velocity.x, velocity.z);
                 }

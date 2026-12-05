@@ -216,12 +216,14 @@ public class ModOptionMetadataTests
                 (OverswingSettings.Window.Name, "System.Single", "Slider"),
                 (OverswingSettings.MaxAngle.Name, "System.Single", "Slider"),
                 (OverswingSettings.Strength.Name, "System.Single", "Slider"),
+                (OverswingSettings.MinFall.Name, "System.Single", "Slider"),
                 (OverswingSettings.MaxFall.Name, "System.Single", "Slider"),
+                (OverswingSettings.DownTime.Name, "System.Single", "Slider"),
             },
             group.Select(o => (o.Name, o.DataType, o.InteractionType)));
         Assert.All(group, o => Assert.True(o.SaveValue, o.Name + " must be saved"));
         Assert.All(group.Where(o => o.DataType != "System.Boolean"), o => Assert.False(string.IsNullOrEmpty(o.ValueSource), o.Name + " needs a value list"));
-        Assert.Equal(79, group.Count);
+        Assert.Equal(81, group.Count);
     }
 
     [Fact]

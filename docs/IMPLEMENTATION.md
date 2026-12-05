@@ -1779,3 +1779,31 @@ head, arms, hands; `OverswingRule.Topples`) is pushed, at 0.3x the player's spee
 The same log, for how often each way came up: 84 wide swing ends, 9 Swing End Disarms, 5 throws; 57 blade contacts
 refused: 34 NotInWindow (the blade met outside the swing's end, mostly a block during the strike), 18 OffDirection with the player's blade 85-166°
 off the swing (hitting into the swing, not along it), 5 TooSlow.
+
+### Harness 2026-12-05: the topple did not last, now it does
+
+The user had "kaum bemerkt" the gentle topple. step3i's first Windows run (B&S runs allowed again) showed why: the dummy
+was pushed (0.8 m/s on the upper body) and was standing again 1.3 s later. The game stands a destabilized creature up
+once its root moved slower than 1 m/s near the ground for 0.5-2 s (`Creature.UpdateFall`, `BrainModuleHitReaction.OnCycle`,
+`groundStabilizationMinDuration` 0.5 or 2 in the catalog). A debug follow-up now logs, 1.5 s after each topple, how low
+the head came and how far it moved along the swing. The probe `step3i-b-topple-speeds` (a dummy shoved from behind,
+upper-body push stepped up) and step3i:
+
+| Upper body pushed at | Head (from about 1.43 m) down to | Along the swing | To its side |
+|---|---|---|---|
+| 0.8-1.0 m/s | 0.77 m once (only sagged), 0.11-0.14 m otherwise | -0.04 to 1.30 m | up to 1.32 m |
+| 1.5 m/s | 0.11-0.14 m | 1.2-1.7 m | 0.15-1.25 m |
+| 2.0-2.8 m/s | 0.11-0.14 m | 1.8-2.0 m | 0.16-0.54 m |
+
+Changes: `Overswing Min Fall Speed` 1.5 m/s (the push is at least that); `Overswing Down Time` 2 s
+(`Brain.AddNoStandUpModifier`, released after it, on death or with the feature off); the hand's move for a push or a
+pull is the controller's world velocity (`HandSpeeds.WorldVelocity`; a hand holding an enemy's arm lags: the controller
+at 3 m/s, the held arm at most 1.9 m/s); the swing's pull is read only while it moves (`SwingEndTracker.IsSwinging`: in
+one run a shove against the swing moved the dummy's blade in the hold, re-aimed the pull and threw it).
+
+Runs (Windows, 2026-12-05, `artifacts/harness/20261205-2128*` to `2132*`): step3i (push, push against the swing, window
+over, pull, feature off) PASS; step3i-c (blade hit rolled against Swing End Disarm, Chance 0: "rolled 86 (overswing
+below 0)", disarm) PASS; step3i-d (blade hit throws) PASS; step7 and step3h-b PASS. The blade strike is physics: the
+second strike of a run missed the blade in 4 of 4 runs, so each blade scenario has one strike. Film: step3i's
+`push.mp4` (the dummy shoved from behind falls on its face and stays down). The fall goes partly sideways (up to 1.3 m
+to the side at 1.5 m/s); not changed.
