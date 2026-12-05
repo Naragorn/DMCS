@@ -13,6 +13,7 @@ expect-log DMCS_ChargeStagger in Body tier 1 (cost
 expect-log DMCS_Adrenaline in Body tier 2 (cost
 expect-log DMCS_Parry in Body tier 1 (cost
 expect-log DMCS_DoubleFatality in Body tier 3 (cost
+expect-log DMCS_Overswing in Body tier 2 (cost
 expect-no-log NOT in the game's catalog
 press DMCS "Reset To Defaults"
 option-exists DMCS "Clash of Might Needs Skill" category="Skill Tree" type=Boolean interaction=ArrowList save=true
@@ -27,6 +28,8 @@ expect-option DMCS "Adrenaline Needs Skill" false
 expect-option DMCS "Parry Needs Skill" false
 option-exists DMCS "Double Fatality Needs Skill" category="Skill Tree" type=Boolean interaction=ArrowList save=true
 expect-option DMCS "Double Fatality Needs Skill" false
+option-exists DMCS "Overswing Needs Skill" category="Skill Tree" type=Boolean interaction=ArrowList save=true
+expect-option DMCS "Overswing Needs Skill" false
 set-option DMCS "Debug Logging" true
 set-option DMCS "Charge Stagger Enabled" false
 set-option DMCS "Adrenaline Enabled" false
@@ -79,4 +82,14 @@ set-option DMCS "Parry Needs Skill" true
 expect-no-log [DMCS][Parry] Disabled
 player-parry swing=1.5
 expect-log counter parry on HumanMale
+
+# 6. Overswing (2026-12-05) has its own skill: gate on without it, off; bought, on again
+set-option DMCS "Parry Needs Skill" false
+mark
+set-option DMCS "Overswing Needs Skill" true
+expect-log [DMCS][Overswing] Disabled (needs its skill, not bought)
+player-skill DMCS_Overswing true
+expect-log [DMCS][Overswing] Enabled (skill bought)
+set-option DMCS "Overswing Needs Skill" false
+player-skill DMCS_Overswing false
 quit

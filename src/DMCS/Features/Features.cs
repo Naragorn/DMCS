@@ -12,6 +12,7 @@ namespace DMCS
             ChargeStagger.Toggle,
             Adrenaline.Toggle,
             Parry.Toggle,
+            Overswing.Toggle,
         };
     }
 }

@@ -1,0 +1,242 @@
+using System;
+using System.Collections.Generic;
+
+namespace DMCS.Core
+{
+    /// <summary>
+    /// Overswing's Mod Menu names, ranges and defaults (Nadi 2026-12-05: "wenn ein gegner ausholt und der schwung gross ist
+    /// und er seinen schwung beendet hat, kann ich seinem schwung vergrößern zb durch schlag auf die klinge oder indem ich
+    /// ihn schubse oder festhalte und weiter in diese richtung werfe. die geschsindigkeit erhöht sich dann dadurch und er
+    /// fällt in diese richtung da von mir aus der balance gebracht"). Decided with Nadi the same day: a blade hit that could
+    /// also disarm rolls a chance; the fall drops the weapon by a chance; its own Body skill (Needs Skill, default off);
+    /// push and throw keep the window open 1 s after the swing's end.
+    /// </summary>
+    public static class OverswingSettings
+    {
+        public const string EnabledName = "Overswing Enabled";
+        public const bool DefaultEnabled = true;
+        public const string ChanceName = "Overswing Chance";
+        public const string DropChanceName = "Overswing Drop Chance";
+        public const string BladeSpeedName = "Overswing Blade Speed";
+        public const string PushSpeedName = "Overswing Push Speed";
+        public const string WindowName = "Overswing Push Window";
+        public const string MaxAngleName = "Overswing Max Angle";
+        public const string StrengthName = "Overswing Throw Strength";
+        public const string MaxThrowName = "Overswing Max Throw";
+
+        /// <summary>A blade hit that both Overswing and Swing End Disarm would take: chance (%) that it throws.</summary>
+        public static readonly SliderSpec Chance = new SliderSpec(ChanceName, 0f, 100f, 5f, 50f);
+
+        /// <summary>Chance (%) that the thrown enemy loses its weapon in the fall.</summary>
+        public static readonly SliderSpec DropChance = new SliderSpec(DropChanceName, 0f, 100f, 5f, 25f);
+
+        /// <summary>m/s of the player's blade on the enemy's (as Swing End Min Speed, Nadi 2026-12-04: "sagen wir 3 m/s").</summary>
+        public static readonly SliderSpec BladeSpeed = new SliderSpec(BladeSpeedName, 1f, 10f, 0.5f, 3f);
+
+        /// <summary>m/s of the player's hand for a push or a throw; a guess for the headset.</summary>
+        public static readonly SliderSpec PushSpeed = new SliderSpec(PushSpeedName, 0.5f, 6f, 0.5f, 2f);
+
+        /// <summary>
+        /// Seconds after the swing's end in which a push or a throw still counts (Nadi 2026-12-05: "1s ok"); a blade hit
+        /// keeps Swing End Hold.
+        /// </summary>
+        public static readonly SliderSpec Window = new SliderSpec(WindowName, 0.2f, 2f, 0.1f, 1f);
+
+        /// <summary>Degrees the player's move may be off the swing's direction; 180 = any direction.</summary>
+        public static readonly SliderSpec MaxAngle = new SliderSpec(MaxAngleName, 15f, 180f, 15f, 45f);
+
+        /// <summary>The thrown enemy's speed (m/s) per m/s of the player's move.</summary>
+        public static readonly SliderSpec Strength = new SliderSpec(StrengthName, 0.5f, 3f, 0.25f, 1f);
+
+        /// <summary>The thrown enemy's speed (m/s) at most.</summary>
+        public static readonly SliderSpec MaxThrow = new SliderSpec(MaxThrowName, 1f, 10f, 0.5f, 5f);
+
+        /// <summary>Metres between the player's hand and the enemy's body that count as touching it (a push).</summary>
+        public const float TouchReach = 0.12f;
+
+        /// <summary>
+        /// m/s: a blade tip slower than this sideways gives no swing direction (a standing dummy, a straight chop); the
+        /// enemy's facing stands in.
+        /// </summary>
+        public const float MinTipSpeed = 0.5f;
+
+        public static IEnumerable<SliderSpec> Sliders => new[] { Chance, DropChance, BladeSpeed, PushSpeed, Window, MaxAngle, Strength, MaxThrow };
+    }
+
+    /// <summary>How the player adds to the swing.</summary>
+    public enum OverswingWay
+    {
+        Blade,
+        Push,
+        Throw,
+    }
+
+    public enum OverswingDecision
+    {
+        Overswing,
+        Disabled,
+        EnemyDeadOrPlayer,
+
+        /// <summary>Already lying or falling: nothing to unbalance.</summary>
+        AlreadyDown,
+
+        InLock,
+
+        /// <summary>Not at the end of a big swing (no swing, a narrow one, or its window has passed).</summary>
+        NotInWindow,
+
+        /// <summary>The move is further than Overswing Max Angle off the swing's direction.</summary>
+        OffDirection,
+
+        TooSlow,
+        Cooldown,
+    }
+
+    public enum BladeOutcome
+    {
+        None,
+        Disarm,
+        Overswing,
+    }
+
+    /// <summary>One move of the player against an enemy's swing (plain values read from the game by the caller).</summary>
+    public readonly struct OverswingContact
+    {
+        public OverswingContact(
+            bool enabled, bool enemyDeadOrPlayer, bool alreadyDown, bool inLock, bool inWindow, float angle, float maxAngle,
+            float speed, float minSpeed, bool coolingDown)
+        {
+            Enabled = enabled;
+            EnemyDeadOrPlayer = enemyDeadOrPlayer;
+            AlreadyDown = alreadyDown;
+            InLock = inLock;
+            InWindow = inWindow;
+            Angle = angle;
+            MaxAngle = maxAngle;
+            Speed = speed;
+            MinSpeed = minSpeed;
+            CoolingDown = coolingDown;
+        }
+
+        public bool Enabled { get; }
+        public bool EnemyDeadOrPlayer { get; }
+        public bool AlreadyDown { get; }
+        public bool InLock { get; }
+        public bool InWindow { get; }
+
+        /// <summary>Degrees between the player's move and the swing's direction.</summary>
+        public float Angle { get; }
+
+        public float MaxAngle { get; }
+
+        /// <summary>m/s of the player's blade or hand.</summary>
+        public float Speed { get; }
+
+        public float MinSpeed { get; }
+        public bool CoolingDown { get; }
+    }
+
+    /// <summary>
+    /// Overswing: at the end of an enemy's big swing (the window Swing End Disarm follows) the player moves along it, fast
+    /// enough, by a hit on its blade, a push of its body or a throw of a part it holds: the enemy loses its balance and falls
+    /// that way, the faster the move the harder.
+    /// </summary>
+    public static class OverswingRule
+    {
+        public static OverswingDecision Decide(OverswingContact c)
+        {
+            if (!c.Enabled)
+            {
+                return OverswingDecision.Disabled;
+            }
+            if (c.EnemyDeadOrPlayer)
+            {
+                return OverswingDecision.EnemyDeadOrPlayer;
+            }
+            if (c.AlreadyDown)
+            {
+                return OverswingDecision.AlreadyDown;
+            }
+            if (c.InLock)
+            {
+                return OverswingDecision.InLock;
+            }
+            if (!c.InWindow)
+            {
+                return OverswingDecision.NotInWindow;
+            }
+            if (c.Angle > c.MaxAngle)
+            {
+                return OverswingDecision.OffDirection;
+            }
+            if (c.Speed < c.MinSpeed)
+            {
+                return OverswingDecision.TooSlow;
+            }
+            return c.CoolingDown ? OverswingDecision.Cooldown : OverswingDecision.Overswing;
+        }
+
+        /// <summary>
+        /// Not worth a log line: not this feature's business, the same enemy again, or a slow move outside the window or off
+        /// the swing's direction (a fast one there is logged: it tells when the window or the direction was missed).
+        /// </summary>
+        public static bool IsQuiet(OverswingDecision d, float speed, float minSpeed) =>
+            d == OverswingDecision.Disabled || d == OverswingDecision.EnemyDeadOrPlayer || d == OverswingDecision.AlreadyDown
+            || d == OverswingDecision.Cooldown
+            || ((d == OverswingDecision.NotInWindow || d == OverswingDecision.OffDirection) && speed < minSpeed);
+
+        /// <summary>
+        /// A blade hit at a swing's end that Swing End Disarm and Overswing could both take: <paramref name="roll"/> (0..1)
+        /// below <paramref name="chance"/> (0..1) throws, else it disarms (Nadi 2026-12-05: "wir machen ein percentage
+        /// roll"). When only one of them can take it, that one does, without a roll.
+        /// </summary>
+        public static BladeOutcome Blade(bool disarms, bool overswings, float roll, float chance)
+        {
+            if (disarms && overswings)
+            {
+                return roll < chance ? BladeOutcome.Overswing : BladeOutcome.Disarm;
+            }
+            if (overswings)
+            {
+                return BladeOutcome.Overswing;
+            }
+            return disarms ? BladeOutcome.Disarm : BladeOutcome.None;
+        }
+
+        /// <summary>The fall drops the weapon: <paramref name="roll"/> (0..1) below <paramref name="chance"/> (0..1).</summary>
+        public static bool Drops(float roll, float chance) => roll < chance;
+
+        /// <summary>The thrown enemy's speed (m/s): the player's speed times the strength, at most <paramref name="max"/>.</summary>
+        public static float ThrowSpeed(float speed, float strength, float max) => Math.Min(max, Math.Max(0f, speed) * strength);
+    }
+
+    /// <summary>
+    /// The direction a swing pulls its body: the sideways (horizontal) velocity of its blade tip at the swing's fastest
+    /// sideways moment, fed each frame by the caller from the strike's start. Below <see cref="OverswingSettings.MinTipSpeed"/>
+    /// it is not measured and the caller takes the enemy's facing.
+    /// </summary>
+    public sealed class SwingPull
+    {
+        /// <summary>World x of the fastest sideways tip velocity (m/s).</summary>
+        public float X { get; private set; }
+
+        /// <summary>World z of the fastest sideways tip velocity (m/s).</summary>
+        public float Z { get; private set; }
+
+        /// <summary>Its length (m/s).</summary>
+        public float Speed { get; private set; }
+
+        public bool Measured => Speed >= OverswingSettings.MinTipSpeed;
+
+        public void Offer(float x, float z)
+        {
+            var speed = (float)Math.Sqrt((x * x) + (z * z));
+            if (speed > Speed)
+            {
+                X = x;
+                Z = z;
+                Speed = speed;
+            }
+        }
+    }
+}

@@ -75,6 +75,9 @@ namespace DMCS.Core
                 DmcsCategories.Parry, "DMCS_Parry", 0, Icons + "TemporalRiposte]", "Counter Parry",
                 "Bring your weapon into an enemy's swing just in time and it staggers. Swing hard into its attack and its weapon flies away."),
             new DmcsSkill(
+                DmcsCategories.Overswing, "DMCS_Overswing", 1, Icons + "Wrestler]", "Overswing",
+                "When an enemy finishes a big swing, hit its blade, push it or grab and pull it the way it swung: it loses its balance and falls."),
+            new DmcsSkill(
                 DoubleFatality, "DMCS_DoubleFatality", 2, Icons + "SecondWind]", "Double Fatality",
                 "A full adrenaline meter holds two fatalities: after the first, a fresh window waits for the second."),
         };

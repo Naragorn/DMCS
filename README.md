@@ -146,6 +146,21 @@ With a full meter, your next spell that hits an enemy is the critical, as a big 
 You shout and time slows down, as with a melee critical. Each element can be switched off on its own. How it looks and
 feels has not been checked in VR yet; the values are guesses.
 
+### Overswing (testing)
+
+When an enemy finishes a wide swing, help it along: hit its blade, push it, or grab its arm and pull, the way it swung.
+It loses its balance and falls that way. The faster your move, the harder it falls.
+
+- **Blade:** a hit on its blade (3 m/s) while it still holds the swing's end. If the same hit could also knock its
+  weapon away (Swing End, above), the dice decide: 50 % it falls, else it loses the weapon.
+- **Push and pull:** your hand (or a shield) on its body, or pulling a part you hold, at 2 m/s, up to 1 s after the
+  swing.
+- Your move must go roughly the way it swung (within 45°). A move against the swing does nothing.
+- In the fall it loses its weapon 25 % of the time.
+- Not during a Clash of Might lock, and not on an enemy that is already down.
+
+Speeds, window and chances are guesses until tested in VR.
+
 ### Finisher
 
 Stab an enemy lying on the ground in the chest and it dies, no adrenaline needed. It works on any enemy that is down:
@@ -154,7 +169,7 @@ execution's, not the finisher's. On by default.
 
 ### Skill tree (optional)
 
-Each mechanic can be made a skill you have to buy first. DMCS adds five skills to the **Body** tree of the game's skill
+Each mechanic can be made a skill you have to buy first. DMCS adds seven skills to the **Body** tree of the game's skill
 tree, priced like the game's own skills of the same tier:
 
 | Skill | Tier | Unlocks |
@@ -164,9 +179,20 @@ tree, priced like the game's own skills of the same tier:
 | Disarm Strike | 2 | Disarm Strike |
 | Clash of Might | 2 | Clash of Might |
 | Adrenaline | 2 | Adrenaline |
+| Overswing | 2 | Overswing |
 | Double Fatality | 3 | Two fatalities from one full meter (the *Double Fatality* option, off by default) |
 
-By default nothing changes: every mechanic works without its skill. Switch on *… Needs Skill* under **Skill Tree** in
+By default nothing changes: every mechanic works without its skill. Switch on *… Needs Skill* under **Overswing**
+
+| Option | Default | Range | What it does |
+|---|---|---|---|
+| Enabled | on | | At the end of an enemy's big swing, hit its blade, push it or grab and pull it the way it swung: it falls that way |
+| Overswing Chance | 50 % | 0–100 % | A hit on its blade that could also knock its weapon away: chance that it falls instead |
+| Overswing Drop Chance | 25 % | 0–100 % | Chance that it loses its weapon in the fall |
+| Overswing Blade Speed | 3 m/s | 1–10 m/s | How fast your blade must hit its blade |
+| Overswing Push Speed | 2 m/s | 0.5–6 m/s | How fast your hand must push it, or pull it when you hold it |
+
+**Skill Tree** in
 the Mod Menu, and that mechanic works only once you have bought its skill. As with the game's own skills, you first
 need the core skill of that tier.
 
@@ -372,6 +398,7 @@ Picking a DMCS vignette style sets *Streaks*, *Streak Length* and *Hue* (in Adva
 | Charge Stagger Needs Skill | off | The same for Charge Stagger |
 | Adrenaline Needs Skill | off | The same for Adrenaline |
 | Parry Needs Skill | off | The same for Counter Parry and Power Parry (skill "Counter Parry") |
+| Overswing Needs Skill | off | The same for Overswing |
 | Double Fatality Needs Skill | off | Double Fatality works only once you have bought its skill (Body tree, tier 3) |
 
 **Advanced** (fine-tuning, by group)
@@ -489,6 +516,15 @@ The Charge Stagger Preset (in the Charge Stagger tab) sets these six values; cha
 | Counter Stagger Duration | 1.5 s | 0.5–5 s | How long a countered enemy counts as staggered (time to disarm it) |
 | Parry Speed Window | 0.2 s | 0.05–0.5 s | How long before the parry your hand's speed counts |
 | Power Parry Sound Volume | 50 % | 0–100 % | How loud the power parry's sound is |
+
+*Overswing*
+
+| Option | Default | Range | What it does |
+|---|---|---|---|
+| Overswing Push Window | 1 s | 0.2–2 s | How long after its swing a push or a pull still makes it fall. A hit on its blade keeps Swing End Hold |
+| Overswing Max Angle | 45° | 15–180° | How far your move may be off the way it swung (180 = any direction) |
+| Overswing Throw Strength | 1× | 0.5–3× | How hard it falls: its speed for each m/s of your move |
+| Overswing Max Throw | 5 m/s | 1–10 m/s | How fast it falls at most |
 
 ## Reporting bugs
 

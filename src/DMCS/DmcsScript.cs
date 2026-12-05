@@ -52,6 +52,7 @@ namespace DMCS
             ClashOfMight.Stop();
             Parry.Stop();
             Finisher.Stop();
+            Overswing.Clear();
             SkillGate.Stop();
             SoundSniffer.Stop();
             FrameWatch.Stop();
@@ -68,6 +69,7 @@ namespace DMCS
             ClashOfMight.Stop();
             Parry.Stop();
             Finisher.Stop();
+            Overswing.Clear();
             SoundSniffer.Stop();
             SkillGate.Stop();
             FrameWatch.Stop();
@@ -82,6 +84,7 @@ namespace DMCS
             HandSpeeds.Update();
             ChargeStagger.Update();
             DisarmStrike.Update();
+            Overswing.Update();
             Adrenaline.Update();
             ClashOfMight.Update();
             Parry.Update();
@@ -105,6 +108,7 @@ namespace DMCS
                 Adrenaline.ResetAll();
                 ClashOfMight.ResetAll();
                 Parry.ResetAll();
+                Overswing.Clear();
             }
         }
 

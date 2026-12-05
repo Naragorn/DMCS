@@ -58,11 +58,18 @@ namespace DMCS
             set => SetNeeds(Parry.Toggle, value);
         }
 
-        [ModOption(name = DmcsSkills.DoubleFatality + Suffix, tooltip = "Double Fatality (Adrenaline group). " + TooltipStart + "\"Double Fatality\", tier 3" + TooltipEnd, category = DmcsCategories.SkillTree, categoryOrder = DmcsCategories.SkillTreeOrder, order = 5)]
+        [ModOption(name = DmcsSkills.DoubleFatality + Suffix, tooltip = "Double Fatality (Adrenaline group). " + TooltipStart + "\"Double Fatality\", tier 3" + TooltipEnd, category = DmcsCategories.SkillTree, categoryOrder = DmcsCategories.SkillTreeOrder, order = 6)]
         public static bool DoubleFatalityNeedsSkill
         {
             get => Adrenaline.DoubleFatalityToggle.NeedsSkill;
             set => SetNeeds(Adrenaline.DoubleFatalityToggle, value);
+        }
+
+        [ModOption(name = DmcsCategories.Overswing + Suffix, tooltip = "Overswing. " + TooltipStart + "\"Overswing\", tier 2" + TooltipEnd, category = DmcsCategories.SkillTree, categoryOrder = DmcsCategories.SkillTreeOrder, order = 5)]
+        public static bool OverswingNeedsSkill
+        {
+            get => Overswing.Toggle.NeedsSkill;
+            set => SetNeeds(Overswing.Toggle, value);
         }
 
         public static void Start()

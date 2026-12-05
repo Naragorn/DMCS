@@ -1723,3 +1723,35 @@ schlagen mit genug schwung sagen wir 3 m/s. das soll nur bei großen gegner schw
 - Harness `step3h-swing-end-disarm.txt`: a dummy with a sword and the game's attack events (npc-attack) for a
   deterministic strike (a real NPC's moving blade was missed twice by the harness strike: the contact came after a combo's
   second End, which then still closed the swing; fixed); a real NPC for the width.
+
+## Overswing (2026-12-05)
+
+Designed with the user the same day (spec section 9 in AGENTS.md). Built:
+
+- `DMCS.Core/Overswing.cs`: `OverswingSettings` (names, ranges, defaults), `OverswingRule` (`Decide`, `IsQuiet`, `Blade`
+  for the roll against Swing End Disarm, `Drops`, `ThrowSpeed`), `SwingPull` (the fastest sideways tip velocity).
+  Unit tests: `OverswingTests` (37 cases: refusal order, the angle edge incl. 180°, quiet refusals, every blade outcome,
+  drop roll, throw speed and its cap, pull measured or not, defaults).
+- `SwingEndDisarm` keeps, per swing from its strike to the next wind-up, who swings, with what and its `SwingPull`
+  (fed each frame from the tip's world motion while the swing is sampled); `InWindow(enemy, hold)`, `OpenSwings`,
+  `Pull` (the enemy's level facing when the tip barely moved sideways, below 0.5 m/s) and `Weapon`. The "ends a swing"
+  log line now says where the swing pulls: degrees from the enemy's facing (+ right) and the tip's speed.
+- `Features/Overswing.cs`: the blade way is judged in `TwistDisarm.HandleSwingEnd` beside Swing End Disarm, with the
+  player's blade's own velocity at the contact just before the impact (`CollisionHandler.CalculateLastPointVelocity`;
+  `impactVelocity` is the difference of both bodies' velocities, read in the game code). A shield on an enemy's body
+  comes through `TwistDisarm.OnCollision` (the player's held items' collision events). Hand push and pull are polled each
+  frame while a window is open: a hand holding one of the enemy's parts (`HandleRagdoll`) pulls, a palm within 0.12 m
+  of one of its body colliders pushes; the hand's `physicBody.velocity` is the move. Polled, because the game raises no
+  collision event for a player hand slower than `Ragdoll.collisionMinVelocity` (2 m/s;
+  `CollisionHandler.IsRagdollNotMinimumVelocityForHit`). The fall is `AdrenalineCritical.Fling` (destabilize, every part
+  `VelocityChange` along the pull); the drop goes through `DisarmStrike.DisarmAlong`.
+- Menu: its own tab Overswing (category order 8; Skill Tree moved to 9, Advanced to 10, which changes only the tab
+  order: options are saved by name), four fine-tuning values in Advanced; skill `DMCS_Overswing` (tier 2, icon
+  `Wrestler`, the game's Body tree icon of that name, read in its catalog `bas.jsondb`), *Overswing Needs Skill*.
+- Harness: `step3i-overswing` written (push, push against the swing, window over, pull, blade, roll to the disarm,
+  feature off) and lines added to `step7-skill-tree` and `step3h-b-swing-widths`; **not run** (the user tests in the
+  headset directly, no B&S runs on 2026-12-05).
+
+Not verified: everything in the game. Guessed: the speeds (3 m/s blade, 2 m/s hand), the 45° angle, the 1 s window, the
+throw strength (1×, at most 5 m/s), the touch reach (0.12 m), and whether the tip's fastest sideways motion is the way a
+swing pulls (`step3h-b` would measure it on real swings).

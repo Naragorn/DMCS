@@ -120,7 +120,7 @@ namespace DMCS
                 {
                     return;
                 }
-                if (HandleSwingEnd(hit))
+                if (Overswing.OnHeldContact(hit) || HandleSwingEnd(hit))
                 {
                     return;
                 }
@@ -213,8 +213,9 @@ namespace DMCS
         private static string F(float value, string format) => value.ToString(format, CultureInfo.InvariantCulture);
 
         /// <summary>
-        /// Swing End Disarm: a hit on the weapon of an enemy at the end of a big swing (SwingEndDisarm). True when it
-        /// disarmed; any other outcome leaves the contact to the blade hit and the twist.
+        /// Swing End Disarm and Overswing: a hit on the weapon of an enemy at the end of a big swing (SwingEndDisarm). When
+        /// both could take it, Overswing Chance decides (Nadi 2026-12-05); when only one can, it does. True when it disarmed
+        /// or threw; any other outcome leaves the contact to the blade hit and the twist.
         /// </summary>
         private static bool HandleSwingEnd(CollisionInstance hit)
         {
@@ -230,26 +231,46 @@ namespace DMCS
                 SwingEndDisarm.InSwingEnd(p.Enemy),
                 p.Speed,
                 DisarmStrike.SwingEndMinSpeed));
-            if (SwingEndRule.IsQuiet(decision, p.Speed, DisarmStrike.SwingEndMinSpeed))
+            var over = OverswingDecision.Disabled;
+            var move = default(Overswing.Move);
+            if (p.PlayerHand != null && p.EnemyWeapon)
             {
-                return false;
+                over = Overswing.JudgeBlade(hit, p.Mine, p.Enemy, out move);
             }
+            var roll = (float)Dice.NextDouble();
+            var outcome = OverswingRule.Blade(decision == SwingEndDecision.Disarm, over == OverswingDecision.Overswing, roll, Overswing.Chance / 100f);
             var facts = "hit " + F(p.Speed, "0.00") + " m/s (min " + F(DisarmStrike.SwingEndMinSpeed, "0.0") + ")";
-            var what = p.Enemy?.name + "'s " + p.Theirs.data?.id;
-            if (decision != SwingEndDecision.Disarm)
+            var what = p.Enemy?.name + "'s " + p.Theirs?.data?.id;
+            var both = decision == SwingEndDecision.Disarm && over == OverswingDecision.Overswing;
+            var rolled = both ? ", rolled " + F(roll * 100f, "0") + " (overswing below " + F(Overswing.Chance, "0") + ")" : string.Empty;
+            if (outcome == BladeOutcome.Overswing)
             {
-                Dmcs.Log.Debug(Channel, "blade on " + what + ": no swing end disarm, " + decision + " (" + facts + ")");
+                Cooldown.Mark(p.Id, p.Now, TwistSettings.ContactCooldown);
+                HitCooldown.Mark(p.Id, p.Now, TwistSettings.ContactCooldown);
+                Overswing.ThrowByBlade(move, "blade on " + p.Theirs?.data?.id + rolled);
+                return true;
+            }
+            if (over != OverswingDecision.Overswing && over != OverswingDecision.Disabled)
+            {
+                Overswing.LogBladeRefusal(move, over);
+            }
+            if (outcome == BladeOutcome.None)
+            {
+                if (!SwingEndRule.IsQuiet(decision, p.Speed, DisarmStrike.SwingEndMinSpeed))
+                {
+                    Dmcs.Log.Debug(Channel, "blade on " + what + ": no swing end disarm, " + decision + " (" + facts + ")");
+                }
                 return false;
             }
             var along = hit.impactVelocity.sqrMagnitude > 0.0001f ? hit.impactVelocity : p.Theirs.transform.position - p.PlayerHand.transform.position;
-            if (!DisarmStrike.DisarmAlong(p.Enemy, p.EnemyHand, along, "swing end, " + facts, hit))
+            if (!DisarmStrike.DisarmAlong(p.Enemy, p.EnemyHand, along, "swing end, " + facts + rolled, hit))
             {
                 return false;
             }
             Cooldown.Mark(p.Id, p.Now, TwistSettings.ContactCooldown);
             HitCooldown.Mark(p.Id, p.Now, TwistSettings.ContactCooldown);
             SwingEndDisarm.Forget(p.Enemy);
-            Dmcs.Log.Debug(Channel, "swing end disarm on " + what + " (" + facts + ")");
+            Dmcs.Log.Debug(Channel, "swing end disarm on " + what + " (" + facts + rolled + ")");
             return true;
         }
 

@@ -16,6 +16,9 @@ namespace DMCS.Core
         /// <summary>Finisher on a downed enemy (user 2026-11-23); a group of its own, no skill.</summary>
         public const string Finisher = "Finisher";
 
+        /// <summary>Overswing (user 2026-12-05): throw an enemy along its own big swing; a feature with its own skill.</summary>
+        public const string Overswing = "Overswing";
+
         /// <summary>Not a feature: one "Needs Skill" toggle per feature (the skill tree gate, 2026-11-20).</summary>
         public const string SkillTree = "Skill Tree";
 
@@ -34,8 +37,9 @@ namespace DMCS.Core
         public const int AdrenalineMagicOrder = 5;
         public const int ParryOrder = 6;
         public const int FinisherOrder = 7;
-        public const int SkillTreeOrder = 8;
-        public const int AdvancedOrder = 9;
+        public const int OverswingOrder = 8;
+        public const int SkillTreeOrder = 9;
+        public const int AdvancedOrder = 10;
 
         /// <summary>
         /// The game's own "Enabled" text (Texts/Text_*.json, group "Default", id "Enabled").
@@ -47,7 +51,7 @@ namespace DMCS.Core
         public const string DebugLoggingName = "Debug Logging";
         public const string ResetToDefaultsName = "Reset To Defaults";
 
-        public static readonly string[] Features = { ClashOfMight, DisarmStrike, ChargeStagger, Adrenaline, Parry };
+        public static readonly string[] Features = { ClashOfMight, DisarmStrike, ChargeStagger, Adrenaline, Parry, Overswing };
 
         public static int OrderOf(string category)
         {
@@ -61,6 +65,7 @@ namespace DMCS.Core
                 case AdrenalineMagic: return AdrenalineMagicOrder;
                 case Parry: return ParryOrder;
                 case Finisher: return FinisherOrder;
+                case Overswing: return OverswingOrder;
                 case SkillTree: return SkillTreeOrder;
                 case Advanced: return AdvancedOrder;
                 default: return -1;

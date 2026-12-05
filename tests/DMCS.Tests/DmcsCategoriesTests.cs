@@ -14,8 +14,9 @@ public class DmcsCategoriesTests
     [InlineData(DmcsCategories.AdrenalineMagic, 5)]
     [InlineData(DmcsCategories.Parry, 6)]
     [InlineData(DmcsCategories.Finisher, 7)]
-    [InlineData(DmcsCategories.SkillTree, 8)]
-    [InlineData(DmcsCategories.Advanced, 9)]
+    [InlineData(DmcsCategories.Overswing, 8)]
+    [InlineData(DmcsCategories.SkillTree, 9)]
+    [InlineData(DmcsCategories.Advanced, 10)]
     [InlineData("Unknown", -1)]
     public void OrderOf(string category, int expected)
     {
@@ -26,7 +27,7 @@ public class DmcsCategoriesTests
     public void Features_FollowSpecOrder()
     {
         Assert.Equal(
-            new[] { "Clash of Might", "Disarm Strike", "Charge Stagger", "Adrenaline", "Parry" },
+            new[] { "Clash of Might", "Disarm Strike", "Charge Stagger", "Adrenaline", "Parry", "Overswing" },
             DmcsCategories.Features);
     }
 }

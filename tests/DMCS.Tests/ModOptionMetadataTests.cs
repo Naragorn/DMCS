@@ -213,11 +213,15 @@ public class ModOptionMetadataTests
                 (ParrySettings.DisarmGraceName, "System.Single", "Slider"),
                 (ParrySettings.SpeedWindowName, "System.Single", "Slider"),
                 (PowerParrySoundSettings.VolumeName, "System.Single", "Slider"),
+                (OverswingSettings.Window.Name, "System.Single", "Slider"),
+                (OverswingSettings.MaxAngle.Name, "System.Single", "Slider"),
+                (OverswingSettings.Strength.Name, "System.Single", "Slider"),
+                (OverswingSettings.MaxThrow.Name, "System.Single", "Slider"),
             },
             group.Select(o => (o.Name, o.DataType, o.InteractionType)));
         Assert.All(group, o => Assert.True(o.SaveValue, o.Name + " must be saved"));
         Assert.All(group.Where(o => o.DataType != "System.Boolean"), o => Assert.False(string.IsNullOrEmpty(o.ValueSource), o.Name + " needs a value list"));
-        Assert.Equal(75, group.Count);
+        Assert.Equal(79, group.Count);
     }
 
     [Fact]
@@ -323,6 +327,25 @@ public class ModOptionMetadataTests
             },
             group.Select(o => (o.Name, o.DataType, o.InteractionType)));
         Assert.All(group, o => Assert.True(o.SaveValue, o.Name + " must be saved"));
+    }
+
+    [Fact]
+    public void Overswing_ExposesItsSettings_InOrder()
+    {
+        var group = Options.Value.Where(o => o.Category == DmcsCategories.Overswing).OrderBy(o => o.Order).ToList();
+
+        Assert.Equal(
+            new[]
+            {
+                (OverswingSettings.EnabledName, "System.Boolean", "ArrowList"),
+                (OverswingSettings.ChanceName, "System.Single", "Slider"),
+                (OverswingSettings.DropChanceName, "System.Single", "Slider"),
+                (OverswingSettings.BladeSpeedName, "System.Single", "Slider"),
+                (OverswingSettings.PushSpeedName, "System.Single", "Slider"),
+            },
+            group.Select(o => (o.Name, o.DataType, o.InteractionType)));
+        Assert.All(group, o => Assert.True(o.SaveValue, o.Name + " must be saved"));
+        Assert.Equal(DmcsCategories.EnabledLocalizationId, group[0].NameLocalizationId);
     }
 
     [Fact]

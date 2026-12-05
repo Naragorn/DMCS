@@ -392,6 +392,29 @@ off). On: the first critical of a full meter (melee or magic) leaves the meter f
 second critical; the second empties it (`AdrenalineMeter.Spend`). The kneel's execution still uses up the whole meter.
 With it the Adrenaline skill moved from tier 3 to tier 2 (user 2026-11-23).
 
+## 9. Overswing (user 2026-12-05, designed with the user, built 2026-12-05)
+
+User: "wenn ein gegner ausholt und der schwung gross ist und er seinen schwung beendet hat, kann ich seinem schwung
+vergrößern zb durch schlag auf die klinge oder indem ich ihn schubse oder festhalte und weiter in diese richtung werfe.
+die geschsindigkeit erhöht sich dann dadurch und er fällt in diese richtung da von mir aus der balance gebracht."
+- Window: the Swing End window of Swing End Disarm (a wide swing by its blade's arc, `Swing End Min Arc`; from its
+  follow-through). A blade hit counts up to `Swing End Hold` after the swing's end, a push or a pull up to
+  `Overswing Push Window` (1 s, user "1s ok").
+- Direction: the swing's pull, the sideways velocity of its blade tip at the swing's fastest sideways moment
+  (`SwingPull`); a tip that barely moved (a dummy, a straight chop) takes the enemy's facing. The player's move must be
+  within `Overswing Max Angle` (45°) of it.
+- Three ways: a hit on its blade (`Overswing Blade Speed`, 3 m/s, the player's blade's own velocity at the contact just
+  before the impact), a push of its body with a hand or a held shield, a pull of a part the player's hand holds
+  (`Overswing Push Speed`, 2 m/s). A hand push is found by distance (palm within 0.12 m of a body collider) each frame
+  while a window is open, as the game raises no collision event for a hand slower than 2 m/s.
+- Effect: destabilized, every part pushed along the pull at the player's speed × `Overswing Throw Strength`, at most
+  `Overswing Max Throw` (5 m/s). It stands up the game's way.
+- Blade hit vs Swing End Disarm (user: "wir machen ein percentage roll"): when both could take the hit,
+  `Overswing Chance` (50 %) throws, else it disarms; when only one can, it does.
+- Weapon in the fall (user: "percentage"): `Overswing Drop Chance` (25 %), through the Disarm Strike path (fling, reaction).
+- Own Body skill `DMCS_Overswing` (tier 2, icon Wrestler), *Overswing Needs Skill* default off (user: "joa").
+- Not: during a Clash of Might lock with that enemy, on an enemy already down. No Adrenaline gain (not asked).
+
 ## 5. Perfect Block (idea, user 2026-11-20; not designed, not built)
 
 **Idea (user):** enemies block 100 % of the player's attacks while the player only makes short swings. Waggling the
