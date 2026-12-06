@@ -64,7 +64,8 @@ namespace DMCS
                     Dmcs.Log.Info("Surrender: the game's clip " + LookingUpLoopAddress + " did not load: \"Kneel Looking Up\" is skipped");
                     return;
                 }
-                Dmcs.Log.Debug(Channel, "surrender: " + LookingUpLoopAddress + " loaded ("
+                // Info, once a session: the harness waits for it before the first surrender, when Debug Logging is not on yet.
+                Dmcs.Log.Info("Surrender: the game's clip " + LookingUpLoopAddress + " loaded ("
                     + loaded.length.ToString("0.00", CultureInfo.InvariantCulture) + " s)");
             }, "DMCS");
         }

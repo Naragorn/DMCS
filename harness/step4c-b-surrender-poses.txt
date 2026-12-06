@@ -14,8 +14,8 @@ option-exists DMCS "Surrender Cower" category=Adrenaline type=Int32 interaction=
 expect-option DMCS "Surrender Kneel" 5
 expect-option DMCS "Surrender Kneel Looking Up" 5
 expect-option DMCS "Surrender Cower" 5
-# DMCS loads the KneelingLoop clip itself at level load (async).
-await-log 10 surrender: Bas.Animation.Idle.KneelingLoop loaded
+# DMCS loads the KneelingLoop clip itself at level load (async); an Info line, as Debug Logging is not on yet here.
+await-log 10 the game's clip Bas.Animation.Idle.KneelingLoop loaded
 set-option DMCS "Debug Logging" true
 set-option DMCS "Adrenaline Decay" false
 # The enemies of 1-3 fight again after standing up: their hits on the player must not empty the next meter.
