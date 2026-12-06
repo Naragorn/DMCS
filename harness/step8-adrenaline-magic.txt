@@ -133,8 +133,11 @@ expect-log : ElementOff (Fire)
 expect-no-log agic critical
 set-option DMCS "Magic Fire" true
 
-# 6. Adrenaline Magic off: the same, MagicOff
+# 6. Adrenaline Magic off: the same, MagicOff. On a fresh NPC beside the first (the meter is still full): on 2026-12-06 a
+#    second fireball at section 5's NPC, 0.3 s after the first had hit it, hit nothing (likely moved by that impact).
 set-option DMCS "Adrenaline Magic Enabled" false
+spawn-npc HumanMale distance=2 angle=40 brain=HumanDummy
+wait 0.5
 mark
 player-cast Fire
 await-log 5 : MagicOff (Fire)

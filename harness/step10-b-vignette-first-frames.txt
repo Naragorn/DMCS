@@ -3,6 +3,7 @@
 # frames were ready in time (the before run of 2026-11-30 showed streaks from the first frame, no white), so this checks
 # the first show for glitches; the unprepared path itself is unit-tested (VignetteShowTests). Needs step 10a before it
 # in the same run: 10a saves "Adrenaline Vignette" off.
+# harness: keep-options
 
 wait-level
 expect-option DMCS "Adrenaline Vignette" false
