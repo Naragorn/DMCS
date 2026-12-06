@@ -1,0 +1,96 @@
+[center][size=6][b]Dark Messiah Combat Systems[/b][/size]
+[size=4]Dark Messiah-style melee for Blade & Sorcery[/size][/center]
+
+Sprint into an enemy to stagger it, knock the weapon out of its hand, lock blades with it and wind its sword away, and spend a full adrenaline meter on a fatality in slow motion.
+
+[b]The combo:[/b] sprint → charge hit → stagger → hit the hand → disarm → catch the weapon → full adrenaline → fatality.
+
+Every mechanic has its own switch and settings in the in-game Mod Menu. Changes apply at once, even mid-fight.
+
+[size=4][b]Beta[/b][/size]
+Every mechanic is tested automatically inside the running game. Only one person has played it in VR so far, so the default values are still a first guess. Parts marked [i](testing)[/i] are the newest. Feedback on how it feels is very welcome.
+
+[line]
+
+[size=5][b]Charge Stagger[/b][/size]
+Hit an enemy while you run fast and it staggers. Weapons, fists and kicks count, thrown weapons and spells too. A second charge hit while it is still staggered throws it to the ground.
+Two presets: [b]Gamey[/b] (a fast jog and any real hit are enough) and [b]Realistic[/b] (a near-full sprint and a committed swing).
+
+[size=5][b]Disarm Strike[/b][/size]
+[list]
+[*][b]Hand hit:[/b] hit the hand of a staggered or downed enemy and it drops its weapon.
+[*][b]Body hit:[/b] a hit anywhere else on a staggered enemy can knock the weapon loose too: 25 % on the first hit, 25 % more with every further hit.
+[*][b]Twist[/b] [i](testing)[/i]: hit a staggered enemy's weapon while you twist your wrist, like turning a key.
+[*]A knocked-out weapon flies off the way you hit. Catch it in the air for extra adrenaline.
+[*]After a disarm the enemy freezes in shock, backs away or cowers, then goes to find a new weapon.
+[/list]
+
+[size=5][b]Adrenaline[/b][/size]
+Hits, blocks, parries, staggers, disarms, dodges and catches fill a meter. A ring on your wrist, a glow on your weapon and a building heartbeat show it filling.
+When it is full you have 16 seconds. Your next hard swing is a [b]fatality[/b]: you shout, time slows, the limb or head you hit comes off and the enemy is thrown back. Signals: a sound like Dark Messiah's "adrenaline reached", a heartbeat, pulses in both controllers and red streaks at the edge of your view.
+[list]
+[*][b]Chest stab:[/b] the enemy sinks to its knees with your blade in it. Kick it away or take its head.
+[*][b]Kneeling:[/b] no hard hit for 2 seconds and the enemy kneels. Any hit then executes it.
+[*][b]Double Fatality[/b] (option, off by default): one full meter, two fatalities.
+[/list]
+
+[size=5][b]Adrenaline Magic[/b][/size] [i](testing)[/i]
+With a full meter your next spell is the critical, as a big version of itself:
+[list]
+[*][b]Fire:[/b] the enemy burns up; enemies near it catch fire.
+[*][b]Lightning:[/b] the bolt jumps to every enemy within 5 m.
+[*][b]Gravity:[/b] a push flings every enemy around you away.
+[*][b]Telekinesis:[/b] grab even a standing enemy and throw it three times as hard.
+[/list]
+
+[size=5][b]Clash of Might[/b][/size] [i](testing)[/i]
+Dark Messiah's blade lock, made for VR. When an enemy winds up a big sword swing, its blade flashes with a warning sound.
+[list]
+[*][b]Simple:[/b] block the flashing blade with both hands, blade on blade, and its sword flies away.
+[*][b]On[/b] (default): the blades lock. Your weapon turns heavy and it becomes a bind. Circle your blade three quarters around the enemy's and its sword twists out of its hand, or force its blade 90° against its forearm. The enemy winds too, so do not wait.
+[/list]
+The bind is the newest part of DMCS and has not been tuned in VR yet.
+
+[size=5][b]Parry[/b][/size] [i](testing)[/i]
+[list]
+[*][b]Counter:[/b] bring your weapon into the swing just in time and the enemy staggers.
+[*][b]Power parry:[/b] swing hard into the attack and its weapon flies out of its hand.
+[/list]
+
+[size=5][b]Finisher[/b][/size]
+Stab a downed enemy in the chest and it dies, no adrenaline needed.
+
+[size=5][b]Skill tree[/b][/size] (optional)
+Each mechanic can be made a skill you buy first in the [b]Body[/b] tree. Off by default: everything works without skills.
+
+[line]
+
+[size=5][b]Requirements[/b][/size]
+[list]
+[*]Blade & Sorcery 1.4 (PC VR). Tested on 1.4.0.
+[*]No other mods needed.
+[/list]
+
+[size=5][b]Installation[/b][/size]
+[list=1]
+[*]Copy the [b]DMCS[/b] folder into [i]Blade & Sorcery/BladeAndSorcery_Data/StreamingAssets/Mods/[/i].
+[*]In game: menu book → Mods → DMCS.
+[*]Updating from an older DMCS: press [b]Reset To Defaults[/b] once. Saved settings keep their old values, and some defaults have changed.
+[/list]
+To uninstall, delete the DMCS folder.
+
+[size=5][b]Works with[/b][/size]
+[list]
+[*][url=https://www.nexusmods.com/bladeandsorcery/mods/10264]High Dive Skill[/url] by FNIIM for the leap attack (not tested together yet).
+[*]FSParry Rekindled: its parries can feed the adrenaline meter, and DMCS's power parry can play its sounds.
+[*]Kicks and stealth kills: the game already does these well, so DMCS leaves them alone.
+[/list]
+
+[size=5][b]Dark Messiah's own sounds (optional)[/b][/size]
+DMCS ships only its own sounds and graphics, made to sound and look close to Dark Messiah's. If you own Dark Messiah of Might and Magic, you can pick [b]Dark Messiah[/b] for the ready sound, heartbeat, vignette and blade-lock sounds. DMCS then reads them from your own install while the game runs. Nothing of Dark Messiah is included in this mod.
+
+[size=5][b]Bug reports[/b][/size]
+Turn on [b]Debug Logging[/b] in the Mod Menu, play until the problem shows, and attach your [i]Player.log[/i] from [i]%USERPROFILE%\AppData\LocalLow\Warpfrog\BladeAndSorcery\[/i].
+
+[size=5][b]For mod authors[/b][/size]
+Other mods can add to the adrenaline meter without a hard dependency: [i]DMCS.Adrenaline.AddExternal(float amount, string source)[/i], found by reflection. The name and signature stay stable.

@@ -13,7 +13,8 @@ Every mechanic can be switched on and off and tuned in the in-game Mod Menu, and
 
 ## Requirements and installation
 
-- Blade & Sorcery **1.3.2** (PC VR). Built and tested against build 1.3.2.261012003; other versions are untested.
+- Blade & Sorcery **1.4** (PC VR). Tested on 1.4.0. Version 1.4.1 loads DMCS without errors; the full test run on it is
+  still to come.
 - Copy the `DMCS` folder (`DMCS.dll`, `manifest.json` and the `Skills` folder) into
   `Blade & Sorcery/BladeAndSorcery_Data/StreamingAssets/Mods/`.
 - The settings are on the mods page of the in-game menu book.
@@ -66,7 +67,7 @@ Combat fills a hidden meter. It is filled by:
 
 Hits you take drain the meter. You can switch that so they fill it instead.
 
-**When the meter is full** you get a window, 12 s by default (with *Double Fatality* on, the first fatality opens a
+**When the meter is full** you get a window, 16 s by default (with *Double Fatality* on, the first fatality opens a
 fresh window for a second one):
 - **Signals:** a sound like Dark Messiah's "adrenaline reached", a heartbeat, a heartbeat pulse in both controllers,
   a glowing weapon hand, and flickering red streaks at the edge of your view.
@@ -83,7 +84,7 @@ The window closes unused after its time, and the meter starts over.
 
 ### Clash of Might (testing)
 
-Dark Messiah's blade lock, made for VR. Three modes in the Mod Menu: **Off**, **Simple** (the default) and **On**.
+Dark Messiah's blade lock, made for VR. Three modes in the Mod Menu: **Off**, **Simple** and **On** (the default).
 
 **The warning (both modes):**
 - When an enemy with a sword winds up a big swing (a long wind-up: overhead, lunging, stepping or counter swings),

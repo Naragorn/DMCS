@@ -10,7 +10,7 @@ game. Only one person has played it in VR so far, so the default values are stil
 
 ## Install
 
-1. Blade & Sorcery 1.3.2 (PC VR).
+1. Blade & Sorcery 1.4 (PC VR).
 2. Copy the `DMCS` folder into `Blade & Sorcery/BladeAndSorcery_Data/StreamingAssets/Mods/`. If you have an older DMCS,
    delete its folder first.
 3. In game: menu book → Mods → DMCS. If you played an older DMCS, press **Reset To Defaults** once. Saved settings keep
