@@ -2,8 +2,9 @@
 # standing player in a clean scene; DMCS logs each swing's attack, wind-up and blade arc (widest angle from where the blade
 # pointed at the strike's start) at its end. At the default 100° its swings count as wide, the plain stepping ones too.
 # Probe 2026-12-04 (3 min, 48 swings): 120-178°. A scene with leftover dummies and flung swords kept the NPC from swinging.
-# Since 2026-12-05 the same line tells where each swing pulls (Overswing): degrees from the NPC's facing and the blade
-# tip's fastest sideways speed; a real swing's tip must have been measured.
+# Since 2026-12-05 the same line tells where each swing pulls (Overswing): degrees from the NPC's facing and how far its
+# sword hand moved since the strike's start (until 2026-12-06 the blade tip's fastest sideways speed); a real swing's hand
+# must have been measured.
 
 wait-level
 frame-rate 90
@@ -19,7 +20,7 @@ mark
 await-log 90 : wide, its blade can be hit away for 0.5 s
 wait 60
 expect-no-log : narrow (min 100°)
-expect-log ° from its facing (+ right), tip
+expect-log ° from its facing (+ right), its hand moved
 
 press DMCS "Reset To Defaults"
 expect-no-log Exception

@@ -155,7 +155,7 @@ It loses its balance, stumbles and falls that way, and stays down for 2 s. The f
   weapon away (Swing End, above), the dice decide: 50 % it falls, else it loses the weapon.
 - **Push and pull:** your hand (or a shield) on its body, or pulling a part you hold, at 2 m/s, up to 1 s after the
   swing.
-- Your move must go roughly the way it swung (within 45°). A move against the swing does nothing.
+- Your move must go roughly the way its sword arm swung (within 45°). A move against the swing does nothing.
 - In the fall it loses its weapon 25 % of the time.
 - Not during a Clash of Might lock, and not on an enemy that is already down.
 

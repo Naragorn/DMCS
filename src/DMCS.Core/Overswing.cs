@@ -77,10 +77,10 @@ namespace DMCS.Core
         public const float TouchReach = 0.12f;
 
         /// <summary>
-        /// m/s: a blade tip slower than this sideways gives no swing direction (a standing dummy, a straight chop); the
-        /// enemy's facing stands in.
+        /// Metres: a sword hand that moved less than this, level, during the swing gives no swing direction (a standing
+        /// dummy); the enemy's facing stands in. Real swings of a sword NPC moved it 0.32-1.19 m (harness 2026-12-06).
         /// </summary>
-        public const float MinTipSpeed = 0.5f;
+        public const float MinPullLength = 0.2f;
 
         public static IEnumerable<SliderSpec> Sliders => new[] { Chance, DropChance, BladeSpeed, PushSpeed, Window, MaxAngle, Strength, MinFall, MaxFall, DownTime };
     }
@@ -246,32 +246,43 @@ namespace DMCS.Core
     }
 
     /// <summary>
-    /// The direction a swing pulls its body: the sideways (horizontal) velocity of its blade tip at the swing's fastest
-    /// sideways moment, fed each frame by the caller from the strike's start. Below <see cref="OverswingSettings.MinTipSpeed"/>
-    /// it is not measured and the caller takes the enemy's facing.
+    /// The direction a swing pulls its body: the level path of the enemy's sword hand from the strike's start to where the
+    /// swing has taken it, fed each frame by the caller while the swing moves. Below
+    /// <see cref="OverswingSettings.MinPullLength"/> it is not measured and the caller takes the enemy's facing.
+    /// Harness 2026-12-06 (38 swings of a sword NPC): the first build took the blade tip's fastest sideways moment, which for
+    /// the same attack pointed up to 160° apart (mid-strike or in the follow-through behind the body); the hand's path
+    /// varied 4-16° per attack and points the way the attack is named (LeftToRight right, RightToLeft left).
     /// </summary>
     public sealed class SwingPull
     {
-        /// <summary>World x of the fastest sideways tip velocity (m/s).</summary>
+        private readonly float _startX;
+        private readonly float _startZ;
+
+        /// <param name="x">World x of the sword hand at the strike's start.</param>
+        /// <param name="z">World z of the sword hand at the strike's start.</param>
+        public SwingPull(float x, float z)
+        {
+            _startX = x;
+            _startZ = z;
+        }
+
+        /// <summary>World x of the hand's path so far (m).</summary>
         public float X { get; private set; }
 
-        /// <summary>World z of the fastest sideways tip velocity (m/s).</summary>
+        /// <summary>World z of the hand's path so far (m).</summary>
         public float Z { get; private set; }
 
-        /// <summary>Its length (m/s).</summary>
-        public float Speed { get; private set; }
+        /// <summary>Its length (m).</summary>
+        public float Length { get; private set; }
 
-        public bool Measured => Speed >= OverswingSettings.MinTipSpeed;
+        public bool Measured => Length >= OverswingSettings.MinPullLength;
 
-        public void Offer(float x, float z)
+        /// <summary>The sword hand is here now (world x, z).</summary>
+        public void Track(float x, float z)
         {
-            var speed = (float)Math.Sqrt((x * x) + (z * z));
-            if (speed > Speed)
-            {
-                X = x;
-                Z = z;
-                Speed = speed;
-            }
+            X = x - _startX;
+            Z = z - _startZ;
+            Length = (float)Math.Sqrt((X * X) + (Z * Z));
         }
     }
 }

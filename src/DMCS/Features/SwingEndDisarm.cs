@@ -15,7 +15,7 @@ namespace DMCS
     /// swing's end (follow-through, then Swing End Hold seconds) can be hit away. Width, not the wind-up that makes a swing
     /// flash: Nadi 2026-12-04, "es gibt auch schwünge ohne stern die weit sind". A swing caught in a Clash of Might lock is
     /// the clash's business and is forgotten. The blade contact itself is judged in TwistDisarm, beside the other blade disarms.
-    /// Overswing (2026-12-05) reads the same window and the swing's pull: the direction its blade tip moved fastest sideways.
+    /// Overswing (2026-12-05) reads the same window and the swing's pull: the level path of its sword hand during the swing.
     /// </summary>
     internal static class SwingEndDisarm
     {
@@ -89,8 +89,8 @@ namespace DMCS
         }
 
         /// <summary>
-        /// The way the enemy's swing pulls it, world space, level: its blade tip's fastest sideways motion, or, when the tip
-        /// barely moved (a standing dummy, a straight chop), the way the enemy faces.
+        /// The way the enemy's swing pulls it, world space, level: the path of its sword hand from the strike's start, or,
+        /// when the hand barely moved (a standing dummy), the way the enemy faces.
         /// </summary>
         internal static Vector3 Pull(Creature enemy, out bool measured)
         {
@@ -132,9 +132,10 @@ namespace DMCS
                 }
                 Swings.Widen(pair.Key, Vector3.Angle(s.Start, s.Direction()));
                 // The pull only while the swing moves: in its hold the player's own hit or shove moves the blade.
-                if (s.TipVelocity(now, out var velocity) && Swings.IsSwinging(pair.Key) && Infos.TryGetValue(pair.Key, out var info))
+                if (Swings.IsSwinging(pair.Key) && Infos.TryGetValue(pair.Key, out var info))
                 {
-                    info.Pull.Offer(velocity.x, velocity.z);
+                    var grip = s.Grip;
+                    info.Pull.Track(grip.x, grip.z);
                 }
             }
             foreach (var id in Done)
@@ -174,8 +175,8 @@ namespace DMCS
                         weapon.GetFurthestDamagerCollider(out _, out var tip);
                         var handle = weapon.mainHandleRight != null ? weapon.mainHandleRight.transform : weapon.transform;
                         Swings.Attack(id);
-                        Blades[id] = new Sampled(attacker, weapon, tip, handle, Label(attacker), now);
-                        Infos[id] = new SwingInfo(attacker, weapon);
+                        Blades[id] = new Sampled(attacker, weapon, tip, handle, Label(attacker));
+                        Infos[id] = new SwingInfo(attacker, weapon, handle.position);
                         break;
                     case BrainModuleAttack.AttackStage.FollowThrough:
                         Swings.FollowThrough(id, now);
@@ -212,17 +213,18 @@ namespace DMCS
         private static string Describe(int id) =>
             (Blades.TryGetValue(id, out var s) ? s.Label + ", " : string.Empty) + "arc " + F(Swings.Arc(id), "0") + "°";
 
-        /// <summary>Where the swing pulls, for the log: degrees right (+) or left (-) of the enemy's facing, and the tip's speed.</summary>
+        /// <summary>Where the swing pulls, for the log: degrees right (+) or left (-) of the enemy's facing, and how far its hand went.</summary>
         private static string DescribePull(Creature attacker)
         {
             var pull = Pull(attacker, out var measured);
             if (!measured)
             {
-                return "pulls the way it faces (its tip barely moved sideways)";
+                return "pulls the way it faces (its hand barely moved)";
             }
             var facing = Vector3.ProjectOnPlane(attacker.transform.forward, Vector3.up);
-            var speed = Infos.TryGetValue(attacker.GetInstanceID(), out var info) ? info.Pull.Speed : 0f;
-            return "pulls " + F(Vector3.SignedAngle(facing, pull, Vector3.up), "0") + "° from its facing (+ right), tip " + F(speed, "0.0") + " m/s";
+            var length = Infos.TryGetValue(attacker.GetInstanceID(), out var info) ? info.Pull.Length : 0f;
+            return "pulls " + F(Vector3.SignedAngle(facing, pull, Vector3.up), "0") + "° from its facing (+ right), its hand moved "
+                + F(length, "0.00") + " m";
         }
 
         /// <summary>The running attack's id and wind-up, read at the strike's start (the game clears it by the end).</summary>
@@ -253,10 +255,7 @@ namespace DMCS
             private readonly Collider _tip;
             private readonly Transform _handle;
 
-            private Vector3 _lastTip;
-            private float _lastTime;
-
-            public Sampled(Creature npc, Item weapon, Collider tip, Transform handle, string label, float now)
+            public Sampled(Creature npc, Item weapon, Collider tip, Transform handle, string label)
             {
                 Label = label;
                 Npc = npc;
@@ -264,8 +263,6 @@ namespace DMCS
                 _tip = tip;
                 _handle = handle;
                 Start = Direction();
-                _lastTip = TipWorld();
-                _lastTime = now;
             }
 
             public Creature Npc { get; }
@@ -274,23 +271,8 @@ namespace DMCS
             /// <summary>Where the blade pointed when the strike began.</summary>
             public Vector3 Start { get; }
 
-            /// <summary>The tip's world velocity since the last call (m/s); false in the same moment as the last call.</summary>
-            public bool TipVelocity(float now, out Vector3 velocity)
-            {
-                velocity = Vector3.zero;
-                var dt = now - _lastTime;
-                if (dt <= 0f)
-                {
-                    return false;
-                }
-                var tip = TipWorld();
-                velocity = (tip - _lastTip) / dt;
-                _lastTip = tip;
-                _lastTime = now;
-                return true;
-            }
-
-            private Vector3 TipWorld() => _tip != null ? _tip.bounds.center : Weapon.transform.position;
+            /// <summary>Where the sword hand holds the weapon now (world).</summary>
+            public Vector3 Grip => _handle != null ? _handle.position : Weapon.transform.position;
 
             public Vector3 Direction()
             {
@@ -302,15 +284,16 @@ namespace DMCS
         /// <summary>One swing from its strike on: the enemy, its weapon and where the swing pulls (Overswing).</summary>
         private sealed class SwingInfo
         {
-            public SwingInfo(Creature npc, Item weapon)
+            public SwingInfo(Creature npc, Item weapon, Vector3 grip)
             {
                 Npc = npc;
                 Weapon = weapon;
+                Pull = new SwingPull(grip.x, grip.z);
             }
 
             public Creature Npc { get; }
             public Item Weapon { get; }
-            public SwingPull Pull { get; } = new SwingPull();
+            public SwingPull Pull { get; }
         }
     }
 }

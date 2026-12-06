@@ -1807,3 +1807,30 @@ below 0)", disarm) PASS; step3i-d (blade hit throws) PASS; step7 and step3h-b PA
 second strike of a run missed the blade in 4 of 4 runs, so each blade scenario has one strike. Film: step3i's
 `push.mp4` (the dummy shoved from behind falls on its face and stays down). The fall goes partly sideways (up to 1.3 m
 to the side at 1.5 m/s); not changed.
+
+### Harness 2026-12-06: the swing's direction is its sword hand's path
+
+The first full suite run since 2026-12-02 (Windows, game 1.4.0, DMCS cea3f12) gave the pulls of 56 real swings in the logs
+of 2026-12-05: the blade tip's fastest sideways moment (`SwingPull` until then) pointed up to 160° apart for the same
+attack (LungeSwingTopToRight -6° and 151-162°, SwingLeftToRightLight 33° and 164-175°). The fastest moment is sometimes
+in the strike, sometimes in the follow-through, where the tip sweeps round behind the body. With the 45° Overswing Max
+Angle, the same swing then wanted a push forward one time and backwards the next.
+
+A probe (`step3h-b` for 150 s, 38 swings of a sword NPC, run `20261206-084751` in a worktree) logged three candidates per
+swing, degrees from the NPC's facing (+ right):
+
+| Attack | Swings | Tip's fastest sideways moment | Tip's path | Sword hand's path |
+|---|---|---|---|---|
+| LungeSwingTopToLeft | 7 | -14 to -17° | -39 to -44° | -38 to -43° |
+| LungeSwingTopToRight | 7 | -5 to 7° | 10 to 18° | 22 to 30° |
+| SwingLeftToRightStep | 6 | -22, -18, 114 to 118° | 29 to 32° | 37 to 41° |
+| SwingRightToLeftStep | 14 | -33 to -47, -100 to -133° | -37 to -64° | -63 to -79° |
+| SwingCombo | 7 | 1 to 12°, -151, -152° | 40 to 69°, once -5° | 61 to 77°, once -5° |
+
+The sword hand's path (level, from the strike's start to where the swing took it, read while it moves) varies 4-16° per
+attack and points the way the attack is named (LeftToRight right, RightToLeft left); the tip's path 3-27°. Now
+`SwingPull` is the hand's path; under 0.2 m (`OverswingSettings.MinPullLength`; real swings moved it 0.32-1.19 m) the
+enemy's facing stands in, as before for a standing dummy. The log line says "its hand moved N m" instead of the tip's
+speed. The one combo at -5° (1.15 m) is likely the path over both of its strikes; not checked. The NPC turned at most 7°
+during a swing.
+

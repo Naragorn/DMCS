@@ -94,7 +94,7 @@ spawn-npc HumanMale distance=0.7 angle=0 brain=HumanDummy
 npc-grab SwordShortCommon
 wait 1
 player-grab-npc LeftArm section=Lower
-# held by its arm the dummy's blade wobbles and its tip's motion can read as a swing in any direction (2026-12-05: 100°
+# held by its arm the dummy's blade wobbles and its motion can read as a swing in any direction (2026-12-05: 100°
 # off in one run, its facing in the next); the direction is sections 1 and 2's business, so any direction counts here
 set-option DMCS "Overswing Max Angle" 180
 npc-attack WindUp

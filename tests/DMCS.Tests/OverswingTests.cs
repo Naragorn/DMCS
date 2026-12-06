@@ -109,26 +109,37 @@ public class OverswingTests
         Assert.Equal(expected, OverswingRule.Topples(kind));
 
     [Fact]
-    public void ThePull_IsTheTipsFastestSidewaysMotion()
+    public void ThePull_IsTheSwordHandsPath_FromTheStrikesStart_ToWhereItIsNow()
     {
-        var pull = new SwingPull();
-        pull.Offer(1f, 0f);
-        pull.Offer(-3f, 4f);
-        pull.Offer(2f, 2f);
+        var pull = new SwingPull(1f, 1f);
+        pull.Track(2f, 1f);
+        pull.Track(4f, 5f);
         Assert.True(pull.Measured);
-        Assert.Equal(-3f, pull.X, 3);
+        Assert.Equal(3f, pull.X, 3);
         Assert.Equal(4f, pull.Z, 3);
-        Assert.Equal(5f, pull.Speed, 3);
+        Assert.Equal(5f, pull.Length, 3);
     }
 
     [Fact]
-    public void AnUnmovingTip_HasNoPull_AndTheCallerUsesTheEnemysFacing()
+    public void ThePull_IsWhereTheHandEnded_NotTheFarthestItWent()
     {
-        var pull = new SwingPull();
+        // Harness 2026-12-06: the first build kept the blade tip's fastest sideways moment, which for the same attack pointed
+        // up to 160° apart; the hand's path from the strike's start varied 4-16°.
+        var pull = new SwingPull(0f, 0f);
+        pull.Track(-2f, 0f);
+        pull.Track(0f, 1f);
+        Assert.Equal(0f, pull.X, 3);
+        Assert.Equal(1f, pull.Z, 3);
+    }
+
+    [Fact]
+    public void AnUnmovedHand_HasNoPull_AndTheCallerUsesTheEnemysFacing()
+    {
+        var pull = new SwingPull(0f, 0f);
         Assert.False(pull.Measured);
-        pull.Offer(0.3f, 0.3f);
+        pull.Track(0.1f, 0.1f);
         Assert.False(pull.Measured);
-        pull.Offer(OverswingSettings.MinTipSpeed, 0f);
+        pull.Track(OverswingSettings.MinPullLength, 0f);
         Assert.True(pull.Measured);
     }
 

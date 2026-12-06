@@ -400,8 +400,9 @@ die geschsindigkeit erhöht sich dann dadurch und er fällt in diese richtung da
 - Window: the Swing End window of Swing End Disarm (a wide swing by its blade's arc, `Swing End Min Arc`; from its
   follow-through). A blade hit counts up to `Swing End Hold` after the swing's end, a push or a pull up to
   `Overswing Push Window` (1 s, user "1s ok").
-- Direction: the swing's pull, the sideways velocity of its blade tip at the swing's fastest sideways moment
-  (`SwingPull`); a tip that barely moved (a dummy, a straight chop) takes the enemy's facing. The player's move must be
+- Direction: the swing's pull, the level path of the enemy's sword hand from the strike's start to where the swing took
+  it (`SwingPull`; until 2026-12-06 the blade tip's fastest sideways moment, which for the same attack pointed up to 160°
+  apart); a hand that barely moved (under 0.2 m, a standing dummy) takes the enemy's facing. The player's move must be
   within `Overswing Max Angle` (45°) of it.
 - The swing's pull is read only while the swing moves (strike to End), not in the hold after it, where the player's own
   hit or shove moves the blade.
