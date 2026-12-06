@@ -1,23 +1,27 @@
 0.5.0-beta (draft; version number to be decided)
 
 New
-- Clash of Might: the blade lock is now a bind. Circle your blade three quarters around the enemy's to twist its sword out of its hand, or force its blade 90° against its forearm. The enemy winds too. Replaces the push rounds.
+- Overswing (testing): when an enemy finishes a wide swing, hit its blade, push it or pull its arm the way it swung, and it falls that way.
+- Disarm Strike, two new ways: Blade Hit (a hard hit on a staggered enemy's weapon) and Swing End (hit the weapon of an enemy at the end of a wide swing, no stagger needed). Each way has its own switch and its own number of hits before it can disarm.
+- Clash of Might: the blade lock is now a bind. Sweep your blade over the enemy's or draw small circles with your tip to twist its sword out of its hand; press its blade onto its forearm to stagger it. The enemy winds too, and now grips its sword with both hands. Replaces the push rounds.
+- An enemy that gives up in the adrenaline window kneels, kneels looking up at you, or cowers.
 - The adrenaline meter shows while it fills: a ring on your wrist, a glowing weapon and hands, a heartbeat that builds up.
 - Power parry sounds: Sekiro's perfect deflect and others from FSParry Rekindled when you have it, DMCS's own deflect without it.
 - FSParry Rekindled: its parries can feed the adrenaline meter (its deathblow gives 25 by default).
-- Parry: a short disarm grace after every parry.
-- Mod Menu: the fine-tuning values moved to their own Advanced tab. Names and saved values stay the same.
+- Mod Menu: the fine-tuning values moved to their own Advanced tab; the disarm rows are grouped by way.
+- Skill tree: an Overswing skill (seven DMCS skills in all).
 
 Changed defaults (from the first VR playtests)
 - Adrenaline window 16 s (was 12 s), meter decay on, thrown weapons and spells count, wrist ring on the right wrist.
 - Clash of Might mode On (was Simple), a won clash disarms.
+- Body hits: the first one never disarms, the second has 25 %.
 - Fatality needs a swing of 4.5 m/s; power parry needs 5 m/s (was 3 m/s).
 Saved settings keep their old values: press Reset To Defaults once after updating.
 
 Fixed
-- Blade & Sorcery 1.4: the battle cry plays again.
-- Twist Disarm works on game 1.4 (the blades meet in a bind first, then you twist).
+- Blade & Sorcery 1.4: the battle cry plays again, and Twist Disarm works again.
+- A full meter's fatality is no longer lost.
 - Only a slash cuts off a limb; blunt hits, stabs, punches and kicks kill and throw without a cut.
 - No more flicker: the ring, glows, red streaks, heartbeat, clash star and slow motion fade in and out without a jump.
 - A dead player's body no longer feeds adrenaline or Charge Stagger.
-- Telekinesis throws: the impact window runs in game time, so slow motion no longer cuts it short.
+- Telekinesis throws: slow motion no longer cuts the impact window short.

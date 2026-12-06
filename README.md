@@ -37,8 +37,8 @@ Change any value and the preset shows *Custom*.
 
 - **Hand hit:** hit the hand of a staggered or knocked-down enemy and it drops its weapon. By default it drops
   everything it holds.
-- **Body hit:** a hit anywhere else on a staggered enemy can knock the weapon loose too. The first hit has a 25 %
-  chance, and every further hit in the same stagger adds 25 % (25 / 50 / 75 / 100 %). A hit that does not knock the
+- **Body hit:** hits anywhere else on a staggered enemy can knock the weapon loose too. The first body hit never
+  does; the second has a 25 % chance, and every further hit in the same stagger adds 25 % (25 / 50 / 75 / 100 %). A hit that does not knock the
   weapon loose shows sparks on the enemy's weapon and gives a pulse in your hand.
 - Separate chances for female enemies and for enemies shorter than you.
 - **Blade Hit:** when the enemy is staggered, hit its weapon with yours, hard enough, and it drops the weapon. Parry

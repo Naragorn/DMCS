@@ -37,10 +37,13 @@ feature, picked from the films:
 7. Clash of Might: the flash star before a big swing. The bind itself has no film yet: `clash-film` still films the
    old push rounds (2026-11-24) and needs a rewrite first.
 8. Finisher stab on a downed enemy (`finisher-outcomes-film`).
+9. Overswing: an enemy stumbling over its own swing (`step3i-overswing` films it; new since 2026-12-05).
+10. Giving up: the three surrender poses (`step4c-b-surrender-poses`).
 Banner: a wide crop of 1 or 3 with the title.
 
 ## Before upload
 
 - Version number and manifest (`src/DMCS/manifest.json`, README beta note, `docs/BETA-TESTING.md` "New in").
-- Full harness suite on the current game (1.4.1 since 2026-12-05; tested so far on 1.4.0).
+- Full harness suite on the current game. Windows' Player.log shows 1.4.1 since 2026-12-05, the Windows suite of
+  2026-12-06 noted 1.4.0: which one the harness ran is to be checked.
 - `tools/package.sh`, then the zip into a clean Mods folder once.
