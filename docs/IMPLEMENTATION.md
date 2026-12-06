@@ -1183,6 +1183,7 @@ a real physical weapon hit (held-weapon attribution) and how the stagger *feels*
 
 | Date | Step | Result |
 |---|---|---|
+| 2026-12-06 | all | Full suite on Windows, game 1.4.0, DMCS cea3f12 (runs `20261206-083711` to `-090608`): 31 of 37 **PASS** at the first go (the probe `step3i-b` not run). Two DMCS bugs found and fixed (Swing End Disarm on a still sword, the swing's pull), four scenario or harness causes; details in "Harness suite on Windows, 2026-12-06". Reruns on the fixes (`-091007` to `-092007`): every scenario **PASS** except `step3i-overswing`, whose harness grab of the dummy's arm failed in 2 of 7 runs. Unit tests 1467 **PASS**. |
 | 2026-11-30 | 10 | No flicker: frame watch (Debug Logging) and ten fixes (section "No flicker"). Unit tests 1069 **PASS** (88 new). Harness before (51ce911, watch only): 22 glitches over `step10-a` (all six sections) and `step10-b`; after: `step10-a` + `step10-b` **PASS**, 0 glitches, Double Fatality slow-motion 1.21 s → 4.24 s. Films before/after. Regression `step4a`–`step4e`, `step4d-b`, `step5a`–`step5c`, `step8`, `step9` **11/11 PASS** (20261130-113305); the watch found three more heartbeat drops there (fixes 11, 12), then `step4d-b`, `step5c`, `step8`, `step10-a/b` **PASS** with 0 glitches. |
 | 2026-11-20 | 6 | Counter Parry and Power Parry. Unit tests 639 **PASS** (24 new), BasHarness 150 **PASS** (new `player-parry swing=`). Harness `step6-parry` **PASS** first time: measured hand 0.00 m/s → `TooSlow`; 1.50 → counter, NPC `LightAndMedium` stagger, keeps its sword; 5.01 with Power Parry off → counter only; Parry off → nothing; 5.01 → power parry, sword knocked away; Clash On: slow block at the star → lock + `TakenByClash`, 5.03 m/s at the star → `a power parry, not a clash`, no lock. A real NPC swing on the player's sword reached the handler as `TooSlow` (real event). Full suite, run one scenario per call (so OBNG could get gaps): 16/18 in that pass; step1-c failed only because separate calls give each scenario a fresh prefix (step1-b + step1-c together: **PASS**); step5b section 1b failed once: the block came before the strike's first frames, so no swing plane was known (`angle n/a`) and it locked instead of `WrongAngle`, a race in the scenario, not new code (the block now waits for the strike start; 2/2 **PASS**). Before (red): the same two parries filmed on c706503 change nothing, NPC keeps its sword, no DMCS line. Films with side, eye and hand views. |
 | 2026-11-20 | 7 | Skill tree gate and flash sounds DMCS 2–4. Unit tests 665 (26 new), BasHarness 153 (`player-skill`). `step7-skill-tree` on the deployed build 28366c4 (built from a worktree): **FAIL** at step 3/62 (no DMCS skill in the catalog, 127 options); on the new build **PASS** (62/62, 39 s): the five skills in Body tiers 1/1/2/2/3 at the game's own prices 3/3/6/6/9, gate on without the skill → Parry off while the menu keeps Enabled, `player-skill DMCS_Parry true/false` → on/off, bought before the gate → on at once. Full suite **19/19 PASS** in one run (20261120-202248); `step5a` played DMCS 2 (1.60 s), 3 (4.50 s) and 4 (3.00 s). The tree itself (orbs, crystals) is not in the Arena: headset. |
@@ -1833,4 +1834,26 @@ attack and points the way the attack is named (LeftToRight right, RightToLeft le
 enemy's facing stands in, as before for a standing dummy. The log line says "its hand moved N m" instead of the tip's
 speed. The one combo at -5° (1.15 m) is likely the path over both of its strikes; not checked. The NPC turned at most 7°
 during a swing.
+
+## Harness suite on Windows, 2026-12-06
+
+The user's release ("harness go"), the first full run since 2026-12-02: DMCS cea3f12, 37 scenarios in seven blocks beside
+other sessions' headless Oblivion and Blacklist runs (neither measured timing). 31 passed at the first go; `step3c`, which
+failed 5 of 5 on 2026-12-02, passed. The six failures:
+
+| Scenario | Cause | Now |
+|---|---|---|
+| `step5e` | **DMCS bug:** Swing End Disarm disarmed an NPC whose blade ran into the player's still sword after the swing's end: `hand 0.00 m/s`, then `disarmed HumanMale0 (swing end, hit 18.39 m/s)`. The rule took `impactVelocity`, the difference of both bodies' velocities, so the NPC's own swing counted. | The player's blade's own velocity at the contact (`HitInfo.OwnVelocity`, `CollisionHandler.CalculateLastPointVelocity`, as Overswing's blade way). Rerun `-091416`: the same contact logs `no swing end disarm, TooSlow (your blade 0.00 m/s (min 3.0), impact 15.42 m/s)`; PASS. A still dummy's blade: `your blade 4.81 m/s, impact 4.79 m/s` (`step3h`). |
+| `step3i-overswing` | Section 1's push left no Overswing line while the dummy fell (its film shows the shove). Not reproduced: 8 of 8 pushes of a probe and 7 of 7 later section-1 pushes threw. Guessed: the palm-only touch came after the game's own reaction to the fingers' contact; the probe's "already falling" line never came. | Overswing now logs a touch too slow and one on an enemy already falling ("standing N s before"), so the next such run tells which. Section 4's harness grab of the dummy's arm failed in 2 of 7 runs ("grabbed in the call True, holds now nothing"); DMCS releases no player grab and logs nothing between. Open. |
+| `step10-b` | Scenario: checks what `step10-a` saved, but BasHarness resets the options before every scenario since 2026-12-04 (538c212). | `# harness: keep-options`; PASS. |
+| `step4c-b` | Scenario: waited for a Debug line (`KneelingLoop loaded`) before it switched Debug Logging on, which the same reset now leaves off. Then section 5's first hit killed its enemy: section 4's kneeling enemy still held the fatality, which a hard hit on another enemy takes since 2026-12-04 (`CriticalRule.Fund`). | The load line is Info (once a session); section 4 executes its kneeling enemy; PASS. |
+| `step8` | Scenario: section 6's fireball, 0.3 s after section 5's hit the same NPC, hit nothing (likely moved by that impact). | Section 6 spawns its own NPC; PASS. |
+| `step3-disarm-strike` | Harness: the hand hit did no damage (health 46.8 -> 46.8), so nothing was judged; known from 2026-12-02. | PASS on the rerun. |
+
+The swing's pull: see "Harness 2026-12-06: the swing's direction is its sword hand's path" above. The rerun of
+`step3h-b` on the merged build gave the same per attack (LungeSwingTopToLeft -39 to -42°, LungeSwingTopToRight 26-29°,
+SwingLeftToRightStep 31-37°, SwingRightToLeftStep -71 to -78°, SwingCombo 64-70°).
+
+Not verified: how many of the nine Swing End Disarms of the headset run of 2026-12-05 were the NPC's own swing (that log
+has the impact speed only).
 

@@ -45,9 +45,9 @@ Change any value and the preset shows *Custom*.
 - **Twist (testing):** when the enemy is staggered, lay your blade softly against its weapon and twist your wrist, like
   turning a key, so your blade rolls around itself. It drops the weapon. Either direction counts. A hard hit does not
   twist, that is a Blade Hit. How fast the twist must be is a guess until tested in VR.
-- **Swing End:** when an enemy finishes a wide swing and still holds its end, hit its weapon hard (3 m/s) and it
-  flies out of its hand. Wide swings only, flashing or not; a short poke does not count. No stagger needed. Not
-  during a Clash of Might lock.
+- **Swing End:** when an enemy finishes a wide swing and still holds its end, hit its weapon hard (your blade at
+  3 m/s) and it flies out of its hand. Its own blade running into yours does not count. Wide swings only, flashing or
+  not; a short poke does not count. No stagger needed. Not during a Clash of Might lock.
 - **Fling:** a knocked-out weapon flies off in the direction of your hit.
 - **Shields** stay in the hand, as in the base game, unless you allow disarming them.
 - **After a disarm** the dice decide what the enemy does: it freezes in shock (2 s), backs away from you (2 s) or

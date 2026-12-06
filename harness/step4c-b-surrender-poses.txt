@@ -90,6 +90,11 @@ hit-npc Torso velocity=8
 hit-npc Torso velocity=8
 await-log 5 pose Kneel)
 expect-no-log pose Cower)
+# Executed, so section 5 starts with an empty meter: since 2026-12-04 a hard hit on another enemy takes the fatality a
+# kneeling one holds (CriticalRule.Fund), and section 5's first hit killed its enemy (2026-12-06).
+hit-npc Torso velocity=8 type=Pierce damage=1
+expect-log execution of
+wait 4
 
 # 5. A cowering enemy is executed with a stab: it kneels into death and can be kicked away
 set-option DMCS "Surrender Cower" 10
