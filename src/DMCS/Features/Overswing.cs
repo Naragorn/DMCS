@@ -34,6 +34,9 @@ namespace DMCS
         private static readonly ContactCooldown<int> Logged = new ContactCooldown<int>();
         private static readonly List<Creature> Open = new List<Creature>();
 
+        /// <summary>When each enemy in a swing's window was last seen standing (Time.time), for the "already falling" log.</summary>
+        private static readonly Dictionary<int, float> StandingAt = new Dictionary<int, float>();
+
         /// <summary>Toppled enemies followed for the debug log: how low their head came and how they ended up.</summary>
         private static readonly List<Toppled> Watch = new List<Toppled>();
 
@@ -124,6 +127,7 @@ namespace DMCS
             Thrown.Clear();
             Logged.Clear();
             Open.Clear();
+            StandingAt.Clear();
             Watch.Clear();
             foreach (var enemy in Down.Keys)
             {
@@ -138,11 +142,7 @@ namespace DMCS
         /// </summary>
         internal static OverswingDecision JudgeBlade(CollisionInstance hit, Item mine, Creature enemy, out Move move)
         {
-            var handler = hit.sourceColliderGroup?.collisionHandler?.item == mine
-                ? hit.sourceColliderGroup.collisionHandler
-                : hit.targetColliderGroup?.collisionHandler;
-            var velocity = handler != null ? handler.CalculateLastPointVelocity(hit.contactPoint) : hit.impactVelocity;
-            move = new Move(enemy, OverswingWay.Blade, velocity);
+            move = new Move(enemy, OverswingWay.Blade, HitInfo.OwnVelocity(hit, mine));
             return Decide(move, SwingEndDisarm.InSwingEnd(enemy), BladeSpeed);
         }
 
@@ -202,6 +202,10 @@ namespace DMCS
                 }
                 foreach (var enemy in Open)
                 {
+                    if (enemy.state != Creature.State.Destabilized)
+                    {
+                        StandingAt[enemy.GetInstanceID()] = Time.time;
+                    }
                     if (!JudgeHand(player.handRight, enemy))
                     {
                         JudgeHand(player.handLeft, enemy);
@@ -241,10 +245,13 @@ namespace DMCS
                 Throw(move, how);
                 return true;
             }
-            if (move.Speed >= PushSpeed)
+            // A touch too slow is logged too (once a second at most): harness 2026-12-06, a push in step3i left no line at all
+            // while the dummy fell, and the log could not tell a slow touch from none.
+            if (decision == OverswingDecision.AlreadyDown && move.Speed >= PushSpeed)
             {
-                LogRefusal(move, decision, PushSpeed, how);
+                LogTooLate(move, how);
             }
+            LogRefusal(move, decision, PushSpeed, how);
             return false;
         }
 
@@ -456,6 +463,22 @@ namespace DMCS
             }
             Logged.Mark(id, Time.unscaledTime, Pause);
             Dmcs.Log.Debug(Channel, "no overswing on " + move.Enemy.name + " (" + how + "): " + decision + " (" + move.Facts(minSpeed) + ")");
+        }
+
+        /// <summary>
+        /// A push or pull that reached an enemy already falling, standing a moment before: the game's own reaction to the
+        /// hand's contact came first (it is otherwise a quiet refusal).
+        /// </summary>
+        private static void LogTooLate(Move move, string how)
+        {
+            var id = move.Enemy.GetInstanceID();
+            if (!StandingAt.TryGetValue(id, out var standing) || Time.time - standing > 0.5f || Logged.IsCoolingDown(id, Time.unscaledTime))
+            {
+                return;
+            }
+            Logged.Mark(id, Time.unscaledTime, Pause);
+            Dmcs.Log.Debug(Channel, "no overswing on " + move.Enemy.name + " (" + how + "): it was already falling, standing "
+                + F(Time.time - standing, "0.000") + " s before (" + move.Facts(PushSpeed) + ")");
         }
 
         private static string F(float value, string format) => value.ToString(format, CultureInfo.InvariantCulture);

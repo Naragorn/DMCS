@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using DMCS.Core;
 using ThunderRoad;
+using UnityEngine;
 
 namespace DMCS
 {
@@ -149,6 +150,20 @@ namespace DMCS
         }
 
         /// <summary>Inside a Charge Stagger or counter parry window, staggered by the game itself (Brain.currentStagger), or lying down.</summary>
+        /// <summary>
+        /// The velocity of <paramref name="item"/>'s own body at the contact point just before the impact
+        /// (CollisionHandler.CalculateLastPointVelocity); falls back to the impact's relative velocity when the item is not
+        /// one of the two sides. <c>impactVelocity</c> is the difference of both bodies' velocities, so the other side's
+        /// motion counts in it (read in the game code).
+        /// </summary>
+        public static Vector3 OwnVelocity(CollisionInstance hit, Item item)
+        {
+            var source = hit?.sourceColliderGroup?.collisionHandler;
+            var target = hit?.targetColliderGroup?.collisionHandler;
+            var handler = source != null && source.item == item ? source : target != null && target.item == item ? target : null;
+            return handler != null ? handler.CalculateLastPointVelocity(hit.contactPoint) : hit?.impactVelocity ?? Vector3.zero;
+        }
+
         public static bool IsStaggered(Creature creature)
         {
             return ChargeStagger.IsStaggered(creature)

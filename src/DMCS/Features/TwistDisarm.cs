@@ -220,6 +220,10 @@ namespace DMCS
         private static bool HandleSwingEnd(CollisionInstance hit)
         {
             var p = new Parties(hit);
+            // The player's blade's own speed, not the impact's: at a swing's end the enemy's blade may still move, and
+            // impactVelocity counts it (harness 2026-12-06, step5e: an NPC's blade ran into the player's still sword,
+            // "hit 18.39 m/s" with the hand at 0.00 m/s, and that disarmed it).
+            var mine = p.PlayerHand != null ? HitInfo.OwnVelocity(hit, p.Mine).magnitude : 0f;
             var decision = SwingEndRule.Decide(new SwingEndContact(
                 DisarmStrike.Toggle.Enabled && DisarmStrike.SwingEndEnabled,
                 p.PlayerHand != null,
@@ -229,7 +233,7 @@ namespace DMCS
                 ClashOfMight.IsLocked,
                 p.Enemy != null && Cooldown.IsCoolingDown(p.Id, p.Now),
                 SwingEndDisarm.InSwingEnd(p.Enemy),
-                p.Speed,
+                mine,
                 DisarmStrike.SwingEndMinSpeed));
             var over = OverswingDecision.Disabled;
             var move = default(Overswing.Move);
@@ -239,7 +243,8 @@ namespace DMCS
             }
             var roll = (float)Dice.NextDouble();
             var outcome = OverswingRule.Blade(decision == SwingEndDecision.Disarm, over == OverswingDecision.Overswing, roll, Overswing.Chance / 100f);
-            var facts = "hit " + F(p.Speed, "0.00") + " m/s (min " + F(DisarmStrike.SwingEndMinSpeed, "0.0") + ")";
+            var facts = "your blade " + F(mine, "0.00") + " m/s (min " + F(DisarmStrike.SwingEndMinSpeed, "0.0") + "), impact "
+                + F(p.Speed, "0.00") + " m/s";
             var what = p.Enemy?.name + "'s " + p.Theirs?.data?.id;
             var both = decision == SwingEndDecision.Disarm && over == OverswingDecision.Overswing;
             var rolled = both ? ", rolled " + F(roll * 100f, "0") + " (overswing below " + F(Overswing.Chance, "0") + ")" : string.Empty;
@@ -256,7 +261,7 @@ namespace DMCS
             }
             if (outcome == BladeOutcome.None)
             {
-                if (!SwingEndRule.IsQuiet(decision, p.Speed, DisarmStrike.SwingEndMinSpeed))
+                if (!SwingEndRule.IsQuiet(decision, mine, DisarmStrike.SwingEndMinSpeed))
                 {
                     Dmcs.Log.Debug(Channel, "blade on " + what + ": no swing end disarm, " + decision + " (" + facts + ")");
                 }
