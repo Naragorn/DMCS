@@ -12,6 +12,8 @@ set-option DMCS "Adrenaline Per Hit" 50
 set-option DMCS "Adrenaline Window" 20
 set-option DMCS "Critical Min Swing Speed" 6
 set-option DMCS "Kneel And Execution" false
+# Decay off (on by default since 2026-12-01): with it two hits no longer fill the meter.
+set-option DMCS "Adrenaline Decay" false
 player-invincible true
 
 spawn-npc HumanMale distance=2.5 angle=0 brain=HumanDummy

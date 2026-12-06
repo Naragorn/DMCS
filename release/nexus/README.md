@@ -23,27 +23,30 @@ Nexus rules that matter here (help.nexusmods.com, File Submission Guidelines, re
 - File: `dist/DMCS-<version>.zip` from `tools/package.sh` (unpacks to `DMCS/` for the Mods folder).
 - Permissions, donation settings, tags: Nadi.
 
-## Pictures: shot list
+## Pictures
 
-Harness films at 1920x1080 (the film scenarios in `harness/films/` with `width=1920 height=1080`), one still or GIF per
-feature, picked from the films:
+`images/`: nine stills at 1920x1080 and the banner at 1400x400, taken 2026-12-06 from harness films on game 1.4.1
+(runs `artifacts/harness/20261206-162249` and `-163031`, the film scenarios at width=1920 height=1080 fps=30).
+Order = upload order; `02-fire` is the thumbnail candidate, the banner is cut from it.
 
-1. Fatality: limb off in slow motion (`adrenaline-film`, critical) - thumbnail candidate.
-2. Charge Stagger: the sprint hit (`charge-film`).
-3. Disarm: the sword flying out of a staggered hand (`disarm-film`).
-4. Adrenaline signals: red streaks and wrist ring, first-person view (`step10-a-no-flicker` films or a new one).
-5. Lightning jumping between enemies (`magic-outcomes-film`).
-6. Power parry (`parry-outcomes-film`).
-7. Clash of Might: the flash star before a big swing. The bind itself has no film yet: `clash-film` still films the
-   old push rounds (2026-11-24) and needs a rewrite first.
-8. Finisher stab on a downed enemy (`finisher-outcomes-film`).
-9. Overswing: an enemy stumbling over its own swing (`step3i-overswing` films it; new since 2026-12-05).
-10. Giving up: the three surrender poses (`step4c-b-surrender-poses`).
-Banner: a wide crop of 1 or 3 with the title.
+| File | Shows | Film |
+|---|---|---|
+| 01-fatality | an enemy thrown by the adrenaline critical | adrenaline-2-critical-npc |
+| 02-fire | fire critical, the enemy burns up | magic-2-fire-full-npc |
+| 03-charge | an enemy falling from a charge hit | charge-2-sprint-npc |
+| 04-disarm | the sword knocked out of a staggered hand | disarm-2-staggered-npc |
+| 05-power-parry | power parry | parry-3-power-side |
+| 06-overswing | an enemy stumbling over its own swing | push-side (step3i-overswing) |
+| 07-giving-up | an enemy kneeling, looking up | step4c-b-looking-up-npc |
+| 08-finisher | finisher on a downed enemy | finisher-2-downed-side |
+| 09-lightning | lightning critical | magic-3-lightning-full-npc |
+
+Limits: third-person harness pictures, not the VR view; the player's body is a bald stand-in. No picture of Clash of
+Might yet: `harness/films/clash-film.txt` still films the old push rounds and needs a rewrite for the bind.
 
 ## Before upload
 
 - Version number and manifest (`src/DMCS/manifest.json`, README beta note, `docs/BETA-TESTING.md` "New in").
-- Full harness suite on the current game. Windows' Player.log shows 1.4.1 since 2026-12-05, the Windows suite of
-  2026-12-06 noted 1.4.0: which one the harness ran is to be checked.
+- Full harness suite on 1.4.1 (Linux harness runs 1.4.1 since 2026-12-06, read in Player.log; the Windows suite of
+  2026-12-06 noted 1.4.0). Then say "tested on 1.4.1" in README and description.
 - `tools/package.sh`, then the zip into a clean Mods folder once.
