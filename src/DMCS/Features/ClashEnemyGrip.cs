@@ -511,6 +511,78 @@ namespace DMCS
                 PoseFingers(Eased);
                 MainDrift = _pin != null && _mainBone != null ? Vector3.Distance(_mainBone.position, _pin.position) : -1f;
                 ChestTurn = _chest != null && _fik != null ? Quaternion.Angle(_chestBefore, _chest.rotation) : -1f;
+                if (Dmcs.Log.DebugEnabled)
+                {
+                    // Debug Logging only: they allocate and read the skeleton every IK pass.
+                    ShoulderAngle = ShouldersFromRoot();
+                    SampleJumps();
+                }
+            }
+
+            // Diagnostic of the chest jump (2026-12-07): how far the off arm's shoulder and elbow and each spine bone moved or
+            // turned since the last IK pass, in the body's own space, to see which part of the solver jumps first.
+            private Vector3 _lastShoulder;
+            private Vector3 _lastElbow;
+            private Quaternion[] _lastSpine;
+            private bool _hasLastJump;
+
+            public string Jumps { get; private set; } = "-";
+
+            private void SampleJumps()
+            {
+                var refs = _fik != null && _fik.fullBodyBipedIk != null ? _fik.fullBodyBipedIk.references : null;
+                if (refs == null || Npc == null || refs.spine == null)
+                {
+                    return;
+                }
+                var body = Npc.transform;
+                var shoulderBone = Off.side == Side.Left ? refs.leftUpperArm : refs.rightUpperArm;
+                var elbowBone = Off.side == Side.Left ? refs.leftForearm : refs.rightForearm;
+                if (shoulderBone == null || elbowBone == null)
+                {
+                    return;
+                }
+                var shoulder = body.InverseTransformPoint(shoulderBone.position);
+                var elbow = body.InverseTransformPoint(elbowBone.position);
+                var spine = new Quaternion[refs.spine.Length];
+                for (var i = 0; i < spine.Length; i++)
+                {
+                    spine[i] = refs.spine[i] != null ? Quaternion.Inverse(body.rotation) * refs.spine[i].rotation : Quaternion.identity;
+                }
+                if (_hasLastJump && _lastSpine != null && _lastSpine.Length == spine.Length)
+                {
+                    var ci = CultureInfo.InvariantCulture;
+                    var turns = new string[spine.Length];
+                    for (var i = 0; i < spine.Length; i++)
+                    {
+                        turns[i] = Quaternion.Angle(_lastSpine[i], spine[i]).ToString("0.0", ci);
+                    }
+                    Jumps = "shoulder " + (shoulder - _lastShoulder).magnitude.ToString("0.000", ci) + " m, elbow " + (elbow - _lastElbow).magnitude.ToString("0.000", ci)
+                        + " m, spine " + string.Join("/", turns) + "°";
+                }
+                _lastShoulder = shoulder;
+                _lastElbow = elbow;
+                _lastSpine = spine;
+                _hasLastJump = true;
+            }
+
+            /// <summary>
+            /// After the IK: the angle (degrees) between the full-body solver's spine root and each upper arm. FinalIK turns the
+            /// last spine bone by LookRotation(left upper arm − root, right upper arm − root) (IKMappingSpine.SetPlane,
+            /// IKMapping.BoneMapSpine.GetTargetRotation); near 0° that rotation is undefined and flips. Diagnostic for the chest
+            /// jump of 2026-12-07; −1 without the full-body solver.
+            /// </summary>
+            public float ShoulderAngle { get; private set; } = -1f;
+
+            private float ShouldersFromRoot()
+            {
+                var refs = _fik != null && _fik.fullBodyBipedIk != null ? _fik.fullBodyBipedIk.references : null;
+                var root = _fik != null && _fik.fullBodyBipedIk != null ? _fik.fullBodyBipedIk.solver.rootNode : null;
+                if (refs == null || root == null || refs.leftUpperArm == null || refs.rightUpperArm == null)
+                {
+                    return -1f;
+                }
+                return Vector3.Angle(refs.leftUpperArm.position - root.position, refs.rightUpperArm.position - root.position);
             }
 
             /// <summary>
@@ -586,7 +658,7 @@ namespace DMCS
                 var ci = CultureInfo.InvariantCulture;
                 Dmcs.Log.Debug("Clash", "grip frame | " + Npc.name + " | f=" + Time.frameCount + " t=" + Time.time.ToString("0.000", ci)
                     + " eased " + F(Eased) + ", hand " + F(Gap()) + " m from the handle, fingers closed " + (counted > 0 ? closed / counted : -1f).ToString("0.0", ci)
-                    + "°, chest moved " + chestStep.ToString("0.0", ci) + "° (IK turn " + ChestTurn.ToString("0.0", ci) + "°), main hand " + F(MainDrift) + " m off its swing");
+                    + "°, chest moved " + chestStep.ToString("0.0", ci) + "° (IK turn " + ChestTurn.ToString("0.0", ci) + "°), main hand " + F(MainDrift) + " m off its swing, shoulders " + ShoulderAngle.ToString("0.0", ci) + "° apart from the spine root, last IK step: " + Jumps);
             }
 
             /// <summary>The off hand's IK still follows this anchor.</summary>

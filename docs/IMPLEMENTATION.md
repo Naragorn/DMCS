@@ -2047,3 +2047,22 @@ hand stays 20-29 cm short of the pommel. Nadi chose "1 jetzt und dann 3": the gr
 *Clash Enemy Two Hands* so the saved "on" does not carry over); switched on it is the full-body grip as before. Next:
 find why the full-body solution flips (FinalIK in RootMotion.dll) and fix that. step5b, 5c, 5e PASS with the limb probe
 (runs `20261207-173158`, `-173233`, `-173309`, `-173352`); 5a-5d PASS on 9218212 (`20261207-170538`).
+
+### Why the full-body grip jumps (research, same evening)
+
+FinalIK's FullBodyBipedIK (RootMotion.dll, decompiled with ilspycmd) turns the last spine bone by
+`LookRotation(left upper arm − spine root, right upper arm − spine root)` (IKMappingSpine.SetPlane, IKMapping
+GetTargetRotation). Measured in step5e (new Debug line `shoulders x° apart from the spine root`): 52-61°, never near 0°,
+so that LookRotation is not what flips. The per-frame IK turn of the chest (`IK turn`) in four more harness runs
+(`20261207-180811` to `-180955`, about 400 fps headless) alternates between two answers on consecutive frames, e.g.
+27.9° -> 7.1° -> 30.9°, 8.7° -> 0.0° -> 11.5°, 18.3° -> 0.3° -> 22.3°, with the off elbow 0.27-0.29 m and the off
+shoulder 0.14-0.21 m apart between them (`last IK step: shoulder, elbow, spine` in the same line); one run showed none.
+In the headset (90 fps) the IK did almost nothing until about 70 % of the reach (hand 1.0 -> 0.88 m from the handle, IK
+turn under 2°) and then took the other answer in one frame (2.0° -> 36.0°) and kept it. Derived: the solver has two
+solutions for this reach (the body pulled round or not) and nothing ties one frame to the last; which one it picks
+flips with small changes. Knobs of the solver (above) change where it flips, not that it does.
+
+Next (proposed, not built): drive the body's turn ourselves, smoothly and rate-limited (a yaw of spine and chest towards
+the handle, as far as the off shoulder needs to come within arm's reach), and let the game's limb IK place both arms
+(the main hand pinned where the swing has it, the off hand on the pommel). Continuous by construction; the harness can
+check the chest's per-frame turn against the limit. The diagnostics run with Debug Logging only.
