@@ -34,6 +34,9 @@ namespace DMCS
         private static bool _noKneelLogged;
 
         private static readonly Dictionary<int, Creature> HitCreatures = new Dictionary<int, Creature>();
+
+        /// <summary>A hit gives points once per strike and enemy (real time), never for a dead one (HitGain).</summary>
+        private static readonly StrikeChain HitStrikes = new StrikeChain();
         private static bool _hooked;
         private static float _meterMax = AdrenalineSettings.MeterMax.Default;
 
@@ -108,7 +111,7 @@ namespace DMCS
 
         [ModOption(
             name = AdrenalineSettings.GainHitName,
-            tooltip = "Points for each hit you land on an enemy (weapon, fist, kick, thrown, spell).",
+            tooltip = "Points for each blow you land on a living enemy (weapon, fist, kick, thrown, spell). One swing counts once.",
             valueSourceName = nameof(GainValues),
             category = DmcsCategories.Advanced,
             categoryOrder = DmcsCategories.AdvancedOrder,
@@ -327,6 +330,7 @@ namespace DMCS
             PendingCritical.Clear();
             Kneel.WindowClosed();
             HitCreatures.Clear();
+            HitStrikes.Clear();
             AdrenalineCritical.StopAll();
             AdrenalineSignals.StopAll();
             AdrenalineGauge.StopAll();
@@ -473,6 +477,10 @@ namespace DMCS
                     Kneel.PlayerHit(id, Time.unscaledTime, light);
                 }
                 var gain = AdrenalineSources.FromHit(true, source, target.isPlayer, hit.damageStruct.damage);
+                if (gain == AdrenalineSource.Hit && !HitCounts(target))
+                {
+                    return;
+                }
                 if (gain == AdrenalineSource.DamageTaken && DamageTakenLowers)
                 {
                     Lose(target.name);
@@ -579,6 +587,24 @@ namespace DMCS
             {
                 Dmcs.Log.Info("Adrenaline error: " + ex);
             }
+        }
+
+        /// <summary>The player's hit on an NPC: points for its strike's first contact on a living enemy only.</summary>
+        private static bool HitCounts(Creature target)
+        {
+            var id = target.GetInstanceID();
+            var now = Time.unscaledTime;
+            var judged = AdrenalineSources.JudgeHit(target.isKilled, HitStrikes.Continues(id, now));
+            if (!target.isKilled)
+            {
+                HitStrikes.Mark(id, now);
+            }
+            if (judged == HitGain.Counts)
+            {
+                return true;
+            }
+            Dmcs.Log.Debug(Channel, "no points for the hit on " + target.name + ": " + (judged == HitGain.TargetDead ? "it is dead" : "same strike"));
+            return false;
         }
 
         private static void OnChargeStagger(Creature target) => Add(AdrenalineSource.ChargeStagger, target != null ? target.name : "?");

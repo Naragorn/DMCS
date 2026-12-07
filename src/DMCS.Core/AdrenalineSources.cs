@@ -13,6 +13,18 @@ namespace DMCS.Core
         ClashWin,
     }
 
+    /// <summary>Whether a player hit on an NPC gives meter points.</summary>
+    public enum HitGain
+    {
+        Counts,
+
+        /// <summary>The enemy was dead already (the killing blow raises no hit end; later blows on the body did, 2026-12-07).</summary>
+        TargetDead,
+
+        /// <summary>A later contact of a strike that already counted (<see cref="StrikeChain"/>).</summary>
+        SameStrike,
+    }
+
     /// <summary>Which game events count for the meter (plain values, read from the game by the caller).</summary>
     public static class AdrenalineSources
     {
@@ -32,6 +44,13 @@ namespace DMCS.Core
             }
             return source != HitSource.NotPlayer ? AdrenalineSource.Hit : (AdrenalineSource?)null;
         }
+
+        /// <summary>
+        /// A Hit gives points once per strike and enemy, and never for a dead one (Nadi 2026-12-07; that day's headset log:
+        /// 971 hit gains, of them at least 155 on enemies already dead and most others later contacts of one swing).
+        /// </summary>
+        public static HitGain JudgeHit(bool targetKilled, bool sameStrike) =>
+            targetKilled ? HitGain.TargetDead : sameStrike ? HitGain.SameStrike : HitGain.Counts;
 
         /// <summary>EventManager.onCreatureAttackParry: an NPC attack stopped by the player's weapon or shield.</summary>
         public static AdrenalineSource? FromParry(bool parriedIsPlayer, bool parryingIsPlayer)

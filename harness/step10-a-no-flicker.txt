@@ -100,7 +100,8 @@ set-option DMCS "Double Fatality" false
 
 # 5b. Points right after the critical (headset 2026-12-07: the critical's later contacts on the dead enemy gave points
 #     0.01-0.05 s after it, and the full weapon glow fell from about 0.5 to 0 in one frame, 33 times): the full ring and
-#     glow fade out as they were, then the new meter fades in
+#     glow fade out as they were, then the new meter fades in. A dead enemy gives no points since that day, so the
+#     points come from a second enemy hit within the fade (0.6 s; a spawn takes about 0.26 s).
 spawn-npc HumanMale distance=2.5 angle=0 brain=HumanDummy
 hit-npc Torso velocity=2
 wait 0.3
@@ -115,7 +116,8 @@ mark
 record-start step10a-critical-gain fps=60 views=hand,first
 hit-npc Torso velocity=6
 expect-log CRITICAL on HumanMale
-hit-npc Torso velocity=2 dead=true
+spawn-npc HumanMale distance=2.5 angle=30 brain=HumanDummy
+hit-npc Torso velocity=2
 expect-log Hit (HumanMale
 wait 2
 record-stop

@@ -18,6 +18,7 @@ set-option DMCS "Execution Window" 10
 spawn-npc HumanMale distance=2.5 angle=60 brain=HumanDummy
 mark
 hit-npc Torso velocity=8
+wait 0.3
 hit-npc Torso velocity=8
 expect-log meter full: window open for 20 s
 expect-log kneels (NoHit): execute within 10 s
@@ -36,6 +37,7 @@ expect-log signals off
 # 2. A slash that sank into the torso is a cut, not a chest stab
 spawn-npc HumanMale distance=2.5 angle=0 brain=HumanDummy
 hit-npc Torso velocity=2
+wait 0.3
 hit-npc Torso velocity=2
 expect-log meter full: window open for 20 s
 wait 0.5
@@ -50,6 +52,7 @@ expect-log slow-motion over: time back to normal
 # 3. A Pierce into the torso still is the chest stab
 spawn-npc HumanMale distance=2.5 angle=30 brain=HumanDummy
 hit-npc Torso velocity=2
+wait 0.3
 hit-npc Torso velocity=2
 expect-log meter full: window open for 20 s
 wait 0.5

@@ -60,6 +60,7 @@ wait 2
 spawn-npc HumanMale distance=2.2 angle=25 brain=HumanDummy
 spawn-npc HumanMale distance=2 angle=0 brain=HumanDummy
 hit-npc Torso velocity=2
+wait 0.3
 hit-npc Torso velocity=2
 expect-log meter full: window open for 30 s
 wait 0.3
@@ -77,6 +78,7 @@ wait 4
 spawn-npc HumanMale distance=2.2 angle=-25 brain=HumanDummy
 spawn-npc HumanMale distance=2 angle=0 brain=HumanDummy
 hit-npc Torso velocity=2
+wait 0.3
 hit-npc Torso velocity=2
 expect-log meter full: window open for 30 s
 wait 0.3
@@ -92,6 +94,7 @@ wait 4
 spawn-npc HumanMale distance=2.2 angle=25 brain=HumanDummy
 spawn-npc HumanMale distance=1.5 angle=0 brain=HumanDummy
 hit-npc Torso velocity=2
+wait 0.3
 hit-npc Torso velocity=2
 expect-log meter full: window open for 30 s
 wait 0.3
@@ -106,6 +109,7 @@ wait 4
 # its impact kills it. The throw is BasHarness npc-tk-throw (flings the NPC, raises the game's own release event).
 spawn-npc HumanMale distance=2 angle=0 brain=HumanDummy
 hit-npc Torso velocity=2
+wait 0.3
 mark
 hit-npc Torso velocity=2
 expect-log meter full: window open for 30 s
@@ -123,6 +127,7 @@ wait 3
 set-option DMCS "Magic Fire" false
 spawn-npc HumanMale distance=2 angle=0 brain=HumanDummy
 hit-npc Torso velocity=2
+wait 0.3
 hit-npc Torso velocity=2
 expect-log meter full: window open for 30 s
 wait 0.3

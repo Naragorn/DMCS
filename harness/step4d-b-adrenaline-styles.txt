@@ -32,6 +32,7 @@ expect-option DMCS "Adrenaline Vignette Streak Length" 0.35
 expect-option DMCS "Adrenaline Vignette Hue" 12
 expect-log signal: vignette DMCS 1: 25 frames built
 hit-npc Torso velocity=1
+wait 0.3
 hit-npc Torso velocity=1
 expect-log signal: ready sound DMCS 1 (2.30 s)
 wait 0.8
@@ -45,6 +46,7 @@ set-option DMCS "Adrenaline Vignette Style" "DMCS 2"
 expect-option DMCS "Adrenaline Vignette Streaks" 40
 expect-log signal: vignette DMCS 2: 25 frames built
 hit-npc Torso velocity=1
+wait 0.3
 hit-npc Torso velocity=1
 expect-log signal: ready sound DMCS 2 (2.30 s)
 wait 0.8
@@ -58,6 +60,7 @@ set-option DMCS "Adrenaline Vignette Style" "DMCS 3"
 expect-option DMCS "Adrenaline Vignette Streaks" 70
 expect-log signal: vignette DMCS 3: 25 frames built
 hit-npc Torso velocity=1
+wait 0.3
 hit-npc Torso velocity=1
 expect-log signal: ready sound DMCS 3 (2.30 s)
 wait 0.8
@@ -72,6 +75,7 @@ expect-option DMCS "Adrenaline Vignette Streak Length" 0.5
 expect-option DMCS "Adrenaline Vignette Hue" 10
 expect-log signal: vignette DMCS 4: 25 frames built
 hit-npc Torso velocity=1
+wait 0.3
 hit-npc Torso velocity=1
 expect-log signal: ready sound DMCS 3 (2.30 s)
 wait 0.8
@@ -88,6 +92,7 @@ expect-log Dark Messiah found:
 expect-log ready sound 2.29 s, heartbeat 2.39 s, vignette 25 frames
 expect-log signal: vignette Dark Messiah: 25 frames loaded
 hit-npc Torso velocity=1
+wait 0.3
 hit-npc Torso velocity=1
 expect-log signal: ready sound Dark Messiah (2.29 s)
 expect-log signal: heartbeat Dark Messiah

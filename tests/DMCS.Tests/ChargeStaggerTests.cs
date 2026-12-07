@@ -83,9 +83,30 @@ public class ChargeStaggerRuleTests
         float impactSpeed = 5f,
         float minImpactSpeed = 1f,
         float roll = 0f,
-        float chance = 1f) =>
+        float chance = 1f,
+        bool sameStrike = false) =>
         new ChargeHit(enabled, finalPhase, source, rangedCounts, targetIsPlayer, targetKilled, alreadyStaggered, secondKnocksDown,
-            peakSpeed, threshold, impactSpeed, minImpactSpeed, roll, chance);
+            peakSpeed, threshold, impactSpeed, minImpactSpeed, roll, chance, sameStrike);
+
+    [Fact]
+    public void A_later_contact_of_the_strike_that_staggered_it_is_no_second_charge_hit()
+    {
+        // Headset 2026-12-07: one charge knocked the same enemy down again on each contact, 1 to 40 ms apart.
+        Assert.Equal(ChargeDecision.SameStrike, ChargeStaggerRule.Decide(Hit(alreadyStaggered: true, sameStrike: true)));
+    }
+
+    [Fact]
+    public void The_same_strike_is_judged_before_its_speed()
+    {
+        // A slow contact of that strike still belongs to it (the caller marks it, so the strike does not end early).
+        Assert.Equal(ChargeDecision.SameStrike, ChargeStaggerRule.Decide(Hit(sameStrike: true, peakSpeed: 1f, roll: 0.9f, chance: 0.5f)));
+    }
+
+    [Fact]
+    public void A_dead_enemy_stays_quiet_even_in_the_same_strike()
+    {
+        Assert.Equal(ChargeDecision.TargetDead, ChargeStaggerRule.Decide(Hit(targetKilled: true, sameStrike: true)));
+    }
 
     [Theory]
     [InlineData(HitSource.HeldWeapon)]
@@ -181,6 +202,7 @@ public class ChargeStaggerRuleTests
     [InlineData(ChargeDecision.ChanceFailed, false)]
     [InlineData(ChargeDecision.AlreadyStaggered, false)]
     [InlineData(ChargeDecision.RangedNotCounted, false)]
+    [InlineData(ChargeDecision.SameStrike, false)]
     [InlineData(ChargeDecision.Disabled, true)]
     [InlineData(ChargeDecision.NotFinalPhase, true)]
     [InlineData(ChargeDecision.NotByPlayer, true)]

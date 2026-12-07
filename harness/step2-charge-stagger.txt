@@ -81,12 +81,19 @@ expect-npc stagger Full within=0
 expect-log [DMCS][Charge Stagger] staggered
 expect-log (RightArm): Full, 2.50 s
 
-# 4. A second charge hit while it is staggered throws it to the ground, held down for the duration
+# 4. A second charge hit while it is staggered throws it to the ground, held down for the duration. It is a second
+#    strike: contacts under 0.25 s apart are one (2026-12-07). The player stops first, so the extra wait adds no run
+#    (the sprint before still counts inside the 0.5 s speed window; with the run on, the player ran into the arena's
+#    wall by section 8b). The next contact 0.12 s later is that strike's: no second knock-down, no meter points (headset
+#    2026-12-07: one charge knocked an enemy down on each contact, +15 meter points each).
+stop-run
+wait 0.25
 mark
 hit-npc Torso
-stop-run
+hit-npc Torso
 expect-npc state Destabilized within=0.5
 expect-log [DMCS][Charge Stagger] knocked down
+expect-log SameStrike (
 expect-npc state Alive within=10
 
 # 5. Speed window: the hit lands after stopping, below the threshold, but the sprint
@@ -192,6 +199,8 @@ set-option DMCS "Charge Second Hit Knocks Down" false
 mark
 hit-npc Torso
 expect-npc stagger Full within=0
+stop-run
+wait 0.25
 hit-npc Torso
 expect-log AlreadyStaggered
 expect-npc state Alive within=0

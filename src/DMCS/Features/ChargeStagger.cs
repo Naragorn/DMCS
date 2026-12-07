@@ -25,6 +25,9 @@ namespace DMCS
         private static readonly SpeedHistory Speeds = new SpeedHistory(ChargeStaggerSettings.HistoryRetention);
         private static readonly StaggerWindows<int> Windows = new StaggerWindows<int>();
         private static readonly Dictionary<int, Creature> HeldDown = new Dictionary<int, Creature>();
+
+        /// <summary>Strikes that staggered an enemy, so their later contacts do not knock it down again (real time).</summary>
+        private static readonly StrikeChain Strikes = new StrikeChain();
         private static bool _hooked;
 
         /// <summary>Raised for each charge stagger (Adrenaline gains from it).</summary>
@@ -305,6 +308,7 @@ namespace DMCS
                 Release(id);
             }
             Speeds.Clear();
+            Strikes.Clear();
         }
 
         /// <summary>Every frame: sample the player's speed, end expired windows.</summary>
@@ -360,6 +364,7 @@ namespace DMCS
             var peak = Speeds.Peak(now, SpeedWindow);
             var impact = hit.impactVelocity.magnitude;
             var source = HitInfo.SourceOf(hit);
+            var realNow = Time.unscaledTime;
             var decision = ChargeStaggerRule.Decide(new ChargeHit(
                 Toggle.Enabled,
                 eventTime == EventTime.OnEnd,
@@ -374,7 +379,8 @@ namespace DMCS
                 impact,
                 MinSwingSpeed,
                 (float)Dice.NextDouble(),
-                Chance / 100f));
+                Chance / 100f,
+                Strikes.Continues(id, realNow)));
             if (ChargeStaggerRule.IsQuiet(decision))
             {
                 return;
@@ -383,6 +389,10 @@ namespace DMCS
                 + " m/s (min " + SpeedThreshold.ToString("0.00", CultureInfo.InvariantCulture)
                 + "), swing " + impact.ToString("0.00", CultureInfo.InvariantCulture)
                 + " m/s (min " + MinSwingSpeed.ToString("0.00", CultureInfo.InvariantCulture) + ")";
+            if (decision == ChargeDecision.SameStrike || decision == ChargeDecision.Stagger || decision == ChargeDecision.KnockDown)
+            {
+                Strikes.Mark(id, realNow);
+            }
             if (decision != ChargeDecision.Stagger && decision != ChargeDecision.KnockDown)
             {
                 Dmcs.Log.Debug(Channel, "no stagger on " + target.name + ": " + decision + " (" + facts + ")");
@@ -413,6 +423,7 @@ namespace DMCS
             // Creatures are pooled: a despawned one must not come back still marked or held down.
             var id = creature.GetInstanceID();
             Windows.Remove(id);
+            Strikes.Forget(id);
             Release(id);
         }
 

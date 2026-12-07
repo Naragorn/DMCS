@@ -33,6 +33,9 @@ namespace DMCS.Core
         SwingTooWeak,
         ChanceFailed,
         AlreadyStaggered,
+
+        /// <summary>A later contact of the strike that staggered or knocked it down (<see cref="StrikeChain"/>).</summary>
+        SameStrike,
     }
 
     /// <summary>The facts and settings that decide one hit (plain values, read from the game by the caller).</summary>
@@ -41,8 +44,9 @@ namespace DMCS.Core
         public ChargeHit(
             bool enabled, bool finalPhase, HitSource source, bool rangedCounts, bool targetIsPlayer, bool targetKilled,
             bool alreadyStaggered, bool secondKnocksDown, float peakSpeed, float threshold, float impactSpeed,
-            float minImpactSpeed, float roll, float chance)
+            float minImpactSpeed, float roll, float chance, bool sameStrike = false)
         {
+            SameStrike = sameStrike;
             Enabled = enabled;
             FinalPhase = finalPhase;
             Source = source;
@@ -60,6 +64,9 @@ namespace DMCS.Core
         }
 
         public bool Enabled { get; }
+
+        /// <summary>A strike that staggered this enemy is still touching it (its last contact under 0.25 s ago).</summary>
+        public bool SameStrike { get; }
 
         /// <summary>The hit event's OnEnd: damage has been applied and the target survived it.</summary>
         public bool FinalPhase { get; }
@@ -118,6 +125,10 @@ namespace DMCS.Core
             if (hit.TargetKilled)
             {
                 return ChargeDecision.TargetDead;
+            }
+            if (hit.SameStrike)
+            {
+                return ChargeDecision.SameStrike;
             }
             if (IsRanged(hit.Source) && !hit.RangedCounts)
             {

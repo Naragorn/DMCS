@@ -24,4 +24,5 @@ Fixed
 - Only a slash cuts off a limb; blunt hits, stabs, punches and kicks kill and throw without a cut.
 - No more flicker: the ring, glows, red streaks, heartbeat, clash star and slow motion fade in and out without a jump.
 - A dead player's body no longer feeds adrenaline or Charge Stagger.
+- Adrenaline fills once per swing and enemy, and no longer from hitting a body. A charge knocks an enemy down once per swing (each touch of one swing knocked it down again and gave 15 points).
 - Telekinesis throws: slow motion no longer cuts the impact window short.

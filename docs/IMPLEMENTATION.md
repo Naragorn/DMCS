@@ -1183,7 +1183,7 @@ a real physical weapon hit (held-weapon attribution) and how the stagger *feels*
 
 | Date | Step | Result |
 |---|---|---|
-| 2026-12-07 | 10 | Headset log 2026-12-07 read (section "Headset log 2026-12-07"): the weapon glow snapped off after 33 criticals; `GaugeDisplay` now finishes a fade-out before a new look and eases the look. Unit tests 1472 **PASS**; harness `step10-a` section 5b written, not run. |
+| 2026-12-07 | 2, 4, 10 | Headset log 2026-12-07 (section "Headset log 2026-12-07"): the weapon glow snapped off after 33 criticals (`GaugeDisplay` finishes a fade-out before a new look); meter points once per strike and none from a body, a charge knocks down once per strike. Unit tests 1493 **PASS**. Harness: `step10-a` 5b red on 0620180, green after; 14 adrenaline and charge scenarios **PASS** (`20261207-142108`, `-143526`). |
 | 2026-12-06 | all | Full suite on Windows, game 1.4.0, DMCS cea3f12 (runs `20261206-083711` to `-090608`): 31 of 37 **PASS** at the first go (the probe `step3i-b` not run). Two DMCS bugs found and fixed (Swing End Disarm on a still sword, the swing's pull), four scenario or harness causes; details in "Harness suite on Windows, 2026-12-06". Reruns on the fixes (`-091007` to `-092007`): every scenario **PASS** except `step3i-overswing`, whose harness grab of the dummy's arm failed in 2 of 7 runs. Unit tests 1467 **PASS**. |
 | 2026-11-30 | 10 | No flicker: frame watch (Debug Logging) and ten fixes (section "No flicker"). Unit tests 1069 **PASS** (88 new). Harness before (51ce911, watch only): 22 glitches over `step10-a` (all six sections) and `step10-b`; after: `step10-a` + `step10-b` **PASS**, 0 glitches, Double Fatality slow-motion 1.21 s → 4.24 s. Films before/after. Regression `step4a`–`step4e`, `step4d-b`, `step5a`–`step5c`, `step8`, `step9` **11/11 PASS** (20261130-113305); the watch found three more heartbeat drops there (fixes 11, 12), then `step4d-b`, `step5c`, `step8`, `step10-a/b` **PASS** with 0 glitches. |
 | 2026-11-20 | 6 | Counter Parry and Power Parry. Unit tests 639 **PASS** (24 new), BasHarness 150 **PASS** (new `player-parry swing=`). Harness `step6-parry` **PASS** first time: measured hand 0.00 m/s → `TooSlow`; 1.50 → counter, NPC `LightAndMedium` stagger, keeps its sword; 5.01 with Power Parry off → counter only; Parry off → nothing; 5.01 → power parry, sword knocked away; Clash On: slow block at the star → lock + `TakenByClash`, 5.03 m/s at the star → `a power parry, not a clash`, no lock. A real NPC swing on the player's sword reached the handler as `TooSlow` (real event). Full suite, run one scenario per call (so OBNG could get gaps): 16/18 in that pass; step1-c failed only because separate calls give each scenario a fresh prefix (step1-b + step1-c together: **PASS**); step5b section 1b failed once: the block came before the strike's first frames, so no swing plane was known (`angle n/a`) and it locked instead of `WrongAngle`, a race in the scenario, not new code (the block now waits for the strike start; 2/2 **PASS**). Before (red): the same two parries filmed on c706503 change nothing, NPC keeps its sword, no DMCS line. Films with side, eye and hand views. |
@@ -1886,19 +1886,52 @@ Fix: a fade-out of the display runs to its end with the last look, also when the
 before the display's next update (ready -> not ready); then the new look fades in. While shown, the look follows the
 meter no faster than the display fades (up over 0.25 s, down over 0.6 s for the whole height). Unit tests: 7 red before
 (among them a frame-by-frame replay of critical, +5 two frames later and +40 at frame 60 against the watch's limits),
-1472 **PASS** after. Harness: `step10-a` section 5b (critical, then a hit on the dead enemy right after it) written,
-not run yet.
+1472 **PASS** after. Harness: `step10-a` section 5b: a critical, then a second enemy spawned and hit within the fade
+(a dead enemy gives no points since the change below).
 
-### Found, not changed (the user's decision)
+| Run | Code | 5b | Log |
+|---|---|---|---|
+| `DMCS-red/.../20261207-142019` | 0620180 (before the fix) | **FAIL** | critical 13:20:53.657, `+25 Hit (HumanMale4)` 0.41 s later, `glitch: weapon glow right snaps off (0.141 -> 0.016 in 0.011 s)` |
+| `20261207-142108` | this change | **PASS** | critical 13:21:39.998, `+25` 0.40 s later; the full display fades out to its end (`display off` 0.61 s after the critical), the new look fades in 9 ms later; no glitch line in any of the 14 scenarios |
 
-- **Meter points per contact, also on dead enemies.** `Creature.Damage` raises one hit per contact and a swing touches
-  several times (known since 2026-11-28; the critical got `CriticalArming`, the gains did not). The charge stagger
-  knocked the same enemy down again on each contact: 27 first knock-downs, 56 repeats within 3 s (most 1-40 ms apart),
-  each +15; one run-in filled the meter from 3 to 100. At least 155 of the 971 hit gains were on an enemy DMCS had
-  already logged as killed or finished (lower bound: other deaths are not logged by name; 306 fell in the same
-  millisecond as a Throat Balls `TargetDead` skip). Replay of the run's gains with "once per strike per enemy
-  (contacts under 0.25 s apart) and none on a dead enemy": 7240 -> 3110 points (43%); hits 4855 -> 1385, charge
-  staggers 1035 -> 375.
+Films of 5b, red and green (hand, first person, slowed): `step10a-critical-gain*` in both run folders.
+
+### Meter points once per strike, none from a body (user 2026-12-07: "adrenalin einmal pro schlag ja")
+
+Found: `Creature.Damage` raises one hit per contact and a swing touches several times (known since 2026-11-28; the
+critical got `CriticalArming`, the gains did not). The charge stagger knocked the same enemy down again on each
+contact: 27 first knock-downs, 56 repeats within 3 s (most 1-40 ms apart), each +15; one run-in filled the meter from
+3 to 100. At least 155 of the 971 hit gains were on an enemy DMCS had already logged as killed or finished (lower
+bound: other deaths are not logged by name; 306 fell in the same millisecond as a Throat Balls `TargetDead` skip). The
+meter filled 52 times in 40 minutes. Replay of the run's gains with the rule below: 7240 -> 3110 points (43%); hits
+4855 -> 1385, charge staggers 1035 -> 375. The gain values stay as they are (the user's choice).
+
+Built:
+- `StrikeChain` (Core): per enemy, a contact under 0.25 s (`Gap`) after the last marked one continues the strike; each
+  mark moves the chain on, so a grinding blade stays one strike. Real time (`Time.unscaledTime`): in Hyperfocus the
+  player keeps full speed while game time runs at a tenth. Old marks are pruned above 32 enemies.
+- Hit gains: `AdrenalineSources.JudgeHit` -> `Counts`, `SameStrike` or `TargetDead`; every contact on a living enemy
+  marks. Log: `no points for the hit on <name>: same strike` / `: it is dead`. The killing blow raised no hit end
+  before either (`Creature.Damage` returns after `Kill` without `OnEnd`), so it still gives nothing. Finishers,
+  executions and the critical are judged before the gain and are unchanged.
+- Charge Stagger: `ChargeDecision.SameStrike`, judged right after `TargetDead` (before speed and chance), so a slow
+  contact of that strike still belongs to it. The chain marks only contacts of a strike that staggered: a first contact
+  that was too slow does not stop a faster one of the same swing. Log: `no stagger on <name>: SameStrike (...)`.
+- Scenarios: hits meant as separate strikes were 0.12-0.15 s apart (one `hit-npc` step); 27 adjacent pairs in step4*
+  and step8 got `wait 0.3`, `step4a` section 3 one more after the disarm's hand hit. In `step2` the player now stops
+  before the extra 0.25 s of sections 4 and 7c (the sprint still counts inside the 0.5 s speed window): with the run
+  going on, the player drifted about 4 m and ran into the arena's wall in section 8b (speed 0.00 for 5 s). New:
+  `step4a` 1b (two contacts -> one gain, a third after 0.3 s -> another) and 6 (a dead enemy gives nothing), `step2`
+  section 4's second contact 0.12 s after the knock-down (`SameStrike`, no second knock-down).
+- Unit tests: 21 new (`StrikeChainTests`, `HitGainTests`, three Charge Stagger decisions); 1493 **PASS**.
+- Harness (Windows, game 1.4.x, beside OBVR's Oblivion runs, no timing measured): `20261207-142108` 12 of 14 **PASS**
+  (`step10-a`, `step10-b`, `step4b`, `step4c`, `step4c-b`, `step4c-c`, `step4d`, `step4d-b`, `step4e`, `step5c`,
+  `step8`, `step9`); `step4a` and `step2` failed on the scenario timing above and **PASS** after it (`20261207-143526`).
+  Logged: `no points for the hit on HumanMale0: same strike` (18 times over the runs), `no stagger on HumanMale0:
+  SameStrike (PlayerBody, run 6.02 m/s ...)`.
+
+### Found, not changed
+
 - **Game exception, not DMCS:** 532 `NullReferenceException` in `Damager.UpdatePenetration` -> `Utils.IsInside(BoxCollider)`:
   a penetration into a collider group holding a destroyed `BoxCollider` (657 in the 2026-12-05 log, none in any
   harness run, which loads DMCS alone). DMCS, Throat Balls and Achilles create no `BoxCollider` (their debug markers are

@@ -29,6 +29,7 @@ set-option DMCS "Critical Min Swing Speed" 6
 spawn-npc HumanMale distance=2.5 angle=60
 mark
 hit-npc Torso velocity=8
+wait 0.3
 hit-npc Torso velocity=8
 expect-log meter full: window open for 20 s
 expect-log kneels (NoHit): execute within 5 s (dynamic animation playing
@@ -46,9 +47,11 @@ expect-log slow-motion over: time back to normal
 set-option DMCS "Execution Window" 2
 spawn-npc HumanMale distance=2.5 angle=-60
 hit-npc Torso velocity=8
+wait 0.3
 hit-npc Torso velocity=8
 mark
 hit-npc LeftArm velocity=3
+wait 0.3
 hit-npc LeftArm velocity=3
 expect-log kneels (LightHits)
 expect-log was not executed and stands up
@@ -59,6 +62,7 @@ expect-no-log CRITICAL on
 set-option DMCS "Kneel Death Chance" 100
 spawn-npc HumanMale distance=2.5 angle=0 brain=HumanDummy
 hit-npc Torso velocity=8
+wait 0.3
 hit-npc Torso velocity=8
 mark
 expect-log kneels (NoHit)
@@ -70,6 +74,7 @@ set-option DMCS "Kneel Death Chance" 0
 set-option DMCS "Execution Window" 5
 spawn-npc HumanMale distance=2.5 angle=30 brain=HumanDummy
 hit-npc Torso velocity=8
+wait 0.3
 hit-npc Torso velocity=8
 mark
 expect-log kneels (NoHit)

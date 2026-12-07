@@ -31,6 +31,7 @@ spawn-npc HumanMale distance=3 angle=0 brain=HumanDummy
 # 1. The meter fills: sound once, then heartbeat, vignette (and glow on a hand that holds something)
 mark
 hit-npc Torso
+wait 0.3
 hit-npc Torso
 expect-log meter full: window open for 10 s
 expect-log signal: ready sound DMCS 3 (2.30 s)
@@ -60,6 +61,7 @@ screenshot step4d-after
 spawn-npc HumanMale distance=3 angle=0 brain=HumanDummy
 mark
 hit-npc Torso
+wait 0.3
 hit-npc Torso
 expect-log signals on
 set-option DMCS "Adrenaline Enabled" false

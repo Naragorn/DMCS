@@ -45,6 +45,7 @@ set-option DMCS "Kneel And Execution" false
 
 spawn-npc HumanMale distance=3 angle=60 brain=HumanDummy
 hit-npc Torso velocity=2
+wait 0.3
 hit-npc Torso velocity=2
 expect-log meter full: window open for 20 s
 
@@ -83,6 +84,7 @@ expect-log slow-motion over: time back to normal
 # 3. Chest stab: the NPC kneels with the blade in it, no slow-motion yet; a kick sends it flying in slow-motion
 spawn-npc HumanMale distance=3 angle=-60 brain=HumanDummy
 hit-npc Torso velocity=2
+wait 0.3
 hit-npc Torso velocity=2
 wait 0.3
 mark
@@ -105,6 +107,7 @@ expect-log slow-motion over: time back to normal
 # 3b. Chest stab, then a cut to the neck: the head comes off in slow-motion
 spawn-npc HumanMale distance=3 angle=-30 brain=HumanDummy
 hit-npc Torso velocity=2
+wait 0.3
 hit-npc Torso velocity=2
 wait 0.3
 mark
@@ -120,6 +123,7 @@ expect-log slow-motion over: time back to normal
 set-option DMCS "Critical Time Mode" "Slow Time"
 spawn-npc HumanMale distance=3 angle=0 brain=HumanDummy
 hit-npc Torso velocity=2
+wait 0.3
 hit-npc Torso velocity=2
 wait 0.3
 mark
@@ -133,6 +137,7 @@ set-option DMCS "Critical Time Mode" Hyperfocus
 set-option DMCS "Double Fatality" true
 spawn-npc HumanMale distance=2.6 angle=40 brain=HumanDummy
 hit-npc Torso velocity=2
+wait 0.3
 hit-npc Torso velocity=2
 expect-log meter full: window open for 20 s
 wait 0.3
@@ -152,6 +157,7 @@ wait 4
 set-option DMCS "Double Fatality" false
 spawn-npc HumanMale distance=2.4 angle=0 brain=HumanDummy
 hit-npc Torso velocity=2
+wait 0.3
 hit-npc Torso velocity=2
 wait 0.3
 mark
@@ -163,6 +169,7 @@ wait 4
 # 6. Only a cutting edge cuts (user 2026-11-26, 2026-11-28): a blunt hit without an edge and a punch are criticals that kill without a cut
 spawn-npc HumanMale distance=2.4 angle=20 brain=HumanDummy
 hit-npc Torso velocity=2
+wait 0.3
 hit-npc Torso velocity=2
 wait 0.3
 mark
@@ -175,6 +182,7 @@ expect-log killed
 wait 4
 spawn-npc HumanMale distance=2.4 angle=-20 brain=HumanDummy
 hit-npc Torso velocity=2
+wait 0.3
 hit-npc Torso velocity=2
 wait 0.3
 mark

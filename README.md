@@ -58,7 +58,7 @@ Change any value and the preset shows *Custom*.
 ### Adrenaline
 
 Combat fills a hidden meter. It is filled by:
-- hits you land
+- hits you land on a living enemy, once per swing
 - blocks and parries
 - charge staggers
 - disarms
@@ -466,7 +466,7 @@ The Charge Stagger Preset (in the Charge Stagger tab) sets these six values; cha
 | Option | Default | Range | What it does |
 |---|---|---|---|
 | Adrenaline Meter Max | 100 | 50–300 | Points for a full meter |
-| Adrenaline Per Hit | 5 | 0–50 | Points per hit you land |
+| Adrenaline Per Hit | 5 | 0–50 | Points per blow you land on a living enemy. One swing counts once, however often it touches |
 | Adrenaline Per Block Or Parry | 10 | 0–50 | Points per enemy attack you stop |
 | Adrenaline Per Damage Taken | 5 | 0–50 | Points per hit you take |
 | Adrenaline Per Charge Stagger | 15 | 0–50 | Points per charge stagger |

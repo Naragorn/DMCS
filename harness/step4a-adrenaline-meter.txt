@@ -46,6 +46,20 @@ hit-npc Torso
 expect-log [DMCS][Adrenaline] +5 Hit (
 expect-log : 5/100
 
+# 1b. Once per strike (user 2026-12-07): a contact under 0.25 s after the last one is the same strike, no points;
+#     a contact after that is a new strike
+wait 0.3
+mark
+hit-npc Torso
+hit-npc Torso
+expect-log : 10/100
+expect-log : same strike
+expect-no-log : 15/100
+wait 0.3
+mark
+hit-npc Torso
+expect-log : 15/100
+
 # 2. A disarm fills it too (stagger with the game's push, then a hand hit)
 hit-npc Torso push=1
 expect-npc staggered true
@@ -58,8 +72,11 @@ expect-npc holding false within=0.5
 # 3. Full: the window opens; unused, it empties
 set-option DMCS "Adrenaline Per Hit" 50
 set-option DMCS "Adrenaline Window" 2
+# A new strike: the disarm's hand hit above is under 0.25 s ago (2026-12-07: contacts under 0.25 s apart are one strike)
+wait 0.3
 mark
 hit-npc Torso
+wait 0.3
 hit-npc Torso
 expect-log meter full: window open for 2 s
 expect-log window over unused: meter emptied
@@ -78,6 +95,16 @@ hit-npc Torso
 wait 0.5
 expect-no-log [DMCS][Adrenaline] +
 set-option DMCS "Adrenaline Enabled" true
+
+# 6. A dead enemy gives no points (user 2026-12-07; that day's log had at least 155 hit gains from bodies)
+spawn-npc HumanMale distance=3 angle=60 brain=HumanDummy
+hit-npc Torso velocity=8 damage=1000
+expect-npc state Dead within=1
+wait 0.3
+mark
+hit-npc Torso dead=true
+expect-log : it is dead
+expect-no-log [DMCS][Adrenaline] +
 
 press DMCS "Reset To Defaults"
 expect-no-log Exception
