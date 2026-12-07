@@ -1891,7 +1891,7 @@ meter no faster than the display fades (up over 0.25 s, down over 0.6 s for the 
 
 | Run | Code | 5b | Log |
 |---|---|---|---|
-| `DMCS-red/.../20261207-142019` | 0620180 (before the fix) | **FAIL** | critical 13:20:53.657, `+25 Hit (HumanMale4)` 0.41 s later, `glitch: weapon glow right snaps off (0.141 -> 0.016 in 0.011 s)` |
+| `20261207-142019-worktree-red` | 0620180 (before the fix) | **FAIL** | critical 13:20:53.657, `+25 Hit (HumanMale4)` 0.41 s later, `glitch: weapon glow right snaps off (0.141 -> 0.016 in 0.011 s)` |
 | `20261207-142108` | this change | **PASS** | critical 13:21:39.998, `+25` 0.40 s later; the full display fades out to its end (`display off` 0.61 s after the critical), the new look fades in 9 ms later; no glitch line in any of the 14 scenarios |
 
 Films of 5b, red and green (hand, first person, slowed): `step10a-critical-gain*` in both run folders.
