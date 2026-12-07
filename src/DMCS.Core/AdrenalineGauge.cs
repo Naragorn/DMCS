@@ -127,7 +127,12 @@ namespace DMCS.Core
     /// Whether the meter's display (wrist ring, glows) shows, and with which look: it fades in when the meter starts to
     /// fill and fades out when it empties (the critical, an unused window, the player's death), keeping the last look while
     /// it fades: the full, pulsing ring does not turn pale and empty in the frame the meter is spent (before 2026-11-30 it
-    /// vanished in that frame).
+    /// vanished in that frame). A fade-out always runs to its end, even when the meter fills again meanwhile; then the new
+    /// look fades in (headset 2026-12-07: the critical's later contacts gave points 0.01-0.05 s after it, the display took
+    /// that look at once, and the full weapon glow dropped to nothing in one frame, 33 times in 40 minutes).
+    /// While shown, the look follows the meter no faster than the display fades: up over <see cref="FadeInSeconds"/>,
+    /// down over <see cref="FadeOutSeconds"/> for the whole height (a charge stagger and its hits once added 40 points in
+    /// one frame and the glow jumped from nothing).
     /// </summary>
     public sealed class GaugeDisplay
     {
@@ -140,7 +145,10 @@ namespace DMCS.Core
 
         public bool Visible => Level > 0f;
 
-        /// <summary>The meter as shown: the live value while it shows, the last one while it fades out.</summary>
+        /// <summary>Fading out with its last look; new gains wait until it is gone.</summary>
+        public bool Leaving { get; private set; }
+
+        /// <summary>The meter as shown: the eased live value while it shows, the last one while it fades out.</summary>
         public float Fraction { get; private set; }
 
         public bool Ready { get; private set; }
@@ -151,19 +159,39 @@ namespace DMCS.Core
         public void Update(bool show, float fraction, bool ready, float dt)
         {
             var wasReady = Ready;
-            if (show)
+            var wasVisible = Visible;
+            // Spent: the meter was full and is not now. Gains of the same hit may already be in, so it need not be empty.
+            if (wasVisible && (!show || (wasReady && !ready)))
             {
-                Fraction = fraction;
+                Leaving = true;
+            }
+            var shows = show && !Leaving;
+            if (shows)
+            {
+                Fraction = wasVisible ? Follow(Fraction, fraction, dt) : fraction;
                 Ready = ready;
             }
             ReadySeconds = Ready && wasReady ? ReadySeconds + Math.Max(0f, dt) : 0f;
-            _fader.Update(show, dt);
+            _fader.Update(shows, dt);
+            if (!Visible)
+            {
+                Leaving = false;
+            }
+        }
+
+        private static float Follow(float shown, float target, float dt)
+        {
+            var step = Math.Max(0f, dt);
+            return target >= shown
+                ? Math.Min(target, shown + (step / FadeInSeconds))
+                : Math.Max(target, shown - (step / FadeOutSeconds));
         }
 
         /// <summary>Feature off, level unload: gone at once.</summary>
         public void Reset()
         {
             _fader.Reset();
+            Leaving = false;
             Fraction = 0f;
             Ready = false;
             ReadySeconds = 0f;

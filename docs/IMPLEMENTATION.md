@@ -1183,6 +1183,7 @@ a real physical weapon hit (held-weapon attribution) and how the stagger *feels*
 
 | Date | Step | Result |
 |---|---|---|
+| 2026-12-07 | 10 | Headset log 2026-12-07 read (section "Headset log 2026-12-07"): the weapon glow snapped off after 33 criticals; `GaugeDisplay` now finishes a fade-out before a new look and eases the look. Unit tests 1472 **PASS**; harness `step10-a` section 5b written, not run. |
 | 2026-12-06 | all | Full suite on Windows, game 1.4.0, DMCS cea3f12 (runs `20261206-083711` to `-090608`): 31 of 37 **PASS** at the first go (the probe `step3i-b` not run). Two DMCS bugs found and fixed (Swing End Disarm on a still sword, the swing's pull), four scenario or harness causes; details in "Harness suite on Windows, 2026-12-06". Reruns on the fixes (`-091007` to `-092007`): every scenario **PASS** except `step3i-overswing`, whose harness grab of the dummy's arm failed in 2 of 7 runs. Unit tests 1467 **PASS**. |
 | 2026-11-30 | 10 | No flicker: frame watch (Debug Logging) and ten fixes (section "No flicker"). Unit tests 1069 **PASS** (88 new). Harness before (51ce911, watch only): 22 glitches over `step10-a` (all six sections) and `step10-b`; after: `step10-a` + `step10-b` **PASS**, 0 glitches, Double Fatality slow-motion 1.21 s → 4.24 s. Films before/after. Regression `step4a`–`step4e`, `step4d-b`, `step5a`–`step5c`, `step8`, `step9` **11/11 PASS** (20261130-113305); the watch found three more heartbeat drops there (fixes 11, 12), then `step4d-b`, `step5c`, `step8`, `step10-a/b` **PASS** with 0 glitches. |
 | 2026-11-20 | 6 | Counter Parry and Power Parry. Unit tests 639 **PASS** (24 new), BasHarness 150 **PASS** (new `player-parry swing=`). Harness `step6-parry` **PASS** first time: measured hand 0.00 m/s → `TooSlow`; 1.50 → counter, NPC `LightAndMedium` stagger, keeps its sword; 5.01 with Power Parry off → counter only; Parry off → nothing; 5.01 → power parry, sword knocked away; Clash On: slow block at the star → lock + `TakenByClash`, 5.03 m/s at the star → `a power parry, not a clash`, no lock. A real NPC swing on the player's sword reached the handler as `TooSlow` (real event). Full suite, run one scenario per call (so OBNG could get gaps): 16/18 in that pass; step1-c failed only because separate calls give each scenario a fresh prefix (step1-b + step1-c together: **PASS**); step5b section 1b failed once: the block came before the strike's first frames, so no swing plane was known (`angle n/a`) and it locked instead of `WrongAngle`, a race in the scenario, not new code (the block now waits for the strike start; 2/2 **PASS**). Before (red): the same two parries filmed on c706503 change nothing, NPC keeps its sword, no DMCS line. Films with side, eye and hand views. |
@@ -1246,6 +1247,7 @@ adds a check that runs every frame.
 | 10 | Ring and glows when the meter fills (found by the watch) | The pulse ran on the game's clock, so it started at a random phase: the ring fell from 0.60 to 0.34 in the frame the meter filled | The pulse starts at full brightness when the meter fills (`GaugeDisplay.ReadySeconds`) |
 | 12 | Heartbeat while a newly picked heartbeat loads (found by the watch, `step4d-b`) | Volume and pitch were held while the clip loaded, the fade went on underneath: 0.89 → 0.72 in one frame when it was ready | Volume and pitch follow every frame, before the clip check |
 | 11 | Heartbeat build-up falling (found by the watch in the regression run) | It followed the meter at once: a magic critical 0.1 s into the window dropped it from 0.60 to 0.12 (step8), a lost clash's damage that lowered the meter from 0.12 to 0.06 (step5c) | `GaugeRule.EaseBuild`: it rises with the meter at once and falls no faster than the window's fade (0.6 s) |
+| 13 | Weapon glow after a critical with the held weapon (headset 2026-12-07, 33 times) | The swing's next contact gave points while the display faded out; it took that look at once: glow 0.5 → 0 in one frame. A 40-point burst made it pop in | `GaugeDisplay`: a fade-out runs to its end with the last look, then the new look fades in; the look follows the meter over 0.25 s up, 0.6 s down |
 
 ### Evidence
 
@@ -1857,3 +1859,47 @@ SwingLeftToRightStep 31-37°, SwingRightToLeftStep -71 to -78°, SwingCombo 64-7
 Not verified: how many of the nine Swing End Disarms of the headset run of 2026-12-05 were the NPC's own swing (that log
 has the impact speed only).
 
+
+## Headset log 2026-12-07
+
+Source: `Player.log` of the Windows run 2026-12-07 12:00-12:40 UTC (DMCS 7609bb9, the user's full mod list).
+
+| Feature | Measured |
+|---|---|
+| Overswing | 1 throw (a push, 2.02 m/s, 28° off the swing: head 1.42 -> 0.11 m in 1.5 s, 1.65 m along the swing). 113 refusals: 90 blade contacts outside the window, 12 blade contacts in the window 51-149° off the swing, 13 in a blade lock, 3 slow pushes, 1 push on an enemy already falling (new diagnostic line). |
+| Swing End Disarm | 12 disarms (own blade 3.01-13.07 m/s). 12 refusals `TooSlow` with own blade 0.22-2.96 m/s at impacts of 1.8-18.8 m/s: the rule before b8ce3ff (impact speed) would have counted those. |
+| Clash | 8 locks: 7 won by winding (150-157° sweeps, one 364° circle), 1 broken (the enemy let go). Each lock had the blade let behind and back in front at least once. 45 "both hands" lines. |
+| Fatality | 34 criticals, 25 executions, 9 chest-stab fatalities, 20 ground finishers. 4 times a kneeling enemy's fatality went to the enemy struck instead (6a1a107); that enemy stood up. |
+| Frame watch | 33 `weapon glow right snaps off`, 3 `pops in`, 8 `surrender snap` (head 5-11 cm in one frame when giving up). |
+
+### The weapon glow snapped off at the critical
+
+Every snap-off followed a critical with the held weapon while the display was on (none after a body critical, none
+when the display had already faded): the critical spent the meter, and a later contact of the same swing gave points
+0.01-0.05 s after it (`+5 Hit (HumanMale22): 5/100` 0.024 s after the critical; once the charge stagger's gain landed in
+the critical's own frame). `GaugeDisplay` took the new look at once while it was still fading out, so the glow
+(`GlowLevel(look)`) fell from about 0.5 to 0 in one frame. Harness `step10-a` did not see it: its critical is a body
+hit and nothing follows it. The 3 pop-ins: a charge stagger with its hits added 40 points in one frame (glow 0.004 ->
+0.196).
+
+Fix: a fade-out of the display runs to its end with the last look, also when the meter was spent and filled again
+before the display's next update (ready -> not ready); then the new look fades in. While shown, the look follows the
+meter no faster than the display fades (up over 0.25 s, down over 0.6 s for the whole height). Unit tests: 7 red before
+(among them a frame-by-frame replay of critical, +5 two frames later and +40 at frame 60 against the watch's limits),
+1472 **PASS** after. Harness: `step10-a` section 5b (critical, then a hit on the dead enemy right after it) written,
+not run yet.
+
+### Found, not changed (the user's decision)
+
+- **Meter points per contact, also on dead enemies.** `Creature.Damage` raises one hit per contact and a swing touches
+  several times (known since 2026-11-28; the critical got `CriticalArming`, the gains did not). The charge stagger
+  knocked the same enemy down again on each contact: 27 first knock-downs, 56 repeats within 3 s (most 1-40 ms apart),
+  each +15; one run-in filled the meter from 3 to 100. At least 155 of the 971 hit gains were on an enemy DMCS had
+  already logged as killed or finished (lower bound: other deaths are not logged by name; 306 fell in the same
+  millisecond as a Throat Balls `TargetDead` skip). Replay of the run's gains with "once per strike per enemy
+  (contacts under 0.25 s apart) and none on a dead enemy": 7240 -> 3110 points (43%); hits 4855 -> 1385, charge
+  staggers 1035 -> 375.
+- **Game exception, not DMCS:** 532 `NullReferenceException` in `Damager.UpdatePenetration` -> `Utils.IsInside(BoxCollider)`:
+  a penetration into a collider group holding a destroyed `BoxCollider` (657 in the 2026-12-05 log, none in any
+  harness run, which loads DMCS alone). DMCS, Throat Balls and Achilles create no `BoxCollider` (their debug markers are
+  spheres). The one `FATAL` line is QuickSwings (`WeightLess/Class1.cs:87`).

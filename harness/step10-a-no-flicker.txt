@@ -98,6 +98,29 @@ expect-log slow-motion over: time back to normal
 expect-no-log glitch:
 set-option DMCS "Double Fatality" false
 
+# 5b. Points right after the critical (headset 2026-12-07: the critical's later contacts on the dead enemy gave points
+#     0.01-0.05 s after it, and the full weapon glow fell from about 0.5 to 0 in one frame, 33 times): the full ring and
+#     glow fade out as they were, then the new meter fades in
+spawn-npc HumanMale distance=2.5 angle=0 brain=HumanDummy
+hit-npc Torso velocity=2
+wait 0.3
+hit-npc Torso velocity=2
+wait 0.3
+hit-npc Torso velocity=2
+wait 0.3
+hit-npc Torso velocity=2
+expect-log meter full: window open for 10 s
+wait 0.3
+mark
+record-start step10a-critical-gain fps=60 views=hand,first
+hit-npc Torso velocity=6
+expect-log CRITICAL on HumanMale
+hit-npc Torso velocity=2 dead=true
+expect-log Hit (HumanMale
+wait 2
+record-stop
+expect-no-log glitch:
+
 # 6. Clash stars: a sword fighter swings at the player for 30 s; every star bursts in and fades out
 set-option DMCS "Adrenaline Enabled" false
 player-invincible true

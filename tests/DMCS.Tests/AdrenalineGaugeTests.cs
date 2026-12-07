@@ -82,7 +82,12 @@ public class AdrenalineGaugeTests
         d.Update(false, 0f, false, 0.1f);
         Assert.Equal(0.2f, d.ReadySeconds, 4);
 
-        // Filling again: no pulse.
+        // Filling again before it has faded out: it fades out pulsing as it was.
+        d.Update(true, 0.25f, false, 0.1f);
+        Assert.Equal(0.3f, d.ReadySeconds, 4);
+
+        // Gone, then filling again: no pulse.
+        d.Update(true, 0.25f, false, GaugeDisplay.FadeOutSeconds);
         d.Update(true, 0.25f, false, 0.1f);
         Assert.Equal(0f, d.ReadySeconds);
     }

@@ -39,11 +39,35 @@ public class GaugeDisplayTests
         var d = new GaugeDisplay();
         d.Update(true, 0.25f, false, 1f);
 
-        d.Update(true, 1f, true, Frame);
+        d.Update(true, 1f, true, GaugeDisplay.FadeInSeconds);
 
         Assert.Equal(1f, d.Level);
         Assert.Equal(1f, d.Fraction);
         Assert.True(d.Ready);
+    }
+
+    [Fact]
+    public void A_big_gain_rises_over_the_fade_in_not_in_one_frame()
+    {
+        // Headset 2026-12-07: a charge stagger and its hits added 40 points in one frame; the glow came from nothing to
+        // 0.20 in that frame (the watch: "weapon glow right pops in").
+        var d = new GaugeDisplay();
+        d.Update(true, 0.05f, false, 1f);
+
+        d.Update(true, 0.45f, false, Frame);
+
+        Assert.Equal(0.05f + (Frame / GaugeDisplay.FadeInSeconds), d.Fraction, 4);
+    }
+
+    [Fact]
+    public void A_lowered_meter_falls_over_the_fade_out_not_in_one_frame()
+    {
+        var d = new GaugeDisplay();
+        d.Update(true, 0.6f, false, 1f);
+
+        d.Update(true, 0.4f, false, Frame);
+
+        Assert.Equal(0.6f - (Frame / GaugeDisplay.FadeOutSeconds), d.Fraction, 4);
     }
 
     [Fact]
@@ -72,18 +96,70 @@ public class GaugeDisplayTests
     }
 
     [Fact]
-    public void Filling_again_while_it_fades_out_rises_from_where_it_is()
+    public void Filling_again_while_it_fades_out_finishes_the_fade_with_the_last_look()
     {
+        // Headset 2026-12-07: the critical's later contacts gave 5 points 0.02 s after it; the display took that look at
+        // once and the full weapon glow went from 0.47 to 0 in one frame, 33 times in 40 minutes.
         var d = new GaugeDisplay();
         d.Update(true, 1f, true, 1f);
         d.Update(false, 0f, false, GaugeDisplay.FadeOutSeconds / 2f);
 
-        d.Update(true, 0.1f, false, Frame);
+        d.Update(true, 0.05f, false, Frame);
 
-        Assert.InRange(d.Level, 0.5f, 0.6f);
-        Assert.Equal(0.1f, d.Fraction);
+        Assert.Equal(0.5f - (Frame / GaugeDisplay.FadeOutSeconds), d.Level, 3);
+        Assert.Equal(1f, d.Fraction);
+        Assert.True(d.Ready);
+    }
+
+    [Fact]
+    public void Spent_and_filled_again_in_the_same_frame_still_fades_out_the_full_look()
+    {
+        // The critical spends the meter and a gain of the same hit lands before the display's next update: it never
+        // sees the meter empty, only full and ready, then 15 points and not ready.
+        var d = new GaugeDisplay();
+        d.Update(true, 1f, true, 1f);
+
+        d.Update(true, 0.15f, false, Frame);
+
+        Assert.Equal(1f - (Frame / GaugeDisplay.FadeOutSeconds), d.Level, 3);
+        Assert.Equal(1f, d.Fraction);
+        Assert.True(d.Ready);
+    }
+
+    [Fact]
+    public void Once_faded_out_it_fades_in_with_the_new_look()
+    {
+        var d = new GaugeDisplay();
+        d.Update(true, 1f, true, 1f);
+        d.Update(true, 0.15f, false, GaugeDisplay.FadeOutSeconds);
+        Assert.False(d.Visible);
+
+        d.Update(true, 0.2f, false, GaugeDisplay.FadeInSeconds / 2f);
+
+        Assert.Equal(0.5f, d.Level, 3);
+        Assert.Equal(0.2f, d.Fraction);
         Assert.False(d.Ready);
     }
+
+    [Fact]
+    public void The_critical_and_a_gain_right_after_it_stay_within_what_the_frame_watch_allows()
+    {
+        // The weapon glow as AdrenalineGauge paints it: the look's glow level, pulse and the display's fade.
+        var d = new GaugeDisplay();
+        var watch = new FadeWatch(WatchedFades.GaugeRise, WatchedFades.GaugeFall);
+        d.Update(true, 1f, true, 1f);
+        watch.Step(Glow(d), Frame, judged: false);
+        for (var i = 0; i < 180; i++)
+        {
+            // Frame 0: the critical; frame 2: 5 points from its next contact; frame 60: a charge stagger burst of 40.
+            var meter = i < 2 ? 0f : i < 60 ? 0.05f : 0.45f;
+            d.Update(meter > 0f, meter, false, Frame);
+            Assert.Equal(GlitchKind.None, watch.Step(Glow(d), Frame));
+        }
+    }
+
+    private static float Glow(GaugeDisplay d) =>
+        GaugeRule.GlowLevel(d.Fraction) * GaugeRule.Pulse(d.Ready, d.ReadySeconds) * d.Level;
 
     [Fact]
     public void Reset_drops_it_at_once()
