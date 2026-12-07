@@ -26,6 +26,11 @@ namespace DMCS
 
         private static readonly Dictionary<int, Grip> Grips = new Dictionary<int, Grip>();
 
+        /// <summary>The body's IK during the grip (ClashGripIk.Default: as the game sets it); DMCS_GRIP_IK overrides it for harness probes.</summary>
+        private static ClashGripIk _tuning;
+
+        private static ClashGripIk Tuning => _tuning ??= ClashGripIk.Choose(System.Environment.GetEnvironmentVariable("DMCS_GRIP_IK"));
+
         /// <summary>Reused every frame: no allocation while nothing flashes.</summary>
         private static readonly HashSet<int> Keep = new HashSet<int>();
 
@@ -334,6 +339,15 @@ namespace DMCS
             /// </summary>
             private void BeginFullBody(RagdollHand main)
             {
+                _chest = Npc.animator != null ? Npc.animator.GetBoneTransform(HumanBodyBones.Chest) : null;
+                if (Tuning.LimbOnly)
+                {
+                    // The game's limb IK only (a probe, DMCS_GRIP_IK=limb=1): the off arm reaches, nothing else of the body moves for
+                    // it. The grip point still rides on the main hand's animated bone (see the constructor).
+                    _mainBone = main.bone != null ? main.bone.animation : null;
+                    Dmcs.Log.Debug(Channel, "grip IK for " + Npc.name + ": " + Tuning + " (no full-body solver)");
+                    return;
+                }
                 _fik = Ik as IKControllerFIK;
                 if (_fik == null || _fik.fullBodyBipedIk == null)
                 {
@@ -355,7 +369,76 @@ namespace DMCS
                     Ik.SetHandWeight(main.side, 0f, 0f);
                 }
                 Ik.OnPreIKUpdateEvent += BeforeIk;
+                TuneBody(solver);
                 _fik.SetFullbody(true);
+            }
+
+            private FBIKChain _offChain;
+            private float _offPullBefore;
+            private float _twistBefore;
+            private float _stiffBefore;
+            private float _verticalBefore;
+            private Transform _bendGoalBefore;
+            private float _bendWeightBefore;
+            private Transform _bendGoal;
+            private bool _tuned;
+
+            /// <summary>How the solver may bend the body for the off hand during the grip (ClashGripIk); given back at the end.</summary>
+            private void TuneBody(IKSolverFullBodyBiped solver)
+            {
+                var tuning = Tuning;
+                if (!tuning.Any)
+                {
+                    return;
+                }
+                _offChain = Off.side == Side.Left ? solver.leftArmChain : solver.rightArmChain;
+                _offPullBefore = _offChain.pull;
+                _twistBefore = solver.spineMapping.twistWeight;
+                _stiffBefore = solver.spineStiffness;
+                _verticalBefore = solver.pullBodyVertical;
+                _offChain.pull = tuning.OffPull ?? _offPullBefore;
+                solver.spineMapping.twistWeight = tuning.SpineTwist ?? _twistBefore;
+                solver.spineStiffness = tuning.SpineStiffness ?? _stiffBefore;
+                solver.pullBodyVertical = tuning.PullBodyVertical ?? _verticalBefore;
+                _bendGoalBefore = _offChain.bendConstraint.bendGoal;
+                _bendWeightBefore = _offChain.bendConstraint.weight;
+                if (tuning.Bend.HasValue && Off.lowerArmPart != null && Off.lowerArmPart.bone != null && Off.lowerArmPart.bone.animation != null && _chest != null)
+                {
+                    // The elbow points down and out from where the animation has it, fixed to the chest: it cannot flip sides.
+                    var elbow = Off.lowerArmPart.bone.animation.position;
+                    var outward = elbow - _chest.position;
+                    outward.y = 0f;
+                    _bendGoal = new GameObject("DMCS off-elbow bend goal").transform;
+                    _bendGoal.SetParent(_chest, false);
+                    _bendGoal.position = elbow + (outward.sqrMagnitude > 1e-6f ? outward.normalized * 0.3f : Vector3.zero) + (Vector3.down * 0.2f);
+                    _offChain.bendConstraint.bendGoal = _bendGoal;
+                    _offChain.bendConstraint.weight = tuning.Bend.Value;
+                }
+                _tuned = true;
+                Dmcs.Log.Debug(Channel, "grip IK for " + Npc.name + ": " + tuning + " (was pull " + _offPullBefore.ToString("0.##", CultureInfo.InvariantCulture)
+                    + ", twist " + _twistBefore.ToString("0.##", CultureInfo.InvariantCulture) + ", stiff " + _stiffBefore.ToString("0.##", CultureInfo.InvariantCulture)
+                    + ", vertical " + _verticalBefore.ToString("0.##", CultureInfo.InvariantCulture) + ")");
+            }
+
+            private void UntuneBody()
+            {
+                if (!_tuned || _fik == null || _fik.fullBodyBipedIk == null)
+                {
+                    return;
+                }
+                var solver = _fik.fullBodyBipedIk.solver;
+                _offChain.pull = _offPullBefore;
+                solver.spineMapping.twistWeight = _twistBefore;
+                solver.spineStiffness = _stiffBefore;
+                solver.pullBodyVertical = _verticalBefore;
+                _offChain.bendConstraint.bendGoal = _bendGoalBefore;
+                _offChain.bendConstraint.weight = _bendWeightBefore;
+                if (_bendGoal != null)
+                {
+                    Object.Destroy(_bendGoal.gameObject);
+                    _bendGoal = null;
+                }
+                _tuned = false;
             }
 
             /// <summary>The grip's weight, eased (ClashTwoHands.Ease), on both hands, both arm mappings and the fingers.</summary>
@@ -406,6 +489,7 @@ namespace DMCS
                 {
                     Ik.SetHandAnchor(Main.side, null);
                 }
+                UntuneBody();
                 if (_fik != null)
                 {
                     _offMapping.weight = _offMappingBefore;
@@ -426,7 +510,7 @@ namespace DMCS
             {
                 PoseFingers(Eased);
                 MainDrift = _pin != null && _mainBone != null ? Vector3.Distance(_mainBone.position, _pin.position) : -1f;
-                ChestTurn = _chest != null ? Quaternion.Angle(_chestBefore, _chest.rotation) : -1f;
+                ChestTurn = _chest != null && _fik != null ? Quaternion.Angle(_chestBefore, _chest.rotation) : -1f;
             }
 
             /// <summary>

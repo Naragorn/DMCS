@@ -5,8 +5,10 @@
 
 wait-level
 press DMCS "Reset To Defaults"
-option-exists DMCS "Clash Enemy Both Hands" category="Clash of Might" type=Boolean save=true
-expect-option DMCS "Clash Enemy Both Hands" true
+option-exists DMCS "Clash Enemy Two Hands" category="Clash of Might" type=Boolean save=true
+expect-option DMCS "Clash Enemy Two Hands" false
+# Off by default since 2026-12-07 (the full-body IK flipped the chest 27-34° in a frame in the headset); on for this test.
+set-option DMCS "Clash Enemy Two Hands" true
 option-exists DMCS "Clash Enemy Hand Spacing" category="Advanced" type=Single interaction=Slider save=true
 option-exists DMCS "Clash Enemy Grip Blend" category="Advanced" type=Single interaction=Slider save=true
 set-option DMCS "Debug Logging" true
@@ -51,7 +53,7 @@ wait 0.5
 record-stop
 
 # 3. Off: one hand, nothing steered.
-set-option DMCS "Clash Enemy Both Hands" false
+set-option DMCS "Clash Enemy Two Hands" false
 mark
 await-log 30 blade flashes
 wait 1

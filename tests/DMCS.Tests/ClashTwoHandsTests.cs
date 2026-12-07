@@ -80,9 +80,10 @@ public class ClashTwoHandsTests
         Assert.Equal(atOnce, ClashTwoHands.LetGoAtOnce(mainHolds, alive));
 
     [Fact]
-    public void Defaults_OnWithAHandsWidthAndACalmBlend()
+    public void Defaults_OffWithAHandsWidthAndACalmBlend()
     {
-        Assert.True(ClashTwoHandsSettings.DefaultEnabled);
+        // Off since 2026-12-07: the full-body IK flipped the chest 27-34° in one frame (ClashGripIk).
+        Assert.False(ClashTwoHandsSettings.DefaultEnabled);
         Assert.Equal(0.09f, ClashTwoHandsSettings.HandSpacing.Default, 3);
         Assert.Equal(0.35f, ClashTwoHandsSettings.Blend.Default, 3);
     }

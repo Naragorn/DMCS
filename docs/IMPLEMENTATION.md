@@ -2018,3 +2018,32 @@ twelve locks: winding 7, push into his body (RightHand, Torso twice, Head) 4, lo
 broken at 0.21 s (his sword left his hand at the lock). Noticed, not changed: the lost lock's 20 damage took the
 player from 116.67 to 36.67 health (80): `Creature.Damage` applies more than the amount given (not read in the
 decompile yet).
+
+## Clash: the enemy's body jumped during the two-handed grip (2026-12-07)
+
+Nadi: "die gegner haben auch geflackert während des clashes". Player.log 15:18-15:30 UTC, 13 locks, `grip frame` lines
+(Clash Enemy Both Hands, full-body IK since 2026-12-04): in every lock the chest moved 27-34° in one frame at 70-76 % of
+the 0.35 s reach (example HumanMale21, f=44608 -> f=44609: IK turn 2.0° -> 36.0°), then stayed turned 36-69°; the off
+hand held 3-67 cm from the handle. Harness step5e reproduced it smaller (14.1° at 85 %; with today's defaults 22.5 and
+22.7°). Derived from the numbers, not read in the solver: FinalIK's full-body solution flips between two answers.
+
+Probes (Windows harness, step5e, `DMCS_GRIP_IK` override, `ClashGripIk`; worst chest move in one frame, off hand while
+holding):
+
+| Setting | Runs | Chest jump | Hand from the handle |
+|---|---|---|---|
+| as the game sets it | 3 | 14.1 / 22.5 / 22.7° | 8-12 cm |
+| off arm pull 0 | 1 | 51.2° | 17 cm |
+| spine twist 0 | 1 | 18.8° | 5-8 cm |
+| pull 0.3, twist 0 | 1 | 40.0° | 4 cm |
+| stiff spine, no vertical pull | 3 | 5.6 / 19.7 / 14.5° | 6-13 cm |
+| stiff spine only / no vertical pull only | 1 / 1 | 13.8 / 20.6° | 12 cm |
+| fixed off-elbow direction (bend goal) | 3 | 7.9 / 12.2 / 12.5° | 14-15 cm |
+| bend goal + stiff spine | 2 | 23.3 / 8.7° | 4-12 cm |
+| the game's limb IK only | 5 | 3.3 / 2.9 / 2.2 / 2.1 / 3.9° | 20-29 cm (3 runs) |
+
+The limb IK moves nothing but the arm (the 2-4° are the frozen pose's own settling, also seen before any IK), but the
+hand stays 20-29 cm short of the pommel. Nadi chose "1 jetzt und dann 3": the grip is off by default now (renamed
+*Clash Enemy Two Hands* so the saved "on" does not carry over); switched on it is the full-body grip as before. Next:
+find why the full-body solution flips (FinalIK in RootMotion.dll) and fix that. step5b, 5c, 5e PASS with the limb probe
+(runs `20261207-173158`, `-173233`, `-173309`, `-173352`); 5a-5d PASS on 9218212 (`20261207-170538`).

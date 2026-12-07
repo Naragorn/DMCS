@@ -31,11 +31,16 @@ namespace DMCS.Core
     /// </summary>
     public static class ClashTwoHandsSettings
     {
-        public const string EnabledName = "Clash Enemy Both Hands";
+        /// <summary>Was "Clash Enemy Both Hands" (on): a new name so the saved "on" does not carry over (2026-12-07).</summary>
+        public const string EnabledName = "Clash Enemy Two Hands";
         public const string HandSpacingName = "Clash Enemy Hand Spacing";
         public const string BlendName = "Clash Enemy Grip Blend";
 
-        public const bool DefaultEnabled = true;
+        /// <summary>
+        /// Off since 2026-12-07 (Nadi: "die gegner haben auch geflackert während des clashes"; chose "1 jetzt und dann 3"):
+        /// the full-body IK turned the chest 27-34° in one frame in every lock; the limb IK left the hand 20-29 cm short.
+        /// </summary>
+        public const bool DefaultEnabled = false;
 
         /// <summary>Metres between the two hands' grip points along the handle: about one hand's width (a guess).</summary>
         public static readonly SliderSpec HandSpacing = new SliderSpec(HandSpacingName, 0.05f, 0.15f, 0.01f, 0.09f);
