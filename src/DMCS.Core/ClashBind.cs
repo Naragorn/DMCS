@@ -12,8 +12,9 @@ namespace DMCS.Core
         /// <summary>Was "Clash Wind Angle" (270° around the blade, out of reach); a new name so saved 270s do not carry over.</summary>
         public const string WindArcName = "Clash Wind Arc";
         public const string CircleAngleName = "Clash Circle Angle";
-        public const string ForearmAngleName = "Clash Forearm Angle";
         public const string LeverAngleName = "Clash Lever Angle";
+        public const string PushThroughName = "Clash Push Through";
+        public const string WindToTheEndName = "Clash Wind Out To The End";
         public const string EnemyWindSpeedName = "Clash Enemy Wind Speed";
         public const string EnemyWindForceName = "Clash Enemy Wind Force";
         public const string ContactDistanceName = "Clash Contact Distance";
@@ -31,11 +32,15 @@ namespace DMCS.Core
         public static readonly SliderSpec CircleAngle = new SliderSpec(CircleAngleName, 180f, 1080f, 30f, 360f);
 
         /// <summary>
-        /// The enemy staggers when its blade is pressed to within this angle (degrees) of its own forearm while the blades
-        /// touch; 0: off. At the lock its blade stood 69–79° to the forearm (headset 2026-12-03); its own settling moved the
-        /// measure by up to 51° without contact, so 25° lies below anything it reached on its own (77 − 51 = 26).
+        /// Metres the player's blade must go past his blade, towards his body, to push through (ClashPushThrough); 0: off.
+        /// Replaces "Clash Forearm Angle" (press his blade to 25° of his forearm: never reached, closest 29°, headset
+        /// 2026-12-07). Past 15 cm is beyond any sweep (150° ends 4-9 cm behind his blade) and short of the 17-27 cm the
+        /// player pushed in lock 1 of that day. A guess for the headset.
         /// </summary>
-        public static readonly SliderSpec ForearmAngle = new SliderSpec(ForearmAngleName, 0f, 60f, 5f, 25f);
+        public static readonly SliderSpec PushThrough = new SliderSpec(PushThroughName, 0f, 0.4f, 0.05f, 0.15f);
+
+        /// <summary>His sword stays in his hand until the player's sweep ends (ClashWindOut); off: it goes at the target, as before.</summary>
+        public const bool DefaultWindToTheEnd = true;
 
         /// <summary>Degrees the enemy's blade must be forced open, away from its forearm, from its angle at the lock (Nadi: 90).</summary>
         public static readonly SliderSpec LeverAngle = new SliderSpec(LeverAngleName, 30f, 180f, 5f, 90f);
@@ -62,7 +67,7 @@ namespace DMCS.Core
         /// </summary>
         public const float CircleSlack = 0.2f;
 
-        public static IEnumerable<SliderSpec> Sliders => new[] { WindArc, CircleAngle, ForearmAngle, LeverAngle, EnemyWindSpeed, EnemyWindForce, ContactDistance, ContactGrace };
+        public static IEnumerable<SliderSpec> Sliders => new[] { WindArc, CircleAngle, PushThrough, LeverAngle, EnemyWindSpeed, EnemyWindForce, ContactDistance, ContactGrace };
     }
 
     /// <summary>Geometry of the bind, in plain vectors.</summary>
@@ -183,8 +188,11 @@ namespace DMCS.Core
         /// <summary>The player forced the enemy's blade open past the lever angle.</summary>
         Levered,
 
-        /// <summary>The player pressed the enemy's blade against its own forearm.</summary>
+        /// <summary>The player pressed the enemy's blade against its own forearm (no option sets it since 2026-12-07: ClashPushThrough).</summary>
         Pressed,
+
+        /// <summary>The player pushed through: past his blade towards his body, or onto his hand or body (ClashPushThrough).</summary>
+        PushedThrough,
 
         /// <summary>The enemy wound the player's blade out.</summary>
         EnemyWound,

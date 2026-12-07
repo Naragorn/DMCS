@@ -3,7 +3,7 @@
 New
 - Overswing (testing): when an enemy finishes a wide swing, hit its blade, push it or pull its arm the way it swung, and it falls that way.
 - Disarm Strike, two new ways: Blade Hit (a hard hit on a staggered enemy's weapon) and Swing End (hit the weapon of an enemy at the end of a wide swing, no stagger needed). Each way has its own switch and its own number of hits before it can disarm.
-- Clash of Might: the blade lock is now a bind. Sweep your blade over the enemy's or draw small circles with your tip to twist its sword out of its hand; press its blade onto its forearm to stagger it. The enemy winds too, and now grips its sword with both hands. Replaces the push rounds.
+- Clash of Might: the blade lock is now a bind. Sweep your blade over the enemy's or draw small circles with your tip to twist its sword out of its hand; it comes along on your blade and flies off when you stop. Or push your blade through its blade, towards its body, and it lets go. The enemy winds too, and now grips its sword with both hands. Replaces the push rounds.
 - An enemy that gives up in the adrenaline window kneels, kneels looking up at you, or cowers.
 - The adrenaline meter shows while it fills: a ring on your wrist, a glowing weapon and hands, a heartbeat that builds up.
 - Power parry sounds: Sekiro's perfect deflect and others from FSParry Rekindled when you have it, DMCS's own deflect without it.

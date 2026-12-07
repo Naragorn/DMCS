@@ -102,10 +102,12 @@ or a blow that lands on your hilt or handle, is an ordinary parry. A weapon whos
 **On, the blade lock:** the same block locks the blades. The enemy freezes in its swing and your weapon turns heavy.
 Your blade stays where the blades met. Then it is a bind, blade against blade:
 - **Wind it out with a big sweep:** keep the blades touching and sweep your blade over his, either way, a good way
-  round (150°). His sword twists out of his hand and flies off the way you swept.
+  round (150°). His sword twists out of his hand, comes along on your blade while you keep sweeping, and flies off
+  the way you swept when you stop.
 - **Or with small circles:** keep your hands still and draw circles with your tip, close to his blade. One full
   circle and his sword is out.
-- **Press it against his arm:** push his blade down onto his own forearm while the blades touch. He staggers.
+- **Push through:** push your blade through his, towards his body (15 cm past it), or onto his hand or body. He lets
+  go of his sword.
 - **Or force it open:** push his blade 90° away from his forearm. His arm cannot hold that, and his sword flies.
 - **The enemy winds too.** If you do nothing, it winds your blade out (about 4.5 s at difficulty 50). Every bit you wind
   yourself holds it back.
@@ -256,7 +258,7 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 | Clash Female Strength Reduction | 50 % | 0–90 % | How much weaker a female enemy winds |
 | Clash Wind Arc | 150° | 90–270° | How far your big sweep over the enemy's blade must go, either way, to wind it out |
 | Clash Circle Angle | 360° | 180–1080° | How much your tip must circle, hands still, to wind it out (360° = one circle) |
-| Clash Forearm Angle | 25° | 0–60° | How close to his own forearm you must press his blade to make him stagger (0: off) |
+| Clash Push Through | 0.15 m | 0–0.4 m | How far past his blade, towards his body, you must push for him to let go of his sword. Reaching his hand or body counts too (0: off) |
 | Clash Lever Angle | 90° | 30–180° | How far you must force his blade open, away from his forearm, to beat his arm |
 | Clash Enemy Wind Speed | 60°/s | 0–360°/s | How fast the enemy winds your blade at difficulty 50 (0: never). At 60 you lose after 4.5 s if you do nothing; your own winding holds him back |
 | Clash Enemy Both Hands | on | | In a blade lock, an enemy with a free hand takes its sword in both hands |
@@ -428,6 +430,7 @@ Picking a DMCS vignette style sets *Streaks*, *Streak Length* and *Hue* (in Adva
 | Clash Enemy Wind Force | 20 N·m | 0–100 N·m | How hard the enemy turns its weapon while it winds (what you feel of it) |
 | Clash Contact Distance | 0.1 m | 0.02–0.3 m | Up to this distance the blades count as touching |
 | Clash Contact Grace | 0.3 s | 0–1 s | How long the blades may part without your winding starting over |
+| Clash Wind Out To The End | on | | A sword you wind out comes along on your blade and flies off when your sweep stops. Off: it flies the moment you have wound far enough |
 | Clash Enemy Hand Spacing | 0.09 m | 0.05–0.15 m | How far apart the enemy's two hands sit; on a short handle the second hand holds the pommel |
 | Clash Enemy Grip Blend | 0.15 s | 0–0.5 s | How long the enemy's second hand takes to reach the handle and to let go |
 

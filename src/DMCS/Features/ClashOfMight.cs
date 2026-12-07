@@ -56,6 +56,31 @@ namespace DMCS
 
         /// <summary>The player's blade got behind the enemy's: the two weapons pass through each other until it is back in front.</summary>
         private static bool _letThrough;
+
+        /// <summary>Push through (ClashPushThrough): armed once the bind settled; then the plane his blade stood in, in the world.</summary>
+        private static readonly ClashPushThrough Push = new ClashPushThrough();
+        private static Vector3 _pushPoint;
+        private static Vector3 _pushNormal;
+
+        /// <summary>The part of him the locked weapon reached (a push into his hand or body); null: past his blade.</summary>
+        private static string _pushInto;
+
+        /// <summary>
+        /// Wound out to the end (ClashWindOut): his sword, out of his hand, rides on the player's blade until the sweep stops,
+        /// then flies along the sweep.
+        /// </summary>
+        private static readonly ClashWindOut WindOut = new ClashWindOut();
+        private static Item _carried;
+        private static Item _carrier;
+        private static FixedJoint _carryJoint;
+        private static Vector3 _carryBladeDir;
+        private static Vector3 _carryFling;
+        private static string _carryWho;
+        private static float _carryLast;
+
+        /// <summary>The two swords pass through each other while one rides on the other, and a little after (no kick apart).</summary>
+        private static float _carryIgnoreUntil;
+        private const float CarryIgnoreAfter = 0.5f;
         private static readonly List<(float At, float Strength, RagdollHand Hand)> CueTicks = new List<(float At, float Strength, RagdollHand Hand)>();
         private static readonly Dictionary<WavData, AudioClip> DarkMessiahClips = new Dictionary<WavData, AudioClip>();
 
@@ -153,9 +178,9 @@ namespace DMCS
         [ModOptionSlider]
         public static float CircleAngle { get; set; } = ClashBindSettings.CircleAngle.Default;
 
-        [ModOption(name = ClashBindSettings.ForearmAngleName, tooltip = "Press his blade down against his own forearm and he staggers. How close his blade must come to his arm (degrees). 0: off.", valueSourceName = nameof(ForearmAngleValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 30)]
+        [ModOption(name = ClashBindSettings.PushThroughName, tooltip = "Or push your blade through his, towards his body, and he lets go of his sword. How far past his blade you must push (m). Reaching his hand or body counts too. 0: off.", valueSourceName = nameof(PushThroughValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 30)]
         [ModOptionSlider]
-        public static float ForearmAngle { get; set; } = ClashBindSettings.ForearmAngle.Default;
+        public static float PushThrough { get; set; } = ClashBindSettings.PushThrough.Default;
 
         [ModOption(name = ClashBindSettings.LeverAngleName, tooltip = "Or force his blade open, away from his forearm, by this much (degrees) to beat his arm and win.", valueSourceName = nameof(LeverAngleValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 31)]
         [ModOptionSlider]
@@ -176,6 +201,9 @@ namespace DMCS
         [ModOption(name = ClashBindSettings.ContactGraceName, tooltip = "How long (s) the blades may part without your winding starting over.", valueSourceName = nameof(ContactGraceValues), category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = DmcsCategories.ClashOfMightOrder * 100 + 32)]
         [ModOptionSlider]
         public static float ContactGrace { get; set; } = ClashBindSettings.ContactGrace.Default;
+
+        [ModOption(name = ClashBindSettings.WindToTheEndName, tooltip = "When you wind his sword out, it comes along on your blade and only flies off when your sweep stops. Off: it flies the moment you have wound far enough.", category = DmcsCategories.Advanced, categoryOrder = DmcsCategories.AdvancedOrder, order = (DmcsCategories.ClashOfMightOrder * 100) + 33)]
+        public static bool WindToTheEnd { get; set; } = ClashBindSettings.DefaultWindToTheEnd;
 
         [ModOption(name = ClashTwoHandsSettings.EnabledName, tooltip = "In a blade lock, an enemy with a free hand takes its sword in both hands.", category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 33)]
         public static bool EnemyBothHands { get; set; } = ClashTwoHandsSettings.DefaultEnabled;
@@ -240,7 +268,7 @@ namespace DMCS
 
         public static ModOptionFloat[] CircleAngleValues() => Floats(ClashBindSettings.CircleAngle, "0", "°");
 
-        public static ModOptionFloat[] ForearmAngleValues() => Floats(ClashBindSettings.ForearmAngle, "0", "°");
+        public static ModOptionFloat[] PushThroughValues() => Floats(ClashBindSettings.PushThrough, "0.00", " m");
 
         public static ModOptionFloat[] LeverAngleValues() => Floats(ClashBindSettings.LeverAngle, "0", "°");
 
@@ -384,6 +412,8 @@ namespace DMCS
             // Every star goes at once (feature off, level unload): wanted, not a glitch.
             FrameWatch.Expect();
             EndLock(Lock.Break(), "reset");
+            EndCarry("reset", fly: false);
+            RestoreCarryCollision();
             foreach (var id in Telegraph.Clear())
             {
                 RemoveFlash(id, fade: false);
@@ -405,6 +435,7 @@ namespace DMCS
         public static void Update()
         {
             UpdateLock();
+            UpdateCarry();
             PlayCueTicks();
             if (_timeOwned && Time.unscaledTime >= _timeEndsAt)
             {
@@ -1000,7 +1031,10 @@ namespace DMCS
             _enemyRate = EnemyWindSpeed * factor;
             _enemyWindSign = Dice.NextDouble() < 0.5 ? -1f : 1f;
             StartWindMeasure(flash);
-            _bind = new ClashBind(new ClashBindTargets(WindArc, CircleAngle, LeverAngle, ForearmAngle, _enemyRate, ContactGrace), _forearmAtLock);
+            // No forearm press since 2026-12-07 (press 0): pushing through replaces it (ClashPushThrough).
+            _bind = new ClashBind(new ClashBindTargets(WindArc, CircleAngle, LeverAngle, 0f, _enemyRate, ContactGrace), _forearmAtLock);
+            Push.Reset();
+            _pushInto = null;
             _lastTick = Time.unscaledTime;
             _nextHaptic = 0f;
             Lock.Start(Time.unscaledTime);
@@ -1008,7 +1042,7 @@ namespace DMCS
             PlayDarkMessiahVersus();
             Dmcs.Log.Debug(Channel, "blades locked with " + flash.NpcName + " (" + detail + "): enemy frozen, your " + item.data?.id + " "
                 + WeaponWeight.ToString("0", CultureInfo.InvariantCulture) + "x heavier" + held + "; sweep " + F0(WindArc) + "° over its blade or circle the tip " + F0(CircleAngle)
-                + "°, press its blade to " + F0(ForearmAngle) + "° of its forearm or open it by " + F0(LeverAngle) + "° (its blade at " + F0(_forearmAtLock)
+                + "°, push " + F(PushThrough) + " m through it or open it by " + F0(LeverAngle) + "° (its blade at " + F0(_forearmAtLock)
                 + "° to its forearm); the enemy winds " + (_enemyWindSign > 0f ? "one" : "the other") + " way at " + F0(_enemyRate)
                 + "°/s (difficulty " + Difficulty.ToString("0", CultureInfo.InvariantCulture) + ", enemy " + F(npcHeight) + " m vs you " + F(playerHeight) + " m"
                 + (female ? ", female" : "") + ")");
@@ -1042,8 +1076,19 @@ namespace DMCS
             }
             var bladeSide = SideNow();
             var contact = BladesTouch(out var apart);
-            KeepBladeInFront(bladeSide, contact);
+            KeepBladeInFront(bladeSide, contact, apart);
             var now = Time.unscaledTime;
+            if (Push.TryArm(Lock.Elapsed(now), bladeSide))
+            {
+                _pushPoint = LockPointNow();
+                _pushNormal = FrontNow();
+                Dmcs.Log.Debug(Channel, "push armed at " + F(Lock.Elapsed(now)) + " s (your blade " + F(bladeSide.Value) + " m in front): " + F(PushThrough) + " m past its blade wins");
+            }
+            if (ClashPushThrough.Through(Push.Armed, PushDepth(), PushThrough))
+            {
+                Win(ClashBindStep.PushedThrough);
+                return;
+            }
             if (_hold != null)
             {
                 if (!ClashHold.StillHolding(Lock.Elapsed(now), HoldBriefly, HoldTime))
@@ -1071,6 +1116,11 @@ namespace DMCS
             switch (step)
             {
                 case ClashBindStep.WoundOut:
+                    if (!WindToTheEnd || !StartCarry())
+                    {
+                        Win(step);
+                    }
+                    break;
                 case ClashBindStep.Levered:
                 case ClashBindStep.Pressed:
                     Win(step);
@@ -1167,7 +1217,7 @@ namespace DMCS
         /// </summary>
         private static void WindEnemyBlade()
         {
-            if (!Lock.IsLocked || _bind == null || _lockFlash == null || _lockFlash.Weapon == null || _lockFlash.Weapon.physicBody == null
+            if (!Lock.IsLocked || _bind == null || _bind.Over || _lockFlash == null || _lockFlash.Weapon == null || _lockFlash.Weapon.physicBody == null
                 || EnemyWindForce <= 0f || EnemyWindSpeed <= 0f || !TryPlayerBlade(_lockHand, out var p0, out var p1))
             {
                 return;
@@ -1215,6 +1265,20 @@ namespace DMCS
             return Vector3.Dot(new Vector3(nearest.X, nearest.Y, nearest.Z) - point, FrontNow());
         }
 
+        /// <summary>
+        /// Metres the player's blade is past the plane his blade stood in when the push armed, towards his body (ClashPushThrough):
+        /// the same whether his blade gave way or the weapons passed through each other. 0 before it armed.
+        /// </summary>
+        private static float PushDepth()
+        {
+            if (!Push.Armed || !TryPlayerBlade(_lockHand, out var a, out var b))
+            {
+                return 0f;
+            }
+            var nearest = ClashGeometry.ClosestOnSegment(V(_pushPoint), V(a), V(b));
+            return -Vector3.Dot(new Vector3(nearest.X, nearest.Y, nearest.Z) - _pushPoint, _pushNormal);
+        }
+
         /// <summary>Where the hold pulls the blade: the lock point, or a little in front of it while the blade is behind.</summary>
         private static Vector3 HoldPointNow() =>
             _letThrough && _lockFront.HasValue ? LockPointNow() + (FrontNow() * ClashFront.PullTo) : LockPointNow();
@@ -1228,7 +1292,7 @@ namespace DMCS
         /// 2-4 cm "behind" in contact, and with the collision off the follow-through then carried the blade 14-26 cm behind.
         /// Needs the hold (Clash Hold Blade) to pull.
         /// </summary>
-        private static void KeepBladeInFront(float? side, bool touching)
+        private static void KeepBladeInFront(float? side, bool touching, float apart)
         {
             if (!KeepInFront || _hold == null || _lockItem == null || _lockFlash == null || _lockFlash.Weapon == null)
             {
@@ -1240,9 +1304,9 @@ namespace DMCS
                 _lockItem.IgnoreItemCollision(_lockFlash.Weapon, true);
                 Dmcs.Log.Debug(Channel, "your blade is behind its blade (" + F(-side.Value) + " m): let back through to your side");
             }
-            else if (_letThrough && ClashFront.IsBackInFront(side))
+            else if (_letThrough && ClashFront.CollidesAgain(side, apart))
             {
-                StopLetThrough("back in front (" + F(side.Value) + " m)");
+                StopLetThrough("back in front (" + F(side.Value) + " m) and clear of it (" + F(apart) + " m)");
             }
         }
 
@@ -1278,6 +1342,13 @@ namespace DMCS
                 var handler = hit.damageStruct.damager != null ? hit.damageStruct.damager.collisionHandler : null;
                 var item = handler != null ? handler.item : null;
                 var source = HitInfo.SourceOf(hit);
+                if (item != null && item == _lockItem && target.GetInstanceID() == _lockNpc && ClashPushThrough.IntoBody(Push.Armed, PushThrough))
+                {
+                    // The locked blade pushed on into his hand, arm or body (user 2026-12-07): he lets go.
+                    _pushInto = hit.damageStruct.hitRagdollPart != null ? hit.damageStruct.hitRagdollPart.type.ToString() : "body";
+                    Win(ClashBindStep.PushedThrough);
+                    return;
+                }
                 if (!ClashRules.Interrupts(true, target.GetInstanceID() == _lockNpc, source, item != null && item == _lockItem))
                 {
                     return;
@@ -1321,8 +1392,8 @@ namespace DMCS
         private static void LogDiagnostic(float now, float apart, bool contact, float forearm, float? bladeSide)
         {
             Dmcs.Log.Debug(Channel, "lock t=" + F(Lock.Elapsed(now)) + " s: your arc " + F0(_bind.SignedArc) + "° of " + F0(WindArc) + "°, your circles " + F0(_bind.SignedCircle) + "° of "
-                + F0(CircleAngle) + "°, its blade " + F0(forearm) + "° to its forearm (" + F0(_forearmAtLock) + "° at the lock; press to " + F0(ForearmAngle) + "°, open by " + F0(LeverAngle)
-                + "°), the enemy wound " + F0(_bind.EnemyWind) + "° of " + F0(ClashBindSettings.EnemyWindTarget) + "°, advantage " + F(_bind.Advantage) + ", blades "
+                + F0(CircleAngle) + "°, push " + (Push.Armed ? F(PushDepth()) + " m of " + F(PushThrough) : "not armed") + ", its blade " + F0(forearm) + "° to its forearm (" + F0(_forearmAtLock)
+                + "° at the lock; open by " + F0(LeverAngle) + "°), the enemy wound " + F0(_bind.EnemyWind) + "° of " + F0(ClashBindSettings.EnemyWindTarget) + "°, advantage " + F(_bind.Advantage) + ", blades "
                 + (float.IsNaN(apart) ? "n/a" : F(apart) + " m") + " apart" + (contact ? " (touching)" : " (apart)")
                 + ", your blade " + (!bladeSide.HasValue ? "side n/a" : bladeSide.Value >= 0f ? "in front " + F(bladeSide.Value) + " m" : "BEHIND " + F(-bladeSide.Value) + " m")
                 + (_letThrough ? " (let through)" : string.Empty));
@@ -1392,9 +1463,11 @@ namespace DMCS
             var hand = _lockFlash.Hand;
             var name = _lockFlash.NpcName;
             var wound = how == ClashBindStep.WoundOut;
+            var pushed = how == ClashBindStep.PushedThrough;
             var byArc = Mathf.Abs(_bind.SignedArc) / Mathf.Max(1f, WindArc) >= Mathf.Abs(_bind.SignedCircle) / Mathf.Max(1f, CircleAngle);
             var wind = byArc ? _bind.SignedArc : _bind.SignedCircle;
             var detail = wound ? (byArc ? "sweeping " + F0(Mathf.Abs(wind)) + "° over its blade" : "circling your tip " + F0(Mathf.Abs(wind)) + "°")
+                : pushed ? (_pushInto != null ? "pushing your blade on into its " + _pushInto : "pushing your blade " + F(PushDepth()) + " m through its blade") + " at " + F(Lock.Elapsed(Time.unscaledTime)) + " s"
                 : how == ClashBindStep.Pressed ? "pressing its blade to " + F0(_bind.Forearm) + "° of its forearm (" + F0(_forearmAtLock) + "° at the lock)"
                 : "forcing its blade open to " + F0(_bind.Forearm) + "° (" + F0(_forearmAtLock) + "° at the lock)";
             var fling = wound ? WindFling(wind) : AwayFromPlayer(npc);
@@ -1403,12 +1476,13 @@ namespace DMCS
             var away = AwayFromPlayer(npc);
             string outcome;
             // A disarmed enemy gets the disarm reaction, not a stagger on top (a stagger push would end the game's cowering at once).
-            var disarm = DisarmStrikeSettings.ClashWinDisarms(DisarmStrike.Toggle.Enabled, wound, how == ClashBindStep.Levered, WinDisarms);
-            var disarmed = disarm && DisarmStrike.DisarmAlong(npc, hand, fling, wound ? "clash, wound out" : "clash, forced open");
+            // Pushed through, he lets go (user 2026-12-07): the sword goes as when it is wound out.
+            var disarm = DisarmStrikeSettings.ClashWinDisarms(DisarmStrike.Toggle.Enabled, wound || pushed, how == ClashBindStep.Levered, WinDisarms);
+            var disarmed = disarm && DisarmStrike.DisarmAlong(npc, hand, fling, wound ? "clash, wound out" : pushed ? "clash, pushed through" : "clash, forced open");
             PlayDarkMessiahDisarm(disarmed);
             if (disarmed)
             {
-                outcome = wound ? "you wound its sword out of its hand" : "its sword flies away";
+                outcome = wound ? "you wound its sword out of its hand" : pushed ? "it lets go of its sword" : "its sword flies away";
             }
             else
             {
@@ -1433,6 +1507,130 @@ namespace DMCS
             var axis = _lockFlash.Weapon.transform.TransformDirection(_windAxisLocal);
             var tangent = Vector3.Cross(axis, (p1 - p0).normalized) * (signedWind >= 0f ? 1f : -1f);
             return tangent.sqrMagnitude < 1e-6f ? AwayFromPlayer(_lockFlash.Npc) : ((tangent.normalized * 0.8f) + (Vector3.up * 0.3f) + (AwayFromPlayer(_lockFlash.Npc) * 0.4f)).normalized;
+        }
+
+        /// <summary>
+        /// Wound out to the end (ClashWindOut, Nadi 2026-12-07: "hätte sie gerne wirklich zuende raus gedreht"). The lock is
+        /// won when the winding reaches its target, but the sword does not fly yet: it leaves his hand and rides on the
+        /// player's blade (a fixed joint, the two swords passing through each other) until the sweep stops, the blades part or
+        /// a second has passed, then flies along the sweep. False: nothing to carry (disarms off, his hand empty, no rigid
+        /// bodies); the caller wins the usual way.
+        /// </summary>
+        private static bool StartCarry()
+        {
+            var npc = _lockFlash.Npc;
+            var hand = _lockFlash.Hand;
+            var weapon = _lockFlash.Weapon;
+            var carrier = _lockItem;
+            var carrierBody = carrier != null && carrier.physicBody != null ? carrier.physicBody.rigidBody : null;
+            var body = weapon != null && weapon.physicBody != null ? weapon.physicBody.rigidBody : null;
+            var holds = hand != null && hand.grabbedHandle != null && hand.grabbedHandle.item == weapon;
+            if (!DisarmStrikeSettings.ClashWinDisarms(DisarmStrike.Toggle.Enabled, true, false, WinDisarms) || !holds || carrierBody == null || body == null
+                || !TryPlayerBlade(_lockHand, out var p0, out var p1))
+            {
+                return false;
+            }
+            var name = _lockFlash.NpcName;
+            var byArc = Mathf.Abs(_bind.SignedArc) / Mathf.Max(1f, WindArc) >= Mathf.Abs(_bind.SignedCircle) / Mathf.Max(1f, CircleAngle);
+            var wind = byArc ? _bind.SignedArc : _bind.SignedCircle;
+            var detail = byArc ? "sweeping " + F0(Mathf.Abs(wind)) + "° over its blade" : "circling your tip " + F0(Mathf.Abs(wind)) + "°";
+            _carryFling = WindFling(wind);
+            Cue(won: true, LockPointNow(), _lockHand);
+            EndLock(Lock.Decide(), "you won");
+            if (!DisarmStrike.DisarmAlong(npc, hand, _carryFling, "clash, wound out", fling: false))
+            {
+                Dmcs.Log.Debug(Channel, "you won the clash against " + name + " " + detail + ": its sword would not leave its hand");
+                Adrenaline.Add(AdrenalineSource.ClashWin, name);
+                return true;
+            }
+            carrier.IgnoreItemCollision(weapon, true);
+            body.velocity = carrierBody.GetPointVelocity(body.worldCenterOfMass);
+            body.angularVelocity = carrierBody.angularVelocity;
+            _carryJoint = body.gameObject.AddComponent<FixedJoint>();
+            _carryJoint.connectedBody = carrierBody;
+            _carried = weapon;
+            _carrier = carrier;
+            _carryWho = name;
+            _carryBladeDir = (p1 - p0).normalized;
+            _carryLast = Time.unscaledTime;
+            _carryIgnoreUntil = float.PositiveInfinity;
+            WindOut.Start();
+            Dmcs.Log.Debug(Channel, "you won the clash against " + name + " " + detail + ": its sword leaves its hand and comes along on your blade until your sweep stops");
+            Adrenaline.Add(AdrenalineSource.ClashWin, name);
+            return true;
+        }
+
+        /// <summary>Every frame while a wound-out sword rides on the player's blade, and a little after (the swords' collision comes back).</summary>
+        private static void UpdateCarry()
+        {
+            var now = Time.unscaledTime;
+            if (_carryJoint == null)
+            {
+                if (_carried != null && now >= _carryIgnoreUntil)
+                {
+                    RestoreCarryCollision();
+                }
+                return;
+            }
+            var dt = now - _carryLast;
+            _carryLast = now;
+            var hand = _carrier != null ? _carrier.mainHandler : null;
+            if (_carried == null || hand == null || _carried.mainHandler != null)
+            {
+                EndCarry(_carried != null && _carried.mainHandler != null ? "someone took it" : "your blade left your hand", fly: false);
+                return;
+            }
+            var step = 0f;
+            if (TryPlayerBlade(hand, out var p0, out var p1))
+            {
+                var dir = (p1 - p0).normalized;
+                step = Vector3.Angle(_carryBladeDir, dir);
+                _carryBladeDir = dir;
+            }
+            var body = _carried.physicBody;
+            if (dt > 0f && step / dt >= ClashWindOut.StopRate && body != null && body.velocity.sqrMagnitude > 0.04f)
+            {
+                // The way it flies: where the sweep took it while still moving, a little up.
+                _carryFling = (body.velocity.normalized + (Vector3.up * 0.2f)).normalized;
+            }
+            if (WindOut.Tick(dt, step, touching: true))
+            {
+                EndCarry(WindOut.Ended == ClashWindOutEnd.SweepStopped ? "your sweep stopped" : "a second after the win", fly: true);
+            }
+        }
+
+        private static void EndCarry(string why, bool fly)
+        {
+            if (_carryJoint != null)
+            {
+                UnityEngine.Object.Destroy(_carryJoint);
+            }
+            _carryJoint = null;
+            var flew = fly && _carried != null && _carried.physicBody != null && _carried.mainHandler == null && DisarmStrike.FlingForce > 0f;
+            if (flew)
+            {
+                _carried.physicBody.AddForce(_carryFling * DisarmStrike.FlingForce, ForceMode.VelocityChange);
+            }
+            PlayDarkMessiahDisarm(flew);
+            if (_carried != null)
+            {
+                Dmcs.Log.Debug(Channel, (_carryWho ?? "the enemy") + "'s sword " + (flew ? "flies off" : "drops") + " (" + why + ") " + F(WindOut.Elapsed) + " s after the win, "
+                    + F0(WindOut.Extra) + "° further");
+            }
+            WindOut.Stop();
+            // The swords still overlap: they pass through each other a little longer, then collide again.
+            _carryIgnoreUntil = Time.unscaledTime + CarryIgnoreAfter;
+        }
+
+        private static void RestoreCarryCollision()
+        {
+            if (_carrier != null && _carried != null)
+            {
+                _carrier.IgnoreItemCollision(_carried, false);
+            }
+            _carried = null;
+            _carrier = null;
+            _carryWho = null;
         }
 
         /// <summary>The player lost the lock: per Lose Outcome the weapon flies away and/or the player takes the hit; the enemy swings on.</summary>

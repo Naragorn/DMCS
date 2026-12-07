@@ -19,7 +19,7 @@ wait-level
 press DMCS "Reset To Defaults"
 expect-option DMCS "Clash Wind Arc" 150
 expect-option DMCS "Clash Circle Angle" 360
-expect-option DMCS "Clash Forearm Angle" 25
+expect-option DMCS "Clash Push Through" 0.15
 expect-option DMCS "Clash Lever Angle" 90
 expect-option DMCS "Clash Enemy Wind Speed" 60
 set-option DMCS "Debug Logging" true
@@ -36,7 +36,7 @@ mark
 await-log 30 blade flashes
 player-parry
 expect-log blades locked with HumanMale
-expect-log sweep 150° over its blade or circle the tip 360°, press its blade to 25° of its forearm or open it by 90°
+expect-log sweep 150° over its blade or circle the tip 360°, push 0.15 m through it or open it by 90°
 wait 3.5
 expect-no-log the enemy wound your blade out
 await-log 3 the enemy wound your blade out
@@ -45,7 +45,7 @@ expect-no-log you won the clash
 player-grab SwordLongCommon hand=both
 
 # 2. Forearm probe, Enemy Wind Speed 0 (no clock): push the controller 0.25 m towards the enemy for 3 s while locked.
-# Expect the angle lines; a win here would be a "pressing its blade to" line (logged, not required: not measured yet).
+# Expect the angle lines. Since 2026-12-07 a push 0.15 m through its blade wins (ClashPushThrough); whether player-push gets there is not measured.
 set-option DMCS "Clash Enemy Wind Speed" 0
 spawn-npc HumanMale distance=1.5 angle=0 container=CivilianMeleeSword
 mark
@@ -54,7 +54,7 @@ player-parry
 expect-log blades locked with HumanMale1
 player-push 0.25 3
 expect-log ° to its forearm (
-expect-log at the lock; press to 25°
+expect-log at the lock; open by 90°
 expect-no-log forcing its blade open
 expect-no-log the enemy wound your blade out
 screenshot forearm-press of=npc

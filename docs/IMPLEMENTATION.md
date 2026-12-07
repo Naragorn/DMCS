@@ -1183,6 +1183,7 @@ a real physical weapon hit (held-weapon attribution) and how the stagger *feels*
 
 | Date | Step | Result |
 |---|---|---|
+| 2026-12-07 | 5 | Clash: push through (0.15 m past his blade or onto his body wins), forearm press removed, collision back only when clear, a wound-out sword rides on the blade until the sweep stops (section "Clash: push through, wound out to the end"). Unit tests 1515 **PASS**; no harness (user tests in the headset). |
 | 2026-12-07 | 2, 4, 10 | Headset log 2026-12-07 (section "Headset log 2026-12-07"): the weapon glow snapped off after 33 criticals (`GaugeDisplay` finishes a fade-out before a new look); meter points once per strike and none from a body, a charge knocks down once per strike. Unit tests 1493 **PASS**. Harness: `step10-a` 5b red on 0620180, green after; 14 adrenaline and charge scenarios **PASS** (`20261207-142108`, `-143526`). |
 | 2026-12-06 | all | Full suite on Windows, game 1.4.0, DMCS cea3f12 (runs `20261206-083711` to `-090608`): 31 of 37 **PASS** at the first go (the probe `step3i-b` not run). Two DMCS bugs found and fixed (Swing End Disarm on a still sword, the swing's pull), four scenario or harness causes; details in "Harness suite on Windows, 2026-12-06". Reruns on the fixes (`-091007` to `-092007`): every scenario **PASS** except `step3i-overswing`, whose harness grab of the dummy's arm failed in 2 of 7 runs. Unit tests 1467 **PASS**. |
 | 2026-11-30 | 10 | No flicker: frame watch (Debug Logging) and ten fixes (section "No flicker"). Unit tests 1069 **PASS** (88 new). Harness before (51ce911, watch only): 22 glitches over `step10-a` (all six sections) and `step10-b`; after: `step10-a` + `step10-b` **PASS**, 0 glitches, Double Fatality slow-motion 1.21 s → 4.24 s. Films before/after. Regression `step4a`–`step4e`, `step4d-b`, `step5a`–`step5c`, `step8`, `step9` **11/11 PASS** (20261130-113305); the watch found three more heartbeat drops there (fixes 11, 12), then `step4d-b`, `step5c`, `step8`, `step10-a/b` **PASS** with 0 glitches. |
@@ -1936,3 +1937,49 @@ Built:
   a penetration into a collider group holding a destroyed `BoxCollider` (657 in the 2026-12-05 log, none in any
   harness run, which loads DMCS alone). DMCS, Throat Balls and Achilles create no `BoxCollider` (their debug markers are
   spheres). The one `FATAL` line is QuickSwings (`WeightLess/Class1.cs:87`).
+
+## Clash: push through, wound out to the end (2026-12-07)
+
+Nadi, headset 2026-12-07: "da zum gegner durchdrücken geht nicht wie erwartet. hätte gedacht er lässt los wenn ich über
+sein handgelenk drücke oder spätestens in seinen körper hinein. ... und ihm die waffe rausdrehen das ging aber beim letzten
+try gings sie zu früh schon weg"; later "hab einfach durchgedrückt einmal bis in seinem Körper rein ... Stattdessen spazzed
+es out"; build: "ja bau beides". No harness ("keine harness runs ich teste selber").
+
+**Read in that day's log (8 locks, a diagnostic line every 0.1 s).**
+- The hold does not keep the blade at the lock point: the blades went up to 0.38 m apart; the blade 0.27-0.31 m behind his
+  (locks 1-3). Pushing through: lock 1, 12:23:05, HumanFemale66: 25 cm apart at 0.42 s, behind at 0.62 s and let through,
+  back in front 0.73 s (collision on), let through again 0.88 s, 17-27 cm behind 1.03-1.25 s, then `Broken: the enemy let
+  go of its weapon` at 1.35 s: no winner, no cue. Derived, not measured: each time the collision came back while the
+  blades still crossed further along, the physics threw them apart; his sword fell out of his hand.
+- The forearm press never fired: closest 29° of the 25° needed (lock 5).
+- The wound-out sword went in the frame the sweep crossed 150°, mid-sweep (lock 8: 86° at 1.91 s, 108° at 2.02 s, 157° at
+  2.10 s), and stayed rigid until then.
+
+**Built.**
+- `ClashPushThrough` (Core): arms 0.5 s into the lock once the blade is on its own side (not behind by more than 2 cm), so
+  the swing that locked the blades does not count (2026-12-03: 14-48 cm behind within 0.3 s; lock 2 above: 31 cm at
+  0.11 s). When it arms, the plane of his blade is fixed in the world (`_pushPoint`, `_pushNormal`); the depth is the
+  player's blade past that plane towards his body, the same whether his blade gave way or the weapons passed through each
+  other. *Clash Push Through* (0.15 m, 0-0.4, 0 = off; Clash of Might tab) past it wins (`ClashBindStep.PushedThrough`);
+  so does the locked weapon touching his hand, arm or body once armed (`OnCreatureHit`, before the interrupt rule). The
+  win disarms like a wound-out sword (All Disarms on), flung away from the player, log `pushing your blade x m through its
+  blade` / `on into its <part>`, outcome `it lets go of its sword`. Lock diagnostic: `push x m of 0.15` or `not armed`.
+  A 150° sweep ends 4-9 cm past his blade, below 0.15 m.
+- *Clash Forearm Angle* removed (its option saved index 5 = 25° in the user's Options.opt would have kept it on); the
+  bind gets press 0. `ClashForearmRule`'s press branch stays in Core, unused.
+- `ClashFront.CollidesAgain`: the weapons collide again only when the blade is back in front and the blades are more than
+  3 cm apart (before: 1 cm in front was enough).
+- `ClashWindOut` (Core) and the carry (*Clash Wind Out To The End*, Advanced, on): at the winding target the lock is won
+  (cue, Clash Win adrenaline), his sword leaves his hand without a fling (`DisarmStrike.DisarmAlong(..., fling: false)`),
+  a `FixedJoint` puts it on the player's blade, the two swords pass through each other. It flies (`FlingForce` along its
+  last way while the sweep was fast, else along the winding) when the blade's direction turns slower than 45°/s for 0.1 s,
+  or 1 s after the win; it drops if the player lets go or someone takes it. The swords collide again 0.5 s later. Logs:
+  `its sword leaves its hand and comes along on your blade until your sweep stops`, `<name>'s sword flies off (your sweep
+  stopped) t s after the win, x° further`. Off: the sword flies at the target as before. Not built: his wrist turning
+  with the winding before the target (a turn of his hand by IK would snap back when the sword leaves it).
+
+**Tests.** Unit: `ClashPushThroughTests`, `ClashFrontCollidesAgainTests`, `ClashWindOutTests` (22 new); 1515 **PASS**.
+Option metadata tests follow the new options. Harness scenarios `step5c`, `step5d` follow the renamed option and log
+text; not run (user's decision). **Not verified:** everything in the game: whether a push reaches 0.15 m past the fixed
+plane in practice, whether a sweep grazing his hand ends the lock early (the body-contact rule fires on any part once
+armed), how the carried sword looks and flies, whether the joint jolts the player's weapon.

@@ -138,6 +138,17 @@ namespace DMCS.Core
         /// behind (headset 2026-12-03: 2-4 cm at the start, 14-26 cm after).
         /// </summary>
         public static bool LetsThrough(float? side, bool touching) => !touching && IsBehind(side);
+
+        /// <summary>The blades must be this far apart (m) before the weapons collide again: clear of each other.</summary>
+        public const float ClearOf = 0.03f;
+
+        /// <summary>
+        /// The weapons collide again once the blade is back in front and clear of his blade. Before 2026-12-07 back in front
+        /// by 1 cm was enough while the blades could still cross further along; the collision came back with the weapons
+        /// inside each other and threw them apart (headset 2026-12-07, lock 1: let through and back four times in 0.7 s,
+        /// then his sword fell out of his hand; derived from the log, the forces were not measured).
+        /// </summary>
+        public static bool CollidesAgain(float? side, float apart) => IsBackInFront(side) && !float.IsNaN(apart) && apart > ClearOf;
     }
 
     public enum BlockVerdict

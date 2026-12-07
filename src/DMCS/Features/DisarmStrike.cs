@@ -928,14 +928,14 @@ namespace DMCS
         /// Disarm Strike itself is off too, as it is Clash of Might's own outcome) and Twist Disarm: the hand lets go, the
         /// weapon flies off along the direction (Fling Force), then the same no-regrab lock as every other disarm path.
         /// </summary>
-        internal static bool DisarmAlong(Creature target, RagdollHand hand, Vector3 direction, string how, CollisionInstance hit = null)
+        internal static bool DisarmAlong(Creature target, RagdollHand hand, Vector3 direction, string how, CollisionInstance hit = null, bool fling = true)
         {
             if (target == null || target.isKilled || !Holds(hand))
             {
                 return false;
             }
             var dropped = new List<string>();
-            Release(target, hand, hit, dropped, true, direction);
+            Release(target, hand, hit, dropped, fling, direction);
             if (dropped.Count == 0)
             {
                 return false;
