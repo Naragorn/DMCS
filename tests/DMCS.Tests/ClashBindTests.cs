@@ -527,11 +527,80 @@ public class ClashBindTests
     {
         Assert.Equal(150f, ClashBindSettings.WindArc.Default);
         Assert.Equal(360f, ClashBindSettings.CircleAngle.Default);
-        Assert.Equal(0.15f, ClashBindSettings.PushThrough.Default);
+        Assert.Equal(0.2f, ClashBindSettings.PushThrough.Default);
+        Assert.Equal(4f, ClashBindSettings.MinDuration.Default);
         Assert.Equal(90f, ClashBindSettings.LeverAngle.Default);
         Assert.Equal(60f, ClashBindSettings.EnemyWindSpeed.Default);
         Assert.Equal(270f, ClashBindSettings.EnemyWindTarget);
         Assert.Equal(100f, ClashSettings.WeaponWeight.Default);
         Assert.Equal(200f, ClashSettings.WeaponWeight.Max);
+    }
+}
+
+/// <summary>
+/// Clash Min Duration (Nadi 2026-12-07: "viel zu kurz und zu schnell gewonnen ... die letzten 2-3 waren ok aber ei auch zu
+/// kurz"): no player win before the lock has lasted its minimum; the enemy's may come any time.
+/// </summary>
+public class ClashBindMinDurationTests
+{
+    private const float Frame = 1f / 90f;
+
+    private static ClashBind Bind(float minSeconds, float enemyRate = 60f) =>
+        new ClashBind(new ClashBindTargets(arc: 150f, circle: 360f, lever: 90f, press: 0f, enemyRate: enemyRate, contactGrace: 0.3f, minSeconds: minSeconds), forearmAtLock: 77f);
+
+    [Fact]
+    public void A_sweep_done_early_is_decided_when_the_minimum_is_over()
+    {
+        var b = Bind(minSeconds: 4f);
+        var step = ClashBindStep.None;
+        var t = 0f;
+        for (; t < 1.5f; t += Frame)
+        {
+            step = b.Tick(new ClashBindFrame(Frame, 160f * Frame, 0f, true, true, 77f));
+            Assert.Equal(ClashBindStep.None, step);
+        }
+        for (; step == ClashBindStep.None && t < 6f; t += Frame)
+        {
+            step = b.Tick(new ClashBindFrame(Frame, 0f, 0f, true, true, 77f));
+        }
+
+        Assert.Equal(ClashBindStep.WoundOut, step);
+        Assert.InRange(b.Elapsed, 4f - Frame, 4f + Frame);
+    }
+
+    [Fact]
+    public void The_enemy_can_still_win_before_the_minimum()
+    {
+        var b = Bind(minSeconds: 8f);
+        var step = ClashBindStep.None;
+        for (var t = 0f; step == ClashBindStep.None && t < 6f; t += Frame)
+        {
+            step = b.Tick(new ClashBindFrame(Frame, 0f, 0f, true, true, 77f));
+        }
+
+        Assert.Equal(ClashBindStep.EnemyWound, step);
+        Assert.InRange(b.Elapsed, 4.5f - Frame, 4.5f + Frame);
+    }
+
+    [Fact]
+    public void Overpowering_him_holds_his_winding()
+    {
+        var b = Bind(minSeconds: 4f);
+        for (var t = 0f; t < 3f; t += Frame)
+        {
+            b.Tick(new ClashBindFrame(Frame, 0f, 0f, true, true, 77f, overpowering: true));
+        }
+
+        Assert.Equal(0f, b.EnemyWind, 3);
+        Assert.False(b.Over);
+    }
+
+    [Fact]
+    public void Without_a_minimum_it_is_decidable_at_once()
+    {
+        var b = Bind(minSeconds: 0f);
+
+        Assert.True(b.Decidable);
+        Assert.Equal(ClashBindStep.WoundOut, b.Tick(new ClashBindFrame(Frame, 151f, 0f, true, true, 77f)));
     }
 }

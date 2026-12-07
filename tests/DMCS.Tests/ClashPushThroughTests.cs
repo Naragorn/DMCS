@@ -5,84 +5,148 @@ namespace DMCS.Tests;
 
 /// <summary>
 /// Push through (Nadi 2026-12-07: "hab einfach durchgedrückt einmal bis in seinem Körper rein. Dann hätte ich eigentlich
-/// erwartet zu gewinnen. Stattdessen spazzed es out"). Headset log of that day, lock 1: the blade went 17-27 cm past his,
-/// the weapons passed through each other and collided again four times, then his sword fell out of his hand and the lock
-/// ended without a winner.
+/// erwartet zu gewinnen"). Second round the same day: "viel zu kurz und zu schnell gewonnen die ersten clashs" - armed at
+/// 0.5 s while the blades jumped about, 3 of 11 locks were won at 0.65-0.69 s without a push.
 /// </summary>
 public class ClashPushThroughTests
 {
-    [Fact]
-    public void The_swing_that_locked_the_blades_does_not_arm_it()
-    {
-        // Lock 2 of that log: the follow-through carried the blade 31 cm behind his 0.11 s into the lock.
-        var push = new ClashPushThrough();
+    private const float Frame = 1f / 90f;
 
-        Assert.False(push.TryArm(0.11f, 0.03f));
-        Assert.False(push.TryArm(0.3f, 0.10f));
+    private static ClashPushThrough Calm(float from = 0f, float until = 1.3f)
+    {
+        var push = new ClashPushThrough();
+        for (var t = from; t <= until; t += Frame)
+        {
+            push.TryArm(t, Frame, 0.02f, touching: true, passing: false);
+        }
+        return push;
+    }
+
+    [Fact]
+    public void The_blades_jumping_about_at_the_start_do_not_arm_it()
+    {
+        // 14:58:58: behind 2-10 cm and passing through at 0.1-0.5 s, armed at 0.50 s and won at 0.69 s.
+        var push = new ClashPushThrough();
+        var t = 0f;
+        for (; t < 1.5f; t += Frame)
+        {
+            var jumping = ((int)(t / 0.1f) % 2) == 0;
+            push.TryArm(t, Frame, jumping ? -0.05f : 0.02f, touching: !jumping, passing: jumping);
+        }
+
         Assert.False(push.Armed);
     }
 
     [Fact]
-    public void It_arms_once_the_bind_has_settled_with_the_blade_on_its_own_side()
+    public void It_arms_after_a_second_once_the_blades_have_touched_calmly_for_a_moment()
     {
-        var push = new ClashPushThrough();
+        var early = Calm(0f, ClashPushThrough.SettleSeconds - 0.05f);
+        Assert.False(early.Armed);
 
-        Assert.True(push.TryArm(ClashPushThrough.SettleSeconds, 0.08f));
+        var push = Calm(0f, ClashPushThrough.SettleSeconds + Frame);
         Assert.True(push.Armed);
-        Assert.False(push.TryArm(ClashPushThrough.SettleSeconds + 0.1f, 0.08f));
     }
 
     [Fact]
-    public void A_blade_still_behind_after_the_settle_waits_until_it_is_back()
+    public void A_calm_moment_must_last_before_it_arms()
     {
         var push = new ClashPushThrough();
+        var t = 1f;
+        for (; t < 1f + ClashPushThrough.CalmFor - (2 * Frame); t += Frame)
+        {
+            push.TryArm(t, Frame, 0.02f, touching: true, passing: false);
+        }
+        Assert.False(push.Armed);
 
-        Assert.False(push.TryArm(0.6f, -0.10f));
-        Assert.False(push.TryArm(0.8f, null));
-        Assert.True(push.TryArm(0.93f, -0.02f));
+        push.TryArm(t, Frame, -0.04f, touching: true, passing: false);
+        for (var u = 0f; u < ClashPushThrough.CalmFor - (2 * Frame); u += Frame)
+        {
+            push.TryArm(t += Frame, Frame, 0.02f, touching: true, passing: false);
+        }
+        Assert.False(push.Armed);
     }
 
     [Theory]
-    [InlineData(0.14f, false)]
-    [InlineData(0.15f, true)]
-    [InlineData(0.27f, true)]
-    public void Fifteen_centimetres_past_his_blade_wins(float depth, bool through)
+    [InlineData(0.19f, false)]
+    [InlineData(0.20f, true)]
+    [InlineData(0.30f, true)]
+    public void Twenty_centimetres_behind_his_blade_held_for_a_moment_wins(float behind, bool wins)
     {
-        Assert.Equal(through, ClashPushThrough.Through(armed: true, depth, distance: 0.15f));
+        var push = Calm();
+        var won = false;
+        for (var t = 0f; t < ClashPushThrough.HoldFor + (2 * Frame); t += Frame)
+        {
+            won |= push.Tick(Frame, -behind, 0.2f, decidable: true);
+        }
+
+        Assert.Equal(wins, won);
     }
 
     [Fact]
-    public void Nothing_wins_before_it_is_armed_or_when_switched_off()
+    public void A_jolt_through_his_blade_is_no_push()
     {
-        Assert.False(ClashPushThrough.Through(armed: false, 0.4f, 0.15f));
-        Assert.False(ClashPushThrough.Through(armed: true, 0.4f, 0f));
-        Assert.False(ClashPushThrough.IntoBody(armed: false, 0.15f));
-        Assert.False(ClashPushThrough.IntoBody(armed: true, 0f));
+        var push = Calm();
+        var won = false;
+        for (var i = 0; i < 10; i++)
+        {
+            won |= push.Tick(Frame, -0.3f, 0.2f, decidable: true);
+            won |= push.Tick(Frame, 0.01f, 0.2f, decidable: true);
+        }
+
+        Assert.False(won);
     }
 
     [Fact]
-    public void Reaching_his_hand_or_body_wins_once_armed()
+    public void Before_the_lock_has_lasted_its_minimum_the_push_waits_and_overpowers()
     {
-        Assert.True(ClashPushThrough.IntoBody(armed: true, 0.15f));
+        var push = Calm();
+        for (var t = 0f; t < 1f; t += Frame)
+        {
+            Assert.False(push.Tick(Frame, -0.3f, 0.2f, decidable: false));
+        }
+        Assert.True(push.Overpowering);
+
+        Assert.True(push.Tick(Frame, -0.3f, 0.2f, decidable: true));
+    }
+
+    [Fact]
+    public void Nothing_wins_unarmed_or_switched_off()
+    {
+        var unarmed = new ClashPushThrough();
+        Assert.False(unarmed.Tick(1f, -0.4f, 0.2f, decidable: true));
+        Assert.False(unarmed.Overpowering);
+
+        var off = Calm();
+        Assert.False(off.Tick(1f, -0.4f, 0f, decidable: true));
+        Assert.False(ClashPushThrough.IntoBody(armed: true, 0f, decidable: true));
+        Assert.False(ClashPushThrough.IntoBody(armed: false, 0.2f, decidable: true));
+        Assert.False(ClashPushThrough.IntoBody(armed: true, 0.2f, decidable: false));
+        Assert.True(ClashPushThrough.IntoBody(armed: true, 0.2f, decidable: true));
     }
 
     [Fact]
     public void The_big_sweep_over_his_blade_stays_short_of_it()
     {
-        // A 150° sweep ends about 0.87 of the blades' distance behind his blade: 4-6 cm in that log, at most 9 cm at the
-        // contact distance of 10 cm.
-        Assert.False(ClashPushThrough.Through(armed: true, 0.087f, ClashBindSettings.PushThrough.Default));
+        // A 150° sweep ends about 0.87 of the blades' distance behind his blade: 4-6 cm in the headset logs, at most 9 cm.
+        var push = Calm();
+        var won = false;
+        for (var t = 0f; t < 1f; t += Frame)
+        {
+            won |= push.Tick(Frame, -0.087f, ClashBindSettings.PushThrough.Default, decidable: true);
+        }
+
+        Assert.False(won);
     }
 
     [Fact]
     public void Reset_disarms()
     {
-        var push = new ClashPushThrough();
-        push.TryArm(1f, 0f);
+        var push = Calm();
 
         push.Reset();
 
         Assert.False(push.Armed);
+        Assert.Equal(0f, push.Past);
     }
 }
 

@@ -4,25 +4,50 @@ namespace DMCS.Core
 {
     /// <summary>
     /// Push through in a blade lock (Nadi 2026-12-07: "hab einfach durchgedrückt einmal bis in seinem Körper rein. Dann hätte
-    /// ich eigentlich erwartet zu gewinnen"; build: "ja bau beides"). Pushing the blade well past his, towards his body, or
-    /// onto his hand or body wins: he lets go. Replaces pressing his blade to his forearm, which never fired (closest 29° of
-    /// the 25° needed in that day's log).
-    /// Armed only once the bind has settled with the player's blade on its own side: the swing that locked the blades
-    /// carries the blade past his on its own (headset 2026-12-03: 14-48 cm within 0.3 s; 2026-12-07 lock 2: 31 cm at
-    /// 0.11 s). The caller fixes the plane of his blade when it arms and measures the depth from there, so it counts the
-    /// same whether his blade gave way or the weapons passed through each other.
+    /// ich eigentlich erwartet zu gewinnen"; build: "ja bau beides"). Pushing the blade past his, towards his body, and
+    /// keeping it there, or onto his hand or body, wins: he lets go. Replaces pressing his blade to his forearm, which never
+    /// fired (closest 29° of the 25° needed in that day's log).
+    /// Second build, same day (Nadi: "viel zu kurz und zu schnell gewonnen die ersten clashs"): the first armed 0.5 s into
+    /// the lock while the blades still jumped about and measured from a plane fixed at that moment; his own blade settling
+    /// (37-96° to his forearm within 0.5 s) carried the player's blade 15 cm past that plane 0.15-0.2 s later, and 3 of 11
+    /// locks were won at 0.65-0.69 s without a push. Now it arms only once the blades have touched calmly for
+    /// <see cref="CalmFor"/> after <see cref="SettleSeconds"/>, the depth is the blade behind his blade as it is now, and it
+    /// must stay that deep for <see cref="HoldFor"/>.
     /// </summary>
     public sealed class ClashPushThrough
     {
-        /// <summary>Seconds into the lock before a push can count.</summary>
-        public const float SettleSeconds = 0.5f;
+        /// <summary>Seconds into the lock before it can arm.</summary>
+        public const float SettleSeconds = 1f;
+
+        /// <summary>Seconds the blades must touch, the player's on its own side and not passing through, before it arms.</summary>
+        public const float CalmFor = 0.3f;
+
+        /// <summary>Seconds the blade must stay past the distance: a push, not a jolt.</summary>
+        public const float HoldFor = 0.25f;
+
+        private float _calm;
+        private float _past;
 
         public bool Armed { get; private set; }
 
-        /// <summary>True in the frame it arms: after the settle, with the blade not behind his (ClashFront.BehindBy).</summary>
-        public bool TryArm(float elapsed, float? side)
+        /// <summary>Seconds the blade has stayed past the distance.</summary>
+        public float Past => _past;
+
+        /// <param name="elapsed">Seconds of the lock so far.</param>
+        /// <param name="dt">Real seconds of this frame.</param>
+        /// <param name="side">Metres the player's blade is in front of his blade (+) or behind it (−); null: unknown.</param>
+        /// <param name="touching">The blades touch (Clash Contact Distance).</param>
+        /// <param name="passing">The weapons pass through each other (ClashFront).</param>
+        /// <returns>True in the frame it arms.</returns>
+        public bool TryArm(float elapsed, float dt, float? side, bool touching, bool passing)
         {
-            if (Armed || elapsed < SettleSeconds || !side.HasValue || side.Value < -ClashFront.BehindBy)
+            if (Armed)
+            {
+                return false;
+            }
+            var calm = touching && !passing && side.HasValue && side.Value >= 0f;
+            _calm = calm ? _calm + Math.Max(0f, dt) : 0f;
+            if (elapsed < SettleSeconds || _calm < CalmFor - 1e-4f)
             {
                 return false;
             }
@@ -30,15 +55,34 @@ namespace DMCS.Core
             return true;
         }
 
-        /// <param name="armed">The bind has settled (<see cref="TryArm"/>).</param>
-        /// <param name="depth">Metres the player's blade is past the plane his blade stood in when it armed (towards his body).</param>
-        /// <param name="distance">Clash Push Through (m); 0: off.</param>
-        public static bool Through(bool armed, float depth, float distance) => armed && distance > 0f && depth >= distance;
+        /// <param name="dt">Real seconds of this frame.</param>
+        /// <param name="side">Metres the player's blade is in front of his blade (+) or behind it (−); null: unknown.</param>
+        /// <param name="distance">Clash Push Distance (m); 0: off.</param>
+        /// <param name="decidable">The lock has lasted its minimum (Clash Min Duration).</param>
+        /// <returns>True: pushed through, he lets go.</returns>
+        public bool Tick(float dt, float? side, float distance, bool decidable)
+        {
+            if (!Armed || distance <= 0f)
+            {
+                _past = 0f;
+                return false;
+            }
+            _past = side.HasValue && -side.Value >= distance ? _past + Math.Max(0f, dt) : 0f;
+            return decidable && _past >= HoldFor - 1e-4f;
+        }
+
+        /// <summary>The blade stays past the distance: the enemy is overpowered and does not wind meanwhile.</summary>
+        public bool Overpowering => Armed && _past > 0f;
 
         /// <summary>The locked weapon reached his hand, arm or body.</summary>
-        public static bool IntoBody(bool armed, float distance) => armed && distance > 0f;
+        public static bool IntoBody(bool armed, float distance, bool decidable) => armed && distance > 0f && decidable;
 
-        public void Reset() => Armed = false;
+        public void Reset()
+        {
+            Armed = false;
+            _calm = 0f;
+            _past = 0f;
+        }
     }
 
     /// <summary>

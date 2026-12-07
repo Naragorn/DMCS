@@ -1183,6 +1183,7 @@ a real physical weapon hit (held-weapon attribution) and how the stagger *feels*
 
 | Date | Step | Result |
 |---|---|---|
+| 2026-12-07 | 5 | Clash second round (too short, won too fast): push arms only after calm contact past 1 s, 0.2 m held 0.25 s, min lock 4 s; unit tests 1520 **PASS**. |
 | 2026-12-07 | 5 | Clash: push through (0.15 m past his blade or onto his body wins), forearm press removed, collision back only when clear, a wound-out sword rides on the blade until the sweep stops (section "Clash: push through, wound out to the end"). Unit tests 1515 **PASS**; no harness (user tests in the headset). |
 | 2026-12-07 | 2, 4, 10 | Headset log 2026-12-07 (section "Headset log 2026-12-07"): the weapon glow snapped off after 33 criticals (`GaugeDisplay` finishes a fade-out before a new look); meter points once per strike and none from a body, a charge knocks down once per strike. Unit tests 1493 **PASS**. Harness: `step10-a` 5b red on 0620180, green after; 14 adrenaline and charge scenarios **PASS** (`20261207-142108`, `-143526`). |
 | 2026-12-06 | all | Full suite on Windows, game 1.4.0, DMCS cea3f12 (runs `20261206-083711` to `-090608`): 31 of 37 **PASS** at the first go (the probe `step3i-b` not run). Two DMCS bugs found and fixed (Swing End Disarm on a still sword, the swing's pull), four scenario or harness causes; details in "Harness suite on Windows, 2026-12-06". Reruns on the fixes (`-091007` to `-092007`): every scenario **PASS** except `step3i-overswing`, whose harness grab of the dummy's arm failed in 2 of 7 runs. Unit tests 1467 **PASS**. |
@@ -1983,3 +1984,30 @@ Option metadata tests follow the new options. Harness scenarios `step5c`, `step5
 text; not run (user's decision). **Not verified:** everything in the game: whether a push reaches 0.15 m past the fixed
 plane in practice, whether a sweep grazing his hand ends the lock early (the body-contact rule fires on any part once
 armed), how the carried sword looks and flies, whether the joint jolts the player's weapon.
+
+### Second round, same day: too short, won too fast
+
+Nadi: "viel zu kurz und zu schnell gewonnen die ersten clashs. die letzten 2-3 waren ok aber ei auch zu kurz" (DMCS db51a72,
+Player.log 14:52-16:06 UTC). 11 locks, all won:
+
+| Won by | Locks | Seconds into the lock |
+|---|---|---|
+| Push through | 8 | 0.65, 0.66, 0.69, 1.42, 1.71, 1.72, 2.75, 3.21 |
+| Wound out (sweep 152°, circles 363° and 374°) | 3 | 1.83, 2.03, 3.05; each sword rode 1.01 s on the blade (time up, 177-289° further: the sweep never stopped) |
+
+The three wins at 0.65-0.69 s: it armed at 0.50 s while the blades still jumped (2-12 cm behind and passing through at
+0.1-0.5 s), and the plane fixed at that moment was useless: his own blade settled (37-96° to his forearm within 0.5 s)
+and carried the player's blade 15 cm past it 0.15-0.2 s later (14:58:58: `push 0.05 m` at 0.62 s with the blade 4 cm in
+front of his).
+
+Changed:
+- `ClashPushThrough` arms after 1 s once the blades have touched calmly for 0.3 s (player's blade on its side, not passing
+  through); the depth is the blade behind his blade as it is now (`SideNow`), and it must stay at least *Clash Push
+  Distance* (0.2 m; renamed from *Clash Push Through* so the saved 0.15 does not carry over) for 0.25 s. While it stays
+  past, the enemy does not wind (`ClashBindFrame.Overpowering`).
+- *Clash Min Duration* (4 s, 0-8, Clash of Might tab, order 22): `ClashBindTargets.MinSeconds`; `ClashBind.Decidable`
+  gates every player win (a sweep done sooner is decided when the time is up, if the arc still holds); the enemy's win
+  is not gated (270° in 4.5 s at difficulty 50 if the player does nothing). The push and the body contact wait for it too.
+  Diagnostic: `push x m of 0.20 (t s)`, `wins wait until 4.00 s`.
+- Unit tests 1520 **PASS** (`ClashPushThroughTests` rewritten, `ClashBindMinDurationTests`). No harness (user's decision).
+  Not verified: whether 4 s and 0.2 m feel right; whether the enemy's 4.5 s clock now beats a player who winds slowly.

@@ -100,14 +100,15 @@ of its hand. Those are the two conditions: angle, speed and where along the blad
 or a blow that lands on your hilt or handle, is an ordinary parry. A weapon whose grip takes only one hand cannot clash.
 
 **On, the blade lock:** the same block locks the blades. The enemy freezes in its swing and your weapon turns heavy.
-Your blade stays where the blades met. Then it is a bind, blade against blade:
+Your blade stays where the blades met. Then it is a bind, blade against blade. It lasts at least 4 s before you can
+win it; a win you reach sooner counts when the time is up. The enemy can win sooner.
 - **Wind it out with a big sweep:** keep the blades touching and sweep your blade over his, either way, a good way
   round (150°). His sword twists out of his hand, comes along on your blade while you keep sweeping, and flies off
   the way you swept when you stop.
 - **Or with small circles:** keep your hands still and draw circles with your tip, close to his blade. One full
   circle and his sword is out.
-- **Push through:** push your blade through his, towards his body (15 cm past it), or onto his hand or body. He lets
-  go of his sword.
+- **Push through:** once the blades have settled, push your blade through his, towards his body (20 cm past it), and
+  hold it there for a moment, or push on into his hand or body. He lets go of his sword.
 - **Or force it open:** push his blade 90° away from his forearm. His arm cannot hold that, and his sword flies.
 - **The enemy winds too.** If you do nothing, it winds your blade out (about 4.5 s at difficulty 50). Every bit you wind
   yourself holds it back.
@@ -252,13 +253,14 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 | Clash Flash Sound | DMCS 1 | Off, DMCS 1–4 | The warning sound. DMCS 1: a deep boom with a metallic ring, after Sekiro's perilous-attack cue. DMCS 2: the same, short. DMCS 3: darker and longer. DMCS 4: bright, cuts through the fight |
 | Clash Flash Game Sound | Off | Off, Metal Hit, Focus Ready, Gravity Pulse | One of the game's own sounds on top (Metal Hit also sparks) |
 | Clash Flash Sound Volume | 0.8 | 0–1 | Volume of the DMCS sound |
+| Clash Min Duration | 4 s | 0–8 s | How long a blade lock lasts at least before you can win it. Wins you reach sooner count once the time is up; the enemy can win sooner (0: off) |
 | Clash Difficulty | 50 | 0–200 | How fast and hard enemies wind in a lock: 0 not at all, 100 twice as fast as 50, 200 you hardly have a chance |
 | Clash Difficulty Scales With Height | on | | Taller enemies wind faster, smaller ones slower (in proportion) |
 | Clash Difficulty Scales With Gender | on | | Female enemies wind slower |
 | Clash Female Strength Reduction | 50 % | 0–90 % | How much weaker a female enemy winds |
 | Clash Wind Arc | 150° | 90–270° | How far your big sweep over the enemy's blade must go, either way, to wind it out |
 | Clash Circle Angle | 360° | 180–1080° | How much your tip must circle, hands still, to wind it out (360° = one circle) |
-| Clash Push Through | 0.15 m | 0–0.4 m | How far past his blade, towards his body, you must push for him to let go of his sword. Reaching his hand or body counts too (0: off) |
+| Clash Push Distance | 0.2 m | 0–0.4 m | How far past his blade, towards his body, you must push and hold your blade for him to let go of his sword. Reaching his hand or body counts too (0: off) |
 | Clash Lever Angle | 90° | 30–180° | How far you must force his blade open, away from his forearm, to beat his arm |
 | Clash Enemy Wind Speed | 60°/s | 0–360°/s | How fast the enemy winds your blade at difficulty 50 (0: never). At 60 you lose after 4.5 s if you do nothing; your own winding holds him back |
 | Clash Enemy Both Hands | on | | In a blade lock, an enemy with a free hand takes its sword in both hands |

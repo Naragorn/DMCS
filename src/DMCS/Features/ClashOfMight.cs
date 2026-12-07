@@ -59,8 +59,6 @@ namespace DMCS
 
         /// <summary>Push through (ClashPushThrough): armed once the bind settled; then the plane his blade stood in, in the world.</summary>
         private static readonly ClashPushThrough Push = new ClashPushThrough();
-        private static Vector3 _pushPoint;
-        private static Vector3 _pushNormal;
 
         /// <summary>The part of him the locked weapon reached (a push into his hand or body); null: past his blade.</summary>
         private static string _pushInto;
@@ -156,6 +154,10 @@ namespace DMCS
 
         public static ModOptionString[] ModeValues() => ClashModes.All.Select(v => new ModOptionString(v, v)).ToArray();
 
+        [ModOption(name = ClashBindSettings.MinDurationName, tooltip = "How long (s) a blade lock lasts at least before you can win it. Wins you reach sooner count once the time is up. The enemy can still win any time. 0: off.", valueSourceName = nameof(MinDurationValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 22)]
+        [ModOptionSlider]
+        public static float MinDuration { get; set; } = ClashBindSettings.MinDuration.Default;
+
         [ModOption(name = ClashFightSettings.DifficultyName, tooltip = "How fast and hard enemies wind in a blade lock. 0: not at all; 50: some; 100: twice as fast; 200: you hardly have a chance.", valueSourceName = nameof(DifficultyValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 23)]
         [ModOptionSlider]
         public static float Difficulty { get; set; } = ClashFightSettings.Difficulty.Default;
@@ -178,7 +180,7 @@ namespace DMCS
         [ModOptionSlider]
         public static float CircleAngle { get; set; } = ClashBindSettings.CircleAngle.Default;
 
-        [ModOption(name = ClashBindSettings.PushThroughName, tooltip = "Or push your blade through his, towards his body, and he lets go of his sword. How far past his blade you must push (m). Reaching his hand or body counts too. 0: off.", valueSourceName = nameof(PushThroughValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 30)]
+        [ModOption(name = ClashBindSettings.PushThroughName, tooltip = "Or push your blade through his, towards his body, and hold it there: he lets go of his sword. How far past his blade you must push (m). Reaching his hand or body counts too. 0: off.", valueSourceName = nameof(PushThroughValues), category = DmcsCategories.ClashOfMight, categoryOrder = DmcsCategories.ClashOfMightOrder, order = 30)]
         [ModOptionSlider]
         public static float PushThrough { get; set; } = ClashBindSettings.PushThrough.Default;
 
@@ -269,6 +271,8 @@ namespace DMCS
         public static ModOptionFloat[] CircleAngleValues() => Floats(ClashBindSettings.CircleAngle, "0", "°");
 
         public static ModOptionFloat[] PushThroughValues() => Floats(ClashBindSettings.PushThrough, "0.00", " m");
+
+        public static ModOptionFloat[] MinDurationValues() => Floats(ClashBindSettings.MinDuration, "0.0", " s");
 
         public static ModOptionFloat[] LeverAngleValues() => Floats(ClashBindSettings.LeverAngle, "0", "°");
 
@@ -1032,7 +1036,7 @@ namespace DMCS
             _enemyWindSign = Dice.NextDouble() < 0.5 ? -1f : 1f;
             StartWindMeasure(flash);
             // No forearm press since 2026-12-07 (press 0): pushing through replaces it (ClashPushThrough).
-            _bind = new ClashBind(new ClashBindTargets(WindArc, CircleAngle, LeverAngle, 0f, _enemyRate, ContactGrace), _forearmAtLock);
+            _bind = new ClashBind(new ClashBindTargets(WindArc, CircleAngle, LeverAngle, 0f, _enemyRate, ContactGrace, MinDuration), _forearmAtLock);
             Push.Reset();
             _pushInto = null;
             _lastTick = Time.unscaledTime;
@@ -1078,13 +1082,14 @@ namespace DMCS
             var contact = BladesTouch(out var apart);
             KeepBladeInFront(bladeSide, contact, apart);
             var now = Time.unscaledTime;
-            if (Push.TryArm(Lock.Elapsed(now), bladeSide))
+            var dt = now - _lastTick;
+            _lastTick = now;
+            if (Push.TryArm(Lock.Elapsed(now), dt, bladeSide, contact, _letThrough))
             {
-                _pushPoint = LockPointNow();
-                _pushNormal = FrontNow();
-                Dmcs.Log.Debug(Channel, "push armed at " + F(Lock.Elapsed(now)) + " s (your blade " + F(bladeSide.Value) + " m in front): " + F(PushThrough) + " m past its blade wins");
+                Dmcs.Log.Debug(Channel, "push armed at " + F(Lock.Elapsed(now)) + " s (the blades touched calmly for " + F(ClashPushThrough.CalmFor) + " s): "
+                    + F(PushThrough) + " m behind its blade for " + F(ClashPushThrough.HoldFor) + " s wins");
             }
-            if (ClashPushThrough.Through(Push.Armed, PushDepth(), PushThrough))
+            if (Push.Tick(dt, bladeSide, PushThrough, _bind.Decidable))
             {
                 Win(ClashBindStep.PushedThrough);
                 return;
@@ -1103,11 +1108,9 @@ namespace DMCS
                     _hold.connectedAnchor = HoldPointNow();
                 }
             }
-            var dt = now - _lastTick;
-            _lastTick = now;
             var near = !float.IsNaN(apart) && apart <= ContactDistance + ClashBindSettings.CircleSlack;
             var forearm = ForearmNow();
-            var step = _bind.Tick(new ClashBindFrame(dt, ArcStep(), CircleStep(dt), contact, near, forearm));
+            var step = _bind.Tick(new ClashBindFrame(dt, ArcStep(), CircleStep(dt), contact, near, forearm, Push.Overpowering));
             Feel(now);
             if (Lock.DiagnosticDue(now))
             {
@@ -1265,18 +1268,11 @@ namespace DMCS
             return Vector3.Dot(new Vector3(nearest.X, nearest.Y, nearest.Z) - point, FrontNow());
         }
 
-        /// <summary>
-        /// Metres the player's blade is past the plane his blade stood in when the push armed, towards his body (ClashPushThrough):
-        /// the same whether his blade gave way or the weapons passed through each other. 0 before it armed.
-        /// </summary>
+        /// <summary>Metres the player's blade is behind his blade as it is now, towards his body (ClashPushThrough); 0 in front or unknown.</summary>
         private static float PushDepth()
         {
-            if (!Push.Armed || !TryPlayerBlade(_lockHand, out var a, out var b))
-            {
-                return 0f;
-            }
-            var nearest = ClashGeometry.ClosestOnSegment(V(_pushPoint), V(a), V(b));
-            return -Vector3.Dot(new Vector3(nearest.X, nearest.Y, nearest.Z) - _pushPoint, _pushNormal);
+            var side = SideNow();
+            return side.HasValue ? Mathf.Max(0f, -side.Value) : 0f;
         }
 
         /// <summary>Where the hold pulls the blade: the lock point, or a little in front of it while the blade is behind.</summary>
@@ -1342,7 +1338,7 @@ namespace DMCS
                 var handler = hit.damageStruct.damager != null ? hit.damageStruct.damager.collisionHandler : null;
                 var item = handler != null ? handler.item : null;
                 var source = HitInfo.SourceOf(hit);
-                if (item != null && item == _lockItem && target.GetInstanceID() == _lockNpc && ClashPushThrough.IntoBody(Push.Armed, PushThrough))
+                if (item != null && item == _lockItem && target.GetInstanceID() == _lockNpc && ClashPushThrough.IntoBody(Push.Armed, PushThrough, _bind != null && _bind.Decidable))
                 {
                     // The locked blade pushed on into his hand, arm or body (user 2026-12-07): he lets go.
                     _pushInto = hit.damageStruct.hitRagdollPart != null ? hit.damageStruct.hitRagdollPart.type.ToString() : "body";
@@ -1392,7 +1388,8 @@ namespace DMCS
         private static void LogDiagnostic(float now, float apart, bool contact, float forearm, float? bladeSide)
         {
             Dmcs.Log.Debug(Channel, "lock t=" + F(Lock.Elapsed(now)) + " s: your arc " + F0(_bind.SignedArc) + "° of " + F0(WindArc) + "°, your circles " + F0(_bind.SignedCircle) + "° of "
-                + F0(CircleAngle) + "°, push " + (Push.Armed ? F(PushDepth()) + " m of " + F(PushThrough) : "not armed") + ", its blade " + F0(forearm) + "° to its forearm (" + F0(_forearmAtLock)
+                + F0(CircleAngle) + "°, push " + (Push.Armed ? F(PushDepth()) + " m of " + F(PushThrough) + " (" + F(Push.Past) + " s)" : "not armed")
+                + (_bind.Decidable ? "" : ", wins wait until " + F(MinDuration) + " s") + ", its blade " + F0(forearm) + "° to its forearm (" + F0(_forearmAtLock)
                 + "° at the lock; open by " + F0(LeverAngle) + "°), the enemy wound " + F0(_bind.EnemyWind) + "° of " + F0(ClashBindSettings.EnemyWindTarget) + "°, advantage " + F(_bind.Advantage) + ", blades "
                 + (float.IsNaN(apart) ? "n/a" : F(apart) + " m") + " apart" + (contact ? " (touching)" : " (apart)")
                 + ", your blade " + (!bladeSide.HasValue ? "side n/a" : bladeSide.Value >= 0f ? "in front " + F(bladeSide.Value) + " m" : "BEHIND " + F(-bladeSide.Value) + " m")

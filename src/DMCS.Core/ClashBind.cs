@@ -13,7 +13,8 @@ namespace DMCS.Core
         public const string WindArcName = "Clash Wind Arc";
         public const string CircleAngleName = "Clash Circle Angle";
         public const string LeverAngleName = "Clash Lever Angle";
-        public const string PushThroughName = "Clash Push Through";
+        public const string PushThroughName = "Clash Push Distance";
+        public const string MinDurationName = "Clash Min Duration";
         public const string WindToTheEndName = "Clash Wind Out To The End";
         public const string EnemyWindSpeedName = "Clash Enemy Wind Speed";
         public const string EnemyWindForceName = "Clash Enemy Wind Force";
@@ -32,12 +33,20 @@ namespace DMCS.Core
         public static readonly SliderSpec CircleAngle = new SliderSpec(CircleAngleName, 180f, 1080f, 30f, 360f);
 
         /// <summary>
-        /// Metres the player's blade must go past his blade, towards his body, to push through (ClashPushThrough); 0: off.
+        /// Metres the player's blade must stay behind his blade, towards his body, to push through (ClashPushThrough); 0: off.
         /// Replaces "Clash Forearm Angle" (press his blade to 25° of his forearm: never reached, closest 29°, headset
-        /// 2026-12-07). Past 15 cm is beyond any sweep (150° ends 4-9 cm behind his blade) and short of the 17-27 cm the
-        /// player pushed in lock 1 of that day. A guess for the headset.
+        /// 2026-12-07). Beyond any sweep (150° ends 4-9 cm behind his blade) and short of the 27 cm the player pushed in lock 1
+        /// of that day. Was "Clash Push Through" at 0.15 m for one test round (8 of 11 locks won by it, 3 of them 0.15-0.2 s after it armed, without a
+        /// push): a new name so the saved 0.15 does not carry over. A guess for the headset.
         /// </summary>
-        public static readonly SliderSpec PushThrough = new SliderSpec(PushThroughName, 0f, 0.4f, 0.05f, 0.15f);
+        public static readonly SliderSpec PushThrough = new SliderSpec(PushThroughName, 0f, 0.4f, 0.05f, 0.2f);
+
+        /// <summary>
+        /// Seconds a lock lasts at least before the player can win it (Nadi 2026-12-07: "viel zu kurz und zu schnell gewonnen
+        /// ... die letzten 2-3 waren ok aber ei auch zu kurz": those took 1.3-2.75 s). The enemy can still win any time (it
+        /// winds 270° in 4.5 s at difficulty 50 if the player does nothing). A guess for the headset.
+        /// </summary>
+        public static readonly SliderSpec MinDuration = new SliderSpec(MinDurationName, 0f, 8f, 0.5f, 4f);
 
         /// <summary>His sword stays in his hand until the player's sweep ends (ClashWindOut); off: it goes at the target, as before.</summary>
         public const bool DefaultWindToTheEnd = true;
@@ -67,7 +76,7 @@ namespace DMCS.Core
         /// </summary>
         public const float CircleSlack = 0.2f;
 
-        public static IEnumerable<SliderSpec> Sliders => new[] { WindArc, CircleAngle, PushThrough, LeverAngle, EnemyWindSpeed, EnemyWindForce, ContactDistance, ContactGrace };
+        public static IEnumerable<SliderSpec> Sliders => new[] { WindArc, CircleAngle, PushThrough, MinDuration, LeverAngle, EnemyWindSpeed, EnemyWindForce, ContactDistance, ContactGrace };
     }
 
     /// <summary>Geometry of the bind, in plain vectors.</summary>
@@ -201,7 +210,8 @@ namespace DMCS.Core
     /// <summary>The targets of one bind.</summary>
     public readonly struct ClashBindTargets
     {
-        public ClashBindTargets(float arc, float circle, float lever, float press, float enemyRate, float contactGrace)
+        // minSeconds: no player win before the lock has lasted this long (Clash Min Duration); the enemy's may come any time.
+        public ClashBindTargets(float arc, float circle, float lever, float press, float enemyRate, float contactGrace, float minSeconds = 0f)
         {
             Arc = Math.Max(1f, arc);
             Circle = Math.Max(1f, circle);
@@ -209,7 +219,10 @@ namespace DMCS.Core
             Press = Math.Max(0f, press);
             EnemyRate = Math.Max(0f, enemyRate);
             ContactGrace = Math.Max(0f, contactGrace);
+            MinSeconds = Math.Max(0f, minSeconds);
         }
+
+        public float MinSeconds { get; }
 
         public float Arc { get; }
         public float Circle { get; }
@@ -228,7 +241,8 @@ namespace DMCS.Core
         /// <param name="touching">The blades touch (Clash Contact Distance).</param>
         /// <param name="near">The blades are near enough for the tip's circles (Contact Distance + Circle Slack).</param>
         /// <param name="forearm">The enemy blade's angle to its forearm now (degrees; NaN: unknown).</param>
-        public ClashBindFrame(float dt, float arcStep, float circleStep, bool touching, bool near, float forearm)
+        /// <param name="overpowering">The player's blade is pushed through his (ClashPushThrough): the enemy does not wind meanwhile.</param>
+        public ClashBindFrame(float dt, float arcStep, float circleStep, bool touching, bool near, float forearm, bool overpowering = false)
         {
             Dt = dt;
             ArcStep = arcStep;
@@ -236,7 +250,10 @@ namespace DMCS.Core
             Touching = touching;
             Near = near;
             Forearm = forearm;
+            Overpowering = overpowering;
         }
+
+        public bool Overpowering { get; }
 
         public float Dt { get; }
         public float ArcStep { get; }
@@ -281,6 +298,12 @@ namespace DMCS.Core
 
         public bool Over { get; private set; }
 
+        /// <summary>Seconds of the lock so far (the frames' real time).</summary>
+        public float Elapsed { get; private set; }
+
+        /// <summary>The lock has lasted its minimum: a player win can be decided (Clash Min Duration).</summary>
+        public bool Decidable => Elapsed >= _targets.MinSeconds - 1e-4f;
+
         /// <summary>0..1: how near the player is to any of the wins.</summary>
         public float Progress =>
             Math.Min(1f, Math.Max(
@@ -296,12 +319,13 @@ namespace DMCS.Core
             {
                 return ClashBindStep.None;
             }
-            var active = 0f;
+            Elapsed += f.Dt;
+            var active = f.Overpowering ? _targets.EnemyRate * f.Dt : 0f;
             if (f.Touching)
             {
                 _arcApart = 0f;
                 SignedArc += f.ArcStep;
-                active = Math.Abs(f.ArcStep);
+                active = Math.Max(active, Math.Abs(f.ArcStep));
                 _forearm = f.Forearm;
             }
             else if ((_arcApart += f.Dt) > _targets.ContactGrace)
@@ -326,16 +350,19 @@ namespace DMCS.Core
 
         private ClashBindStep Decide(bool touching)
         {
-            if (Math.Abs(SignedArc) >= _targets.Arc || Math.Abs(SignedCircle) >= _targets.Circle)
+            if (Decidable)
             {
-                return ClashBindStep.WoundOut;
-            }
-            switch (ClashForearmRule.Judge(_forearmAtLock, _forearm, touching, _targets.Press, _targets.Lever))
-            {
-                case ClashForearm.Pressed:
-                    return ClashBindStep.Pressed;
-                case ClashForearm.Opened:
-                    return ClashBindStep.Levered;
+                if (Math.Abs(SignedArc) >= _targets.Arc || Math.Abs(SignedCircle) >= _targets.Circle)
+                {
+                    return ClashBindStep.WoundOut;
+                }
+                switch (ClashForearmRule.Judge(_forearmAtLock, _forearm, touching, _targets.Press, _targets.Lever))
+                {
+                    case ClashForearm.Pressed:
+                        return ClashBindStep.Pressed;
+                    case ClashForearm.Opened:
+                        return ClashBindStep.Levered;
+                }
             }
             return _targets.EnemyRate > 0f && EnemyWind >= ClashBindSettings.EnemyWindTarget ? ClashBindStep.EnemyWound : ClashBindStep.None;
         }

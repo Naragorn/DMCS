@@ -268,6 +268,7 @@ public class ModOptionMetadataTests
                 (ClashSettings.FlashSoundName, "System.String", "ArrowList"),
                 (ClashSettings.FlashGameSoundName, "System.String", "ArrowList"),
                 (ClashSettings.FlashSoundVolumeName, "System.Single", "Slider"),
+                (ClashBindSettings.MinDurationName, "System.Single", "Slider"),
                 (ClashFightSettings.DifficultyName, "System.Single", "Slider"),
                 (ClashFightSettings.ScalesWithHeightName, "System.Boolean", "ArrowList"),
                 (ClashFightSettings.ScalesWithGenderName, "System.Boolean", "ArrowList"),

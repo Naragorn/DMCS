@@ -13,7 +13,8 @@ option-exists DMCS "Clash Difficulty Scales With Gender" category="Clash of Migh
 option-exists DMCS "Clash Female Strength Reduction" category="Clash of Might" type=Single interaction=Slider save=true
 option-exists DMCS "Clash Wind Arc" category="Clash of Might" type=Single interaction=Slider save=true
 option-exists DMCS "Clash Circle Angle" category="Clash of Might" type=Single interaction=Slider save=true
-option-exists DMCS "Clash Push Through" category="Clash of Might" type=Single interaction=Slider save=true
+option-exists DMCS "Clash Push Distance" category="Clash of Might" type=Single interaction=Slider save=true
+option-exists DMCS "Clash Min Duration" category="Clash of Might" type=Single interaction=Slider save=true
 option-exists DMCS "Clash Lever Angle" category="Clash of Might" type=Single interaction=Slider save=true
 option-exists DMCS "Clash Enemy Wind Speed" category="Clash of Might" type=Single interaction=Slider save=true
 option-exists DMCS "Clash Enemy Wind Force" category="Advanced" type=Single interaction=Slider save=true
@@ -31,7 +32,8 @@ option-exists DMCS "Adrenaline Per Clash Win" category=Advanced type=Int32 inter
 expect-option DMCS "Clash of Might Mode" On
 expect-option DMCS "Clash Wind Arc" 150
 expect-option DMCS "Clash Circle Angle" 360
-expect-option DMCS "Clash Push Through" 0.15
+expect-option DMCS "Clash Push Distance" 0.2
+expect-option DMCS "Clash Min Duration" 4
 expect-option DMCS "Clash Lever Angle" 90
 expect-option DMCS "Clash Enemy Wind Speed" 60
 expect-option DMCS "Clash Difficulty" 50
@@ -75,7 +77,7 @@ player-invincible false
 player-parry
 expect-log blades locked with HumanMale
 expect-log held at the lock point (Spring 3.00/0.50, slack 0.02 m)
-expect-log sweep 150° over its blade or circle the tip 360°, push 0.15 m through it or open it by 90°
+expect-log sweep 150° over its blade or circle the tip 360°, push 0.20 m through it or open it by 90°
 expect-log 100x heavier
 screenshot clash-locked of=npc
 await-log 8 the enemy wound your blade out
