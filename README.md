@@ -100,7 +100,7 @@ of its hand. Those are the two conditions: angle, speed and where along the blad
 or a blow that lands on your hilt or handle, is an ordinary parry. A weapon whose grip takes only one hand cannot clash.
 
 **On, the blade lock:** the same block locks the blades. The enemy freezes in its swing and your weapon turns heavy.
-Your blade stays where the blades met. Then it is a bind, blade against blade. It lasts at least 4 s before you can
+Your blade stays where the blades met. Then it is a bind, blade against blade. It lasts at least 2 s before you can
 win it; a win you reach sooner counts when the time is up. The enemy can win sooner.
 - **Wind it out with a big sweep:** keep the blades touching and sweep your blade over his, either way, a good way
   round (150°). His sword twists out of his hand, comes along on your blade while you keep sweeping, and flies off
@@ -253,7 +253,7 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 | Clash Flash Sound | DMCS 1 | Off, DMCS 1–4 | The warning sound. DMCS 1: a deep boom with a metallic ring, after Sekiro's perilous-attack cue. DMCS 2: the same, short. DMCS 3: darker and longer. DMCS 4: bright, cuts through the fight |
 | Clash Flash Game Sound | Off | Off, Metal Hit, Focus Ready, Gravity Pulse | One of the game's own sounds on top (Metal Hit also sparks) |
 | Clash Flash Sound Volume | 0.8 | 0–1 | Volume of the DMCS sound |
-| Clash Min Duration | 4 s | 0–8 s | How long a blade lock lasts at least before you can win it. Wins you reach sooner count once the time is up; the enemy can win sooner (0: off) |
+| Clash Min Duration | 2 s | 0–8 s | How long a blade lock lasts at least before you can win it. Wins you reach sooner count once the time is up; the enemy can win sooner (0: off) |
 | Clash Difficulty | 50 | 0–200 | How fast and hard enemies wind in a lock: 0 not at all, 100 twice as fast as 50, 200 you hardly have a chance |
 | Clash Difficulty Scales With Height | on | | Taller enemies wind faster, smaller ones slower (in proportion) |
 | Clash Difficulty Scales With Gender | on | | Female enemies wind slower |

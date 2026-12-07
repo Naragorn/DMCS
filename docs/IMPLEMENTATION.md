@@ -1183,7 +1183,7 @@ a real physical weapon hit (held-weapon attribution) and how the stagger *feels*
 
 | Date | Step | Result |
 |---|---|---|
-| 2026-12-07 | 5 | Clash second round (too short, won too fast): push arms only after calm contact past 1 s, 0.2 m held 0.25 s, min lock 4 s; unit tests 1520 **PASS**. |
+| 2026-12-07 | 5 | Clash second round (too short, won too fast): push arms only after calm contact past 1 s, 0.2 m held 0.25 s, min lock 4 s, then 2 s by the user's test; unit tests 1520 **PASS**. |
 | 2026-12-07 | 5 | Clash: push through (0.15 m past his blade or onto his body wins), forearm press removed, collision back only when clear, a wound-out sword rides on the blade until the sweep stops (section "Clash: push through, wound out to the end"). Unit tests 1515 **PASS**; no harness (user tests in the headset). |
 | 2026-12-07 | 2, 4, 10 | Headset log 2026-12-07 (section "Headset log 2026-12-07"): the weapon glow snapped off after 33 criticals (`GaugeDisplay` finishes a fade-out before a new look); meter points once per strike and none from a body, a charge knocks down once per strike. Unit tests 1493 **PASS**. Harness: `step10-a` 5b red on 0620180, green after; 14 adrenaline and charge scenarios **PASS** (`20261207-142108`, `-143526`). |
 | 2026-12-06 | all | Full suite on Windows, game 1.4.0, DMCS cea3f12 (runs `20261206-083711` to `-090608`): 31 of 37 **PASS** at the first go (the probe `step3i-b` not run). Two DMCS bugs found and fixed (Swing End Disarm on a still sword, the swing's pull), four scenario or harness causes; details in "Harness suite on Windows, 2026-12-06". Reruns on the fixes (`-091007` to `-092007`): every scenario **PASS** except `step3i-overswing`, whose harness grab of the dummy's arm failed in 2 of 7 runs. Unit tests 1467 **PASS**. |
@@ -2011,3 +2011,10 @@ Changed:
   Diagnostic: `push x m of 0.20 (t s)`, `wins wait until 4.00 s`.
 - Unit tests 1520 **PASS** (`ClashPushThroughTests` rewritten, `ClashBindMinDurationTests`). No harness (user's decision).
   Not verified: whether 4 s and 0.2 m feel right; whether the enemy's 4.5 s clock now beats a player who winds slowly.
+
+**Default 2 s (Nadi, same evening: "habe den wert von 4 auf 2 ab da wars ok dafor war schlecht", "mach 2 standard").**
+Player.log 15:18-15:30 UTC: with 4 s the locks took 3.8-6.1 s; from 15:23 on, with 2 s, 2.0-4.8 s (one 8.4 s). Of those
+twelve locks: winding 7, push into his body (RightHand, Torso twice, Head) 4, lost 1 (let go of the weapon), and one
+broken at 0.21 s (his sword left his hand at the lock). Noticed, not changed: the lost lock's 20 damage took the
+player from 116.67 to 36.67 health (80): `Creature.Damage` applies more than the amount given (not read in the
+decompile yet).

@@ -44,9 +44,10 @@ namespace DMCS.Core
         /// <summary>
         /// Seconds a lock lasts at least before the player can win it (Nadi 2026-12-07: "viel zu kurz und zu schnell gewonnen
         /// ... die letzten 2-3 waren ok aber ei auch zu kurz": those took 1.3-2.75 s). The enemy can still win any time (it
-        /// winds 270° in 4.5 s at difficulty 50 if the player does nothing). A guess for the headset.
+        /// winds 270° in 4.5 s at difficulty 50 if the player does nothing). Headset, same day: 4 s was bad, 2 s ok ("habe den
+        /// wert von 4 auf 2 ab da wars ok dafor war schlecht", "mach 2 standard"); with 2 s the locks took 2.0-4.8 s, one 8.4 s.
         /// </summary>
-        public static readonly SliderSpec MinDuration = new SliderSpec(MinDurationName, 0f, 8f, 0.5f, 4f);
+        public static readonly SliderSpec MinDuration = new SliderSpec(MinDurationName, 0f, 8f, 0.5f, 2f);
 
         /// <summary>His sword stays in his hand until the player's sweep ends (ClashWindOut); off: it goes at the target, as before.</summary>
         public const bool DefaultWindToTheEnd = true;

@@ -528,7 +528,7 @@ public class ClashBindTests
         Assert.Equal(150f, ClashBindSettings.WindArc.Default);
         Assert.Equal(360f, ClashBindSettings.CircleAngle.Default);
         Assert.Equal(0.2f, ClashBindSettings.PushThrough.Default);
-        Assert.Equal(4f, ClashBindSettings.MinDuration.Default);
+        Assert.Equal(2f, ClashBindSettings.MinDuration.Default);
         Assert.Equal(90f, ClashBindSettings.LeverAngle.Default);
         Assert.Equal(60f, ClashBindSettings.EnemyWindSpeed.Default);
         Assert.Equal(270f, ClashBindSettings.EnemyWindTarget);
