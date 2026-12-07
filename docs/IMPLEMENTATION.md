@@ -2066,3 +2066,44 @@ Next (proposed, not built): drive the body's turn ourselves, smoothly and rate-l
 the handle, as far as the off shoulder needs to come within arm's reach), and let the game's limb IK place both arms
 (the main hand pinned where the swing has it, the off hand on the pommel). Continuous by construction; the harness can
 check the chest's per-frame turn against the limit. The diagnostics run with Debug Logging only.
+
+### The body turns itself (built the same evening, Nadi: "ja bau das")
+
+`ClashBodyTurn` (Core, 28 unit tests) and `ClashEnemyGrip`: before the game's limb IK (BipedIKCustom.OnPreUpdateEvent,
+LateUpdate after the animator) the upper body turns about the body's up through the Spine bone, spread 0.3/0.4/0.3 over
+Spine, Chest and UpperChest, by the smallest turn that brings the off shoulder within 0.95 × the arm's length of the
+hand's place (at most 50°); where that falls short it leans towards the handle (at most 20°, never away). Both follow
+the need at 120°/s at most and never past their limit × the eased grip weight, so they are 0 when the grip is. The
+main hand stays pinned to its animated place; the off hand's place is set from the main hand's animated pose before the
+turn (the grip point no longer hangs under the turning bone). The spine goes back to the animation's pose in Update
+(before the animator), so a turn is never added to last frame's. The grip blends out instead of letting go at once when
+the sword leaves the main hand (`ClashTwoHands.Holds`; at once only when the enemy dies): the grip point rides on the
+main hand's bone, not on the flying sword, and letting go at once would snap the turned body back. Limits are a probe
+override (`DMCS_GRIP_TURN`, "max=50;lean=20;rate=120;reach=0.95"); the full-body code and its probe knobs are gone.
+Debug Logging logs `grip jolt` when the grip changes its turn of the chest by more than 10° from one frame to the next
+(the rotation the turn and the IK add to the animated chest, against the frame before); step5e expects none.
+
+Windows harness, step5e (one lock each; "IK" = the chest's turn change caused by the IK or the turn in one frame, "seen" =
+the chest's move against the body between two drawn frames, which includes the animation's own settling):
+
+| Grip | Runs | IK change in one frame | Seen in one frame | `grip jolt` |
+|---|---|---|---|---|
+| full-body IK (before) | 10 | 13.9 / 19.0 / 28.6 / 1.0 / 3.7 / 10.3 / 28.6 / 13.9 / 22.5 / 3.3° | 14.0-29.5° | (no check) |
+| turn only (max 50°) | 3 | ≤ 2.9° (rate) | 5.4 / 4.4 / 3.3° | 0 |
+| turn and lean | 8 | ≤ 3.3° turn, ≤ 1.7° lean (rate) | 4.7 / 3.6 / 2.3 / 2.9 / 6.1 / 2.1 / 3.3 / 4.1° | 0 (3 runs with the final check) |
+
+One more turn-and-lean run (`20261207-183923`) logged two jolts with the first check, which counted the chest's own move:
+the chest moved 12.5 and 17.5° in two frames while the turn changed 0.3 and 1.6°; 40 ms later the enemy lost its sword
+("Broken: the enemy let go of its weapon", as in one full-body run at 16:11) and the game took its hand over. Since
+then the check counts what the grip adds only. step5a-5d PASS with the grip on by default (`20261207-183951`, before the check was narrowed; the check is Debug output only).
+
+Headset before: 27-34° in one frame in 11 of 13 locks (15:18-15:30 UTC).
+
+Open, measured: the drawn hand is the ragdoll's physics part (`Ragdoll.SetMeshBone` parents the mesh bone to the part),
+not the IK bone. In the lock the physics is on and the parts dynamic; the physics torso was 12-53° turned from the
+animated one and the drawn off hand 4-21 cm from the IK hand, while the IK hand reached 0.1-7 cm from its place (runs
+`20261207-183402`, `-183443`). So the drawn hand ends 8-19 cm from the pommel, as with the full-body IK (8-12 cm in the
+harness, 5-61 cm in the headset). Next step proposed, not built: give the IK the hand's place in the frame of the
+physics torso (the arm's joints are driven relative to it), and/or take the place from the drawn handle.
+Also unexplained: on a grip's first frame (weights 0) the main hand bone ends 2-34 cm from the pin set before the IK;
+from the second frame on it is 0.000 m.

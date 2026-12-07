@@ -2,18 +2,19 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using DMCS.Core;
-using RootMotion.FinalIK;
 using ThunderRoad;
 using UnityEngine;
 
 namespace DMCS
 {
     /// <summary>
-    /// Clash Enemy Both Hands (rules: DMCS.Core.ClashTwoHands). While its blades are locked with the player's, the enemy's
-    /// free hand is steered onto its sword's handle by the game's own IK (the full-body solver, so spine and shoulder bend
-    /// towards the handle), the way the game holds an item in both hands for an NPC (Handle.OnGrab, GripInfo.Type.IKOnly).
-    /// Nothing is grabbed, so the enemy's held items and stance stay as they are. Only in the lock (Nadi 2026-12-04, after
-    /// the probe: in a lock the hand reached 1-4 cm from the handle; in a swing its physics trailed by 13-42 cm).
+    /// Clash Enemy Two Hands (rules: DMCS.Core.ClashTwoHands, DMCS.Core.ClashBodyTurn). While its blades are locked with the
+    /// player's, the enemy's free hand is steered onto its sword's handle by the game's limb IK, the way the game holds an
+    /// item in both hands for an NPC (Handle.OnGrab, GripInfo.Type.IKOnly), and its upper body turns towards the sword by
+    /// itself, smoothly and no faster than a set rate, as far as that hand's shoulder needs to reach. The main hand is
+    /// pinned where the swing has it, so the sword stays. Nothing is grabbed, so the enemy's held items and stance stay as
+    /// they are. Only in the lock (Nadi 2026-12-04). Until 2026-12-07 the game's full-body IK bent the body; its solution
+    /// flipped between two answers from one frame to the next (docs/IMPLEMENTATION.md).
     /// </summary>
     internal static class ClashEnemyGrip
     {
@@ -26,10 +27,10 @@ namespace DMCS
 
         private static readonly Dictionary<int, Grip> Grips = new Dictionary<int, Grip>();
 
-        /// <summary>The body's IK during the grip (ClashGripIk.Default: as the game sets it); DMCS_GRIP_IK overrides it for harness probes.</summary>
-        private static ClashGripIk _tuning;
+        /// <summary>The body turn's limits (ClashBodyTurnSettings); DMCS_GRIP_TURN overrides them for harness probes.</summary>
+        private static ClashBodyTurnSettings _turn;
 
-        private static ClashGripIk Tuning => _tuning ??= ClashGripIk.Choose(System.Environment.GetEnvironmentVariable("DMCS_GRIP_IK"));
+        private static ClashBodyTurnSettings TurnSettings => _turn ??= ClashBodyTurnSettings.Parse(System.Environment.GetEnvironmentVariable("DMCS_GRIP_TURN"));
 
         /// <summary>Reused every frame: no allocation while nothing flashes.</summary>
         private static readonly HashSet<int> Keep = new HashSet<int>();
@@ -43,8 +44,8 @@ namespace DMCS
         private static readonly HashSet<int> Refused = new HashSet<int>();
 
         /// <summary>
-        /// Called every frame with the enemies whose swing flashes or whose blades are locked: those take the sword in
-        /// both hands, every other one lets go.
+        /// Called every frame (Update, before the animator) with the enemies whose blades are locked: those take the sword
+        /// in both hands, every other one lets go.
         /// </summary>
         internal static void Sync(IEnumerable<(int Id, Creature Npc, Item Weapon, RagdollHand Hand)> wanted, bool enabled, float spacing, float blend)
         {
@@ -103,31 +104,33 @@ namespace DMCS
                 }
                 return;
             }
-            var grip = new Grip(npc, weapon, main, off, ik, handle, pose, axis.Axis / scale);
+            var grip = new Grip(npc, weapon, main, off, ik, handle, pose, axis.Axis / scale, TurnSettings);
             Grips[id] = grip;
-            Dmcs.Log.Debug(Channel, npc.name + " takes " + weapon.data?.id + " in both hands: " + off.side + " hand at " + F(axis.Axis) + " m" + (axis.OnPommel ? " (on the pommel)" : string.Empty) + " on " + where);
+            Dmcs.Log.Debug(Channel, npc.name + " takes " + weapon.data?.id + " in both hands: " + off.side + " hand at " + F(axis.Axis) + " m" + (axis.OnPommel ? " (on the pommel)" : string.Empty) + " on " + where
+                + "; " + grip.Describe());
         }
 
-        private static void Step(int id, Grip grip, bool holding, float now, float blend)
+        private static void Step(int id, Grip grip, bool locked, float now, float blend)
         {
+            if (ClashTwoHands.LetGoAtOnce(grip.Npc != null && !grip.Npc.isKilled))
+            {
+                Finish(id, grip, "killed");
+                return;
+            }
+            grip.Observe();
             var mainHolds = grip.Weapon != null && grip.Main != null && grip.Main.grabbedHandle == grip.Handle;
-            var alive = grip.Npc != null && !grip.Npc.isKilled;
-            if (ClashTwoHands.LetGoAtOnce(mainHolds, alive))
+            if (!grip.OffTaken && !grip.Owns())
             {
-                Finish(id, grip, mainHolds ? "killed" : "the sword left its hand");
-                return;
+                // Something else took the off hand's IK (a grab, the game's own two-handed grip): it is theirs now, and the
+                // body turns back at its own pace.
+                grip.OffTaken = true;
             }
-            if (!grip.Owns())
-            {
-                // Something else took the off hand's IK (a grab, the game's own two-handed grip): it is theirs now.
-                Forget(id, grip, TakenOver);
-                return;
-            }
+            var holding = ClashTwoHands.Holds(locked, mainHolds, !grip.OffTaken);
             grip.Weight = ClashTwoHands.Weight(grip.Weight, holding, now - grip.LastStep, blend);
             grip.LastStep = now;
             if (!holding && grip.Weight <= 0f)
             {
-                Finish(id, grip, "the lock is over");
+                Finish(id, grip, grip.OffTaken ? TakenOver : (mainHolds ? "the lock is over" : "the sword left its hand"));
                 return;
             }
             grip.Apply(grip.Weight);
@@ -136,23 +139,13 @@ namespace DMCS
             {
                 grip.NextLog = now + LogInterval;
                 Dmcs.Log.Debug(Channel, "both hands | " + grip.Npc.name + " | weight " + F(grip.Weight) + ", hand " + F(grip.Gap()) + " m from the handle, main hand "
-                    + F(grip.MainDrift) + " m off its swing, chest turned " + F(grip.ChestTurn) + "°");
+                    + F(grip.MainDrift) + " m off its swing, chest turned " + F(grip.ChestTurn) + "°, body turned " + F(grip.Turn) + "° of " + F(grip.Needed) + "° needed, leaning " + F(grip.Lean) + "°");
             }
         }
 
         private static void Finish(int id, Grip grip, string why)
         {
-            if (grip.Owns())
-            {
-                grip.Ik.SetHandAnchor(grip.Off.side, null);
-            }
-            Forget(id, grip, why);
-        }
-
-        private static void Forget(int id, Grip grip, string why)
-        {
-            // The game's own pose stays when the game took the hand over.
-            grip.Destroy(resetPose: grip.Owns() || why != TakenOver);
+            grip.Destroy();
             Grips.Remove(id);
             Dmcs.Log.Debug(Channel, (grip.Npc != null ? grip.Npc.name : "the enemy") + " lets go with its " + grip.Off.side + " hand (" + why + ")");
         }
@@ -191,9 +184,11 @@ namespace DMCS
 
         private static string F(float v) => v.ToString("0.000", CultureInfo.InvariantCulture);
 
+        private static Vec3 V(Vector3 v) => new Vec3(v.x, v.y, v.z);
+
         private sealed class Grip
         {
-            public Grip(Creature npc, Item weapon, RagdollHand main, RagdollHand off, IkController ik, Handle handle, HandlePose pose, float localAxis)
+            public Grip(Creature npc, Item weapon, RagdollHand main, RagdollHand off, IkController ik, Handle handle, HandlePose pose, float localAxis, ClashBodyTurnSettings turn)
             {
                 Npc = npc;
                 Weapon = weapon;
@@ -202,6 +197,7 @@ namespace DMCS
                 Ik = ik;
                 Handle = handle;
                 LastStep = Time.time;
+                _settings = turn;
                 // The grip point and the IK anchor as the game makes them (Handle.CreateGripPoint, Handle.OnGrab).
                 Point = new GameObject("DMCS enemy off-hand grip").transform;
                 Point.SetParent(handle.transform, false);
@@ -213,29 +209,27 @@ namespace DMCS
                 var offset = new Vector3(off.side == Side.Right ? handle.ikAnchorOffset.x : -handle.ikAnchorOffset.x, handle.ikAnchorOffset.y, handle.ikAnchorOffset.z);
                 Anchor.position = Point.position + (Point.rotation * (handInGrip + offset));
                 Anchor.localRotation = Quaternion.Inverse(off.grip.rotation) * off.transform.rotation;
-                ik.OnPostIKUpdateEvent += SampleAfterIk;
-                ik.SetHandAnchor(off.side, Anchor);
-                ik.SetHandWeight(off.side, 0f, 0f);
-                BeginFullBody(main);
+                _mainBone = main.bone != null ? main.bone.animation : null;
                 // The grip point rides on the main hand's animated bone, not on the sword: the sword moves only in physics
                 // steps (an NPC's held weapon follows its hand by a joint), so a target on it moved every other frame
-                // between physics steps and the body jittered 3-6° a frame (once 18°) while the enemy moved again at the
-                // end of the lock (Windows harness 2026-12-04). The main hand is pinned to that bone, the sword to the hand.
+                // between physics steps and the body jittered 3-6° a frame (Windows harness 2026-12-04). It is placed from
+                // that bone's animated pose before each IK pass (BeforeIk), so the body turn does not carry it along.
                 if (_mainBone != null)
                 {
-                    Point.SetParent(_mainBone, true);
+                    _pointPosition = _mainBone.InverseTransformPoint(Point.position);
+                    _pointRotation = Quaternion.Inverse(_mainBone.rotation) * Point.rotation;
+                    Point.SetParent(npc.transform, true);
                 }
+                ik.SetHandAnchor(off.side, Anchor);
+                ik.SetHandWeight(off.side, 0f, 0f);
+                PinMainHand(main);
+                BeginBodyTurn();
+                ik.OnPreIKUpdateEvent += BeforeIk;
+                ik.OnPostIKUpdateEvent += AfterIk;
                 IgnoreWeapon(true);
                 off.poser.SetDefaultPose(pose.defaultHandPoseData);
                 off.poser.SetTargetPose(pose.targetHandPoseData);
                 off.poser.SetTargetWeight(pose.targetWeight);
-                if (Dmcs.Log.DebugEnabled)
-                {
-                    var f0 = off.fingers.Count > 0 ? off.fingers[0] : null;
-                    Dmcs.Log.Debug("Clash", "grip fingers | " + off.fingers.Count + " fingers"
-                        + (f0 == null ? "" : ", first: mesh " + (f0.proximal.mesh != null) + " animation " + (f0.proximal.animation != null) + " collider " + (f0.proximal.collider != null))
-                        + ", index in list " + off.fingers.Contains(off.fingerIndex));
-                }
                 // The posed fingers are the ragdoll's; an NPC's empty hand shows the animation's (RagdollHand.
                 // RefreshFingerMeshParent). The visible fingers blend from the one to the other with the grip (PoseFingers),
                 // instead of switching in one frame.
@@ -251,7 +245,10 @@ namespace DMCS
             public Transform Anchor { get; }
             public float Weight { get; set; }
 
-            /// <summary>The weight as applied (eased): the fingers follow it after each IK pass.</summary>
+            /// <summary>Something else took the off hand's IK: it is left alone, and the grip blends out.</summary>
+            public bool OffTaken { get; set; }
+
+            /// <summary>The weight as applied (eased): the body turn and the fingers follow it.</summary>
             public float Eased { get; private set; }
 
             private float _loggedEased = -1f;
@@ -263,9 +260,101 @@ namespace DMCS
 
             public float ChestTurn { get; private set; } = -1f;
 
-            /// <summary>How far the chest turned (relative to the body) since the last frame, as seen: a jolt shows here.</summary>
+            /// <summary>The body turn shown (degrees, Unity's sign about the body's up) and the turn the reach needs.</summary>
+            public float Turn { get; private set; }
+
+            public float Needed { get; private set; }
+
+            /// <summary>The lean towards the handle shown and needed (degrees), where the turn falls short.</summary>
+            public float Lean { get; private set; }
+
+            public float NeededLean { get; private set; }
+
+            private readonly ClashBodyTurnSettings _settings;
+            private Transform _mainBone;
+            private Vector3 _pointPosition;
+            private Quaternion _pointRotation;
+            private Transform _pin;
+            private Transform _chest;
+            private Quaternion _chestBefore;
+            private Transform[] _spine;
+            private float[] _shares;
+            private Quaternion[] _spineAnimated;
+            private bool _turned;
+            private Transform _offShoulder;
+            private Transform _offHandBone;
+
+            /// <summary>After the last IK pass: the off hand's animated bone from its place (metres): what the IK reached.</summary>
+            private float _ikGap = -1f;
+            private float _reach;
+            private int _ikFrame = -1;
+
+            /// <summary>After the last IK pass: the off shoulder's distance to the hand's place (metres).</summary>
+            private float _shoulderGap = -1f;
+
+            /// <summary>The chest as drawn, relative to the body, and how far it moved since the frame before (Debug Logging).</summary>
             private Quaternion _chestLast;
             private bool _hasChestLast;
+            private float _chestStep;
+
+            /// <summary>
+            /// The main hand is pinned to its animated place (an effector following the animation before each pass), so the
+            /// sword keeps its swing while the body turns under it; at turn 0 the pin changes nothing.
+            /// </summary>
+            private void PinMainHand(RagdollHand main)
+            {
+                if (_mainBone == null || (main.side == Side.Left ? Ik.handLeftTarget : Ik.handRightTarget) != null)
+                {
+                    return;
+                }
+                _pin = new GameObject("DMCS main-hand pin").transform;
+                _pin.SetParent(Npc.transform, false);
+                _pin.SetPositionAndRotation(_mainBone.position, _mainBone.rotation);
+                Ik.SetHandAnchor(main.side, _pin);
+                Ik.SetHandWeight(main.side, 0f, 0f);
+            }
+
+            /// <summary>The spine bones that share the turn, and the off arm's length (animated bones, as the limb IK moves them).</summary>
+            private void BeginBodyTurn()
+            {
+                var animator = Npc.animator;
+                if (animator == null)
+                {
+                    return;
+                }
+                _chest = animator.GetBoneTransform(HumanBodyBones.Chest);
+                var spine = new List<Transform>();
+                foreach (var bone in new[] { HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest })
+                {
+                    var t = animator.GetBoneTransform(bone);
+                    if (t != null)
+                    {
+                        spine.Add(t);
+                    }
+                }
+                _spine = spine.ToArray();
+                _shares = ClashBodyTurn.Shares(_spine.Length);
+                _spineAnimated = new Quaternion[_spine.Length];
+                var left = Off.side == Side.Left;
+                var upper = animator.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+                var lower = animator.GetBoneTransform(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+                var hand = animator.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+                if (upper != null && lower != null && hand != null)
+                {
+                    _offShoulder = upper;
+                    _offHandBone = hand;
+                    _reach = Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, hand.position);
+                }
+            }
+
+            /// <summary>One line for the log: the turn's limits and what it works with.</summary>
+            public string Describe()
+            {
+                var fik = Ik as IKControllerFIK;
+                var lookAt = fik != null && fik.bipedIk != null ? fik.bipedIk.solvers.lookAt : null;
+                return "body turn " + _settings + ", " + (_spine != null ? _spine.Length : 0) + " spine bones, arm " + F(_reach) + " m"
+                    + (lookAt != null ? ", look-at weight " + F(lookAt.IKPositionWeight) + " (body " + F(lookAt.bodyWeight) + ")" : string.Empty);
+            }
 
             private readonly List<(Collider Arm, Collider Weapon)> _ignored = new List<(Collider Arm, Collider Weapon)>();
 
@@ -305,284 +394,206 @@ namespace DMCS
                         others.AddRange(part.colliderGroup.colliders);
                     }
                 }
+                foreach (var weaponCollider in others.Where(c => c != null))
                 {
-                    foreach (var weaponCollider in others.Where(c => c != null))
+                    foreach (var armCollider in arm)
                     {
-                        foreach (var armCollider in arm)
+                        if (!Physics.GetIgnoreCollision(armCollider, weaponCollider))
                         {
-                            if (!Physics.GetIgnoreCollision(armCollider, weaponCollider))
-                            {
-                                Physics.IgnoreCollision(armCollider, weaponCollider, true);
-                                _ignored.Add((armCollider, weaponCollider));
-                            }
+                            Physics.IgnoreCollision(armCollider, weaponCollider, true);
+                            _ignored.Add((armCollider, weaponCollider));
                         }
                     }
                 }
             }
 
-            private IKControllerFIK _fik;
-            private bool _wasFullbody;
-            private IKMappingLimb _offMapping;
-            private IKMappingLimb _mainMapping;
-            private float _offMappingBefore;
-            private float _mainMappingBefore;
-            private Transform _pin;
-            private Transform _mainBone;
-            private Transform _chest;
-            private Quaternion _chestBefore;
-
-            /// <summary>
-            /// Full-body IK (probe 2026-12-04): the limb solver alone left the hand 0.06-0.37 m short, the handle being out of
-            /// the arm's reach in the one-handed poses. The game's full-body solver also bends the spine and shoulders; its arm
-            /// mappings start at 0 (IKControllerFIK.Setup), so the off arm's is raised with the grip. The main hand is pinned to
-            /// its animated place (an effector following the animation before each pass), so the sword keeps its swing.
-            /// </summary>
-            private void BeginFullBody(RagdollHand main)
-            {
-                _chest = Npc.animator != null ? Npc.animator.GetBoneTransform(HumanBodyBones.Chest) : null;
-                if (Tuning.LimbOnly)
-                {
-                    // The game's limb IK only (a probe, DMCS_GRIP_IK=limb=1): the off arm reaches, nothing else of the body moves for
-                    // it. The grip point still rides on the main hand's animated bone (see the constructor).
-                    _mainBone = main.bone != null ? main.bone.animation : null;
-                    Dmcs.Log.Debug(Channel, "grip IK for " + Npc.name + ": " + Tuning + " (no full-body solver)");
-                    return;
-                }
-                _fik = Ik as IKControllerFIK;
-                if (_fik == null || _fik.fullBodyBipedIk == null)
-                {
-                    return;
-                }
-                var solver = _fik.fullBodyBipedIk.solver;
-                _wasFullbody = _fik.fullbody;
-                _offMapping = Off.side == Side.Left ? solver.leftArmMapping : solver.rightArmMapping;
-                _mainMapping = Off.side == Side.Left ? solver.rightArmMapping : solver.leftArmMapping;
-                _offMappingBefore = _offMapping.weight;
-                _mainMappingBefore = _mainMapping.weight;
-                _chest = Npc.animator != null ? Npc.animator.GetBoneTransform(HumanBodyBones.Chest) : null;
-                _mainBone = main.bone != null ? main.bone.animation : null;
-                if (_mainBone != null && (main.side == Side.Left ? Ik.handLeftTarget : Ik.handRightTarget) == null)
-                {
-                    _pin = new GameObject("DMCS main-hand pin").transform;
-                    _pin.SetPositionAndRotation(_mainBone.position, _mainBone.rotation);
-                    Ik.SetHandAnchor(main.side, _pin);
-                    Ik.SetHandWeight(main.side, 0f, 0f);
-                }
-                Ik.OnPreIKUpdateEvent += BeforeIk;
-                TuneBody(solver);
-                _fik.SetFullbody(true);
-            }
-
-            private FBIKChain _offChain;
-            private float _offPullBefore;
-            private float _twistBefore;
-            private float _stiffBefore;
-            private float _verticalBefore;
-            private Transform _bendGoalBefore;
-            private float _bendWeightBefore;
-            private Transform _bendGoal;
-            private bool _tuned;
-
-            /// <summary>How the solver may bend the body for the off hand during the grip (ClashGripIk); given back at the end.</summary>
-            private void TuneBody(IKSolverFullBodyBiped solver)
-            {
-                var tuning = Tuning;
-                if (!tuning.Any)
-                {
-                    return;
-                }
-                _offChain = Off.side == Side.Left ? solver.leftArmChain : solver.rightArmChain;
-                _offPullBefore = _offChain.pull;
-                _twistBefore = solver.spineMapping.twistWeight;
-                _stiffBefore = solver.spineStiffness;
-                _verticalBefore = solver.pullBodyVertical;
-                _offChain.pull = tuning.OffPull ?? _offPullBefore;
-                solver.spineMapping.twistWeight = tuning.SpineTwist ?? _twistBefore;
-                solver.spineStiffness = tuning.SpineStiffness ?? _stiffBefore;
-                solver.pullBodyVertical = tuning.PullBodyVertical ?? _verticalBefore;
-                _bendGoalBefore = _offChain.bendConstraint.bendGoal;
-                _bendWeightBefore = _offChain.bendConstraint.weight;
-                if (tuning.Bend.HasValue && Off.lowerArmPart != null && Off.lowerArmPart.bone != null && Off.lowerArmPart.bone.animation != null && _chest != null)
-                {
-                    // The elbow points down and out from where the animation has it, fixed to the chest: it cannot flip sides.
-                    var elbow = Off.lowerArmPart.bone.animation.position;
-                    var outward = elbow - _chest.position;
-                    outward.y = 0f;
-                    _bendGoal = new GameObject("DMCS off-elbow bend goal").transform;
-                    _bendGoal.SetParent(_chest, false);
-                    _bendGoal.position = elbow + (outward.sqrMagnitude > 1e-6f ? outward.normalized * 0.3f : Vector3.zero) + (Vector3.down * 0.2f);
-                    _offChain.bendConstraint.bendGoal = _bendGoal;
-                    _offChain.bendConstraint.weight = tuning.Bend.Value;
-                }
-                _tuned = true;
-                Dmcs.Log.Debug(Channel, "grip IK for " + Npc.name + ": " + tuning + " (was pull " + _offPullBefore.ToString("0.##", CultureInfo.InvariantCulture)
-                    + ", twist " + _twistBefore.ToString("0.##", CultureInfo.InvariantCulture) + ", stiff " + _stiffBefore.ToString("0.##", CultureInfo.InvariantCulture)
-                    + ", vertical " + _verticalBefore.ToString("0.##", CultureInfo.InvariantCulture) + ")");
-            }
-
-            private void UntuneBody()
-            {
-                if (!_tuned || _fik == null || _fik.fullBodyBipedIk == null)
-                {
-                    return;
-                }
-                var solver = _fik.fullBodyBipedIk.solver;
-                _offChain.pull = _offPullBefore;
-                solver.spineMapping.twistWeight = _twistBefore;
-                solver.spineStiffness = _stiffBefore;
-                solver.pullBodyVertical = _verticalBefore;
-                _offChain.bendConstraint.bendGoal = _bendGoalBefore;
-                _offChain.bendConstraint.weight = _bendWeightBefore;
-                if (_bendGoal != null)
-                {
-                    Object.Destroy(_bendGoal.gameObject);
-                    _bendGoal = null;
-                }
-                _tuned = false;
-            }
-
-            /// <summary>The grip's weight, eased (ClashTwoHands.Ease), on both hands, both arm mappings and the fingers.</summary>
+            /// <summary>The grip's weight, eased (ClashTwoHands.Ease), on the off hand, the main hand's pin and the fingers.</summary>
             public void Apply(float linear)
             {
                 var weight = ClashTwoHands.Ease(linear);
                 Eased = weight;
-                Ik.SetHandWeight(Off.side, weight, weight);
-                if (_fik == null)
+                if (!OffTaken)
                 {
-                    return;
+                    Ik.SetHandWeight(Off.side, weight, weight);
                 }
-                _offMapping.weight = Mathf.Lerp(_offMappingBefore, 1f, weight);
                 if (PinOwned())
                 {
-                    // The pin is the main hand's animated place, so at full weight it changes nothing by itself; it only
-                    // keeps the hand (and the sword) where the swing put it while the body bends. Blended with the grip it
-                    // let the sword move up to 9 cm mid-reach (Windows harness 2026-12-04, frame log). While the grip is
-                    // on at all, it is fully on.
+                    // The pin is the main hand's animated place, so by itself it changes nothing; it only keeps the hand (and
+                    // the sword) where the swing put it while the body turns. Blended with the grip it let the sword move up
+                    // to 9 cm mid-reach (Windows harness 2026-12-04, frame log). While the grip is on at all, it is fully on;
+                    // the turn is 0 when the grip is (ClashBodyTurn.Follow).
                     var pin = weight > 0f ? 1f : 0f;
                     Ik.SetHandWeight(Main.side, pin, pin);
-                    _mainMapping.weight = weight > 0f ? 1f : _mainMappingBefore;
                 }
             }
 
             private bool PinOwned() => _pin != null && Ik != null && Main != null && (Main.side == Side.Left ? Ik.handLeftTarget : Ik.handRightTarget) == _pin;
 
+            /// <summary>
+            /// Before the IK (LateUpdate, after the animator): the off hand's place and the main hand's pin from the main
+            /// hand's animated pose, then the body turn on top of the animated spine.
+            /// </summary>
             private void BeforeIk()
             {
-                if (_pin != null && _mainBone != null)
+                if (Time.frameCount == _ikFrame)
                 {
-                    _pin.SetPositionAndRotation(_mainBone.position, _mainBone.rotation);
+                    // Once a frame: a second pass would turn the turned body again.
+                    return;
+                }
+                _ikFrame = Time.frameCount;
+                if (_mainBone != null)
+                {
+                    Point.SetPositionAndRotation(_mainBone.TransformPoint(_pointPosition), _mainBone.rotation * _pointRotation);
+                    if (_pin != null)
+                    {
+                        _pin.SetPositionAndRotation(_mainBone.position, _mainBone.rotation);
+                    }
                 }
                 if (_chest != null)
                 {
                     _chestBefore = _chest.rotation;
                 }
-            }
-
-            /// <summary>The full-body solver gives the hands and the body back to the game as it found them.</summary>
-            private void EndFullBody()
-            {
-                if (Ik != null)
-                {
-                    Ik.OnPreIKUpdateEvent -= BeforeIk;
-                }
-                if (PinOwned())
-                {
-                    Ik.SetHandAnchor(Main.side, null);
-                }
-                UntuneBody();
-                if (_fik != null)
-                {
-                    _offMapping.weight = _offMappingBefore;
-                    _mainMapping.weight = _mainMappingBefore;
-                    if (!_wasFullbody)
-                    {
-                        _fik.SetFullbody(false);
-                    }
-                    _fik = null;
-                }
-                if (_pin != null)
-                {
-                    Object.Destroy(_pin.gameObject);
-                }
-            }
-
-            private void SampleAfterIk()
-            {
-                PoseFingers(Eased);
-                MainDrift = _pin != null && _mainBone != null ? Vector3.Distance(_mainBone.position, _pin.position) : -1f;
-                ChestTurn = _chest != null && _fik != null ? Quaternion.Angle(_chestBefore, _chest.rotation) : -1f;
-                if (Dmcs.Log.DebugEnabled)
-                {
-                    // Debug Logging only: they allocate and read the skeleton every IK pass.
-                    ShoulderAngle = ShouldersFromRoot();
-                    SampleJumps();
-                }
-            }
-
-            // Diagnostic of the chest jump (2026-12-07): how far the off arm's shoulder and elbow and each spine bone moved or
-            // turned since the last IK pass, in the body's own space, to see which part of the solver jumps first.
-            private Vector3 _lastShoulder;
-            private Vector3 _lastElbow;
-            private Quaternion[] _lastSpine;
-            private bool _hasLastJump;
-
-            public string Jumps { get; private set; } = "-";
-
-            private void SampleJumps()
-            {
-                var refs = _fik != null && _fik.fullBodyBipedIk != null ? _fik.fullBodyBipedIk.references : null;
-                if (refs == null || Npc == null || refs.spine == null)
-                {
-                    return;
-                }
-                var body = Npc.transform;
-                var shoulderBone = Off.side == Side.Left ? refs.leftUpperArm : refs.rightUpperArm;
-                var elbowBone = Off.side == Side.Left ? refs.leftForearm : refs.rightForearm;
-                if (shoulderBone == null || elbowBone == null)
-                {
-                    return;
-                }
-                var shoulder = body.InverseTransformPoint(shoulderBone.position);
-                var elbow = body.InverseTransformPoint(elbowBone.position);
-                var spine = new Quaternion[refs.spine.Length];
-                for (var i = 0; i < spine.Length; i++)
-                {
-                    spine[i] = refs.spine[i] != null ? Quaternion.Inverse(body.rotation) * refs.spine[i].rotation : Quaternion.identity;
-                }
-                if (_hasLastJump && _lastSpine != null && _lastSpine.Length == spine.Length)
-                {
-                    var ci = CultureInfo.InvariantCulture;
-                    var turns = new string[spine.Length];
-                    for (var i = 0; i < spine.Length; i++)
-                    {
-                        turns[i] = Quaternion.Angle(_lastSpine[i], spine[i]).ToString("0.0", ci);
-                    }
-                    Jumps = "shoulder " + (shoulder - _lastShoulder).magnitude.ToString("0.000", ci) + " m, elbow " + (elbow - _lastElbow).magnitude.ToString("0.000", ci)
-                        + " m, spine " + string.Join("/", turns) + "°";
-                }
-                _lastShoulder = shoulder;
-                _lastElbow = elbow;
-                _lastSpine = spine;
-                _hasLastJump = true;
+                TurnBody();
             }
 
             /// <summary>
-            /// After the IK: the angle (degrees) between the full-body solver's spine root and each upper arm. FinalIK turns the
-            /// last spine bone by LookRotation(left upper arm − root, right upper arm − root) (IKMappingSpine.SetPlane,
-            /// IKMapping.BoneMapSpine.GetTargetRotation); near 0° that rotation is undefined and flips. Diagnostic for the chest
-            /// jump of 2026-12-07; −1 without the full-body solver.
+            /// The upper body turns about the body's up through the spine and, where that falls short, leans towards the handle
+            /// (ClashBodyTurn): what the reach needs, worked out from the animated pose, followed no faster than the rate and
+            /// spread over the spine bones.
             /// </summary>
-            public float ShoulderAngle { get; private set; } = -1f;
-
-            private float ShouldersFromRoot()
+            private void TurnBody()
             {
-                var refs = _fik != null && _fik.fullBodyBipedIk != null ? _fik.fullBodyBipedIk.references : null;
-                var root = _fik != null && _fik.fullBodyBipedIk != null ? _fik.fullBodyBipedIk.solver.rootNode : null;
-                if (refs == null || root == null || refs.leftUpperArm == null || refs.rightUpperArm == null)
+                if (_spine == null || _spine.Length == 0 || _offShoulder == null || Anchor == null)
                 {
-                    return -1f;
+                    return;
                 }
-                return Vector3.Angle(refs.leftUpperArm.position - root.position, refs.rightUpperArm.position - root.position);
+                var up = Npc.transform.up;
+                var goal = ClashBodyTurn.NeededTurnAndLean(V(_spine[0].position), V(up), V(_offShoulder.position), V(Anchor.position), _reach * _settings.ReachShare,
+                    _settings.MaxDegrees, _settings.MaxLeanDegrees);
+                Needed = goal.Yaw;
+                NeededLean = goal.Lean;
+                Turn = ClashBodyTurn.Follow(Turn, goal.Yaw, Eased, _settings.DegreesPerSecond, Time.deltaTime, _settings.MaxDegrees);
+                Lean = ClashBodyTurn.Follow(Lean, goal.Lean, Eased, _settings.DegreesPerSecond, Time.deltaTime, _settings.MaxLeanDegrees);
+                var leanAxis = new Vector3(goal.LeanAxis.X, goal.LeanAxis.Y, goal.LeanAxis.Z);
+                if (leanAxis.sqrMagnitude < 0.5f)
+                {
+                    Lean = 0f;
+                }
+                if (Turn == 0f && Lean == 0f)
+                {
+                    return;
+                }
+                for (var i = 0; i < _spine.Length; i++)
+                {
+                    _spineAnimated[i] = _spine[i].localRotation;
+                }
+                _turned = true;
+                for (var i = 0; i < _spine.Length; i++)
+                {
+                    _spine[i].rotation = Quaternion.AngleAxis(Lean * _shares[i], leanAxis) * Quaternion.AngleAxis(Turn * _shares[i], up) * _spine[i].rotation;
+                }
+            }
+
+            /// <summary>
+            /// The spine as the animation had it before the turn. In Update, before the animator: when the animator writes the
+            /// pose this changes nothing; when it does not (culled), the turn is not added to last frame's turn.
+            /// </summary>
+            private void RestoreSpine()
+            {
+                if (!_turned)
+                {
+                    return;
+                }
+                for (var i = 0; i < _spine.Length; i++)
+                {
+                    _spine[i].localRotation = _spineAnimated[i];
+                }
+                _turned = false;
+            }
+
+            private void AfterIk()
+            {
+                if (!OffTaken)
+                {
+                    PoseFingers(Eased);
+                }
+                // Only after a pass that placed the pin: on the grip's first frame the pin can still be where the hand was
+                // drawn the frame before (and its weight is 0 then).
+                MainDrift = _pin != null && _mainBone != null && _ikFrame == Time.frameCount ? Vector3.Distance(_mainBone.position, _pin.position) : -1f;
+                if (Dmcs.Log.DebugEnabled)
+                {
+                    SamplePhysics();
+                }
+                ChestTurn = _chest != null ? Quaternion.Angle(_chestBefore, _chest.rotation) : -1f;
+                if (Dmcs.Log.DebugEnabled)
+                {
+                    SampleIkStep();
+                }
+                _shoulderGap = _offShoulder != null && Anchor != null ? Vector3.Distance(_offShoulder.position, Anchor.position) : -1f;
+                _ikGap = _offHandBone != null && Anchor != null ? Vector3.Distance(_offHandBone.position, Anchor.position) : -1f;
+            }
+
+            // What the grip itself does to the chest: the rotation the turn and the IK added to the animated chest this pass,
+            // in the body's space, against the pass before. The full-body IK flipped it 27-34° in one frame (headset
+            // 2026-12-07); the turn changes it by its rate at most. More than ClashBodyTurn.JoltDegrees is logged as a jolt,
+            // and the harness expects none. The chest's own move (the animation's, a reaction to losing the sword) is not
+            // counted here: it is the grip frame line's "chest moved".
+            private Quaternion _ikAddedLast;
+            private int _ikAddedFrame = -1;
+
+            private void SampleIkStep()
+            {
+                if (_chest == null || Npc == null || _ikFrame != Time.frameCount)
+                {
+                    return;
+                }
+                var body = Npc.transform.rotation;
+                var added = Quaternion.Inverse(body) * _chest.rotation * Quaternion.Inverse(_chestBefore) * body;
+                if (_ikAddedFrame == Time.frameCount - 1)
+                {
+                    var step = Quaternion.Angle(_ikAddedLast, added);
+                    if (ClashBodyTurn.IsJolt(step))
+                    {
+                        Dmcs.Log.Debug(Channel, "grip jolt | " + Npc.name + " | f=" + Time.frameCount + " the grip turned the chest " + step.ToString("0.0", CultureInfo.InvariantCulture)
+                            + "° more or less than a frame before (eased " + F(Eased) + ", body turned " + F(Turn) + "°, leaning " + F(Lean) + "°)");
+                    }
+                }
+                _ikAddedLast = added;
+                _ikAddedFrame = Time.frameCount;
+            }
+
+            // Diagnostic (2026-12-07): the drawn hand is the ragdoll's physics part (Ragdoll.SetMeshBone parents the mesh bone
+            // to the part), which follows the animated, IK-placed bones by physics. How far it is from the IK hand, how far the
+            // physics torso is turned from the animated one, and whether the parts are kinematic.
+            private float _drawnFromIk = -1f;
+            private float _torsoOff = -1f;
+            private string _physics = "-";
+
+            private void SamplePhysics()
+            {
+                _drawnFromIk = _offHandBone != null ? Vector3.Distance(Off.transform.position, _offHandBone.position) : -1f;
+                var torso = Npc.ragdoll != null ? Npc.ragdoll.GetPart(RagdollPart.Type.Torso) : null;
+                _torsoOff = torso != null && torso.bone != null && torso.bone.animation != null ? Quaternion.Angle(torso.transform.rotation, torso.bone.animation.rotation) : -1f;
+                _physics = (Npc.ragdoll != null && Npc.ragdoll.IsPhysicsEnabled() ? "physics on" : "physics off") + ", hand "
+                    + (Off.physicBody != null && Off.physicBody.isKinematic ? "kinematic" : "dynamic") + ", torso "
+                    + (torso != null && torso.physicBody != null && torso.physicBody.isKinematic ? "kinematic" : "dynamic");
+            }
+
+            /// <summary>
+            /// In Update, before the animator: the bones still hold the drawn frame. Debug Logging measures how far the chest
+            /// moved against the body since the frame before (the grip frame line's "chest moved"); then the spine goes back to
+            /// the animation's (RestoreSpine).
+            /// </summary>
+            public void Observe()
+            {
+                if (Dmcs.Log.DebugEnabled && _chest != null && Npc != null)
+                {
+                    var chestLocal = Quaternion.Inverse(Npc.transform.rotation) * _chest.rotation;
+                    _chestStep = _hasChestLast ? Quaternion.Angle(_chestLast, chestLocal) : 0f;
+                    _chestLast = chestLocal;
+                    _hasChestLast = true;
+                }
+                RestoreSpine();
             }
 
             /// <summary>
@@ -629,10 +640,9 @@ namespace DMCS
             }
 
             /// <summary>
-            /// Debug Logging: every frame while the hand reaches the handle or lets go, what the last frame showed (read in
-            /// Update, before the animator: the bones still hold the drawn pose; the IK callbacks fire several times a frame
-            /// at different stages). How far the hand is from the handle, how far the fingers have closed, how far the chest
-            /// turned against the body since the frame before: a jump between two frames shows here.
+            /// Debug Logging: every frame while the hand reaches the handle or lets go (the eased weight changes), what the
+            /// last frame showed: how far the hand is from the handle, how far the fingers have closed, how far the chest moved
+            /// against the body since the frame before, the body turn and what the reach needs.
             /// </summary>
             public void LogShown()
             {
@@ -651,14 +661,13 @@ namespace DMCS
                         counted++;
                     }
                 }
-                var chestLocal = _chest != null && Npc != null ? Quaternion.Inverse(Npc.transform.rotation) * _chest.rotation : Quaternion.identity;
-                var chestStep = _chest != null && _hasChestLast ? Quaternion.Angle(_chestLast, chestLocal) : 0f;
-                _chestLast = chestLocal;
-                _hasChestLast = _chest != null;
                 var ci = CultureInfo.InvariantCulture;
-                Dmcs.Log.Debug("Clash", "grip frame | " + Npc.name + " | f=" + Time.frameCount + " t=" + Time.time.ToString("0.000", ci)
+                Dmcs.Log.Debug(Channel, "grip frame | " + Npc.name + " | f=" + Time.frameCount + " t=" + Time.time.ToString("0.000", ci)
                     + " eased " + F(Eased) + ", hand " + F(Gap()) + " m from the handle, fingers closed " + (counted > 0 ? closed / counted : -1f).ToString("0.0", ci)
-                    + "°, chest moved " + chestStep.ToString("0.0", ci) + "° (IK turn " + ChestTurn.ToString("0.0", ci) + "°), main hand " + F(MainDrift) + " m off its swing, shoulders " + ShoulderAngle.ToString("0.0", ci) + "° apart from the spine root, last IK step: " + Jumps);
+                    + "°, chest moved " + _chestStep.ToString("0.0", ci) + "° (IK turn " + ChestTurn.ToString("0.0", ci) + "°), main hand " + F(MainDrift)
+                    + " m off its swing, body turned " + Turn.ToString("0.0", ci) + "° of " + Needed.ToString("0.0", ci) + "° needed, leaning " + Lean.ToString("0.0", ci) + "° of " + NeededLean.ToString("0.0", ci) + "°, IK hand " + F(_ikGap) + " m from its place, shoulder " + F(_shoulderGap)
+                    + " m from the hand's place (reach " + F(_reach * _settings.ReachShare) + " m), drawn hand " + F(_drawnFromIk) + " m from the IK hand, physics torso "
+                    + _torsoOff.ToString("0.0", ci) + "° from the animated, " + _physics);
             }
 
             /// <summary>The off hand's IK still follows this anchor.</summary>
@@ -667,20 +676,35 @@ namespace DMCS
             /// <summary>How far the off hand is from where the IK puts it (metres).</summary>
             public float Gap() => Off != null && Anchor != null ? Vector3.Distance(Off.transform.position, Anchor.position) : -1f;
 
-            public void Destroy(bool resetPose)
+            /// <summary>The hands, the spine and the fingers go back to the game; the game's own pose stays when it took the off hand over.</summary>
+            public void Destroy()
             {
                 if (Ik != null)
                 {
-                    Ik.OnPostIKUpdateEvent -= SampleAfterIk;
+                    Ik.OnPreIKUpdateEvent -= BeforeIk;
+                    Ik.OnPostIKUpdateEvent -= AfterIk;
                 }
-                EndFullBody();
+                var ownedOff = !OffTaken && Owns();
+                if (ownedOff)
+                {
+                    Ik.SetHandAnchor(Off.side, null);
+                }
+                if (PinOwned())
+                {
+                    Ik.SetHandAnchor(Main.side, null);
+                }
+                RestoreSpine();
                 IgnoreWeapon(false);
-                if (resetPose && Off != null && Off.poser != null)
+                if (ownedOff && Off.poser != null)
                 {
                     Off.poser.ResetDefaultPose();
                     Off.poser.ResetTargetPose();
                     Off.poser.SetTargetWeight(0f);
                     Off.RefreshFingerMeshParent(force: true);
+                }
+                if (_pin != null)
+                {
+                    Object.Destroy(_pin.gameObject);
                 }
                 if (Point != null)
                 {

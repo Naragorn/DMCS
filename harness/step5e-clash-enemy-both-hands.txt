@@ -1,14 +1,13 @@
 # Step 5e: Clash Enemy Both Hands (Nadi 2026-12-04). In a blade lock the enemy's free hand is steered onto its sword's
-# handle by the game's full-body IK (no grab: its stance stays). Debug Logging writes "takes ... in both hands",
+# handle by the game's limb IK while its upper body turns towards the sword, smoothly and rate-limited (no grab: its
+# stance stays; until 2026-12-07 the full-body IK, whose chest jumped 14-34° in one frame). Debug Logging writes "takes ... in both hands",
 # "both hands | ... hand H m from the handle ..." every 0.25 s and "lets go with its ... hand (why)". The distance is
 # read from the log (1-4 cm in the lock, Windows 2026-12-04); how it looks: the screenshots and the headset.
 
 wait-level
 press DMCS "Reset To Defaults"
 option-exists DMCS "Clash Enemy Two Hands" category="Clash of Might" type=Boolean save=true
-expect-option DMCS "Clash Enemy Two Hands" false
-# Off by default since 2026-12-07 (the full-body IK flipped the chest 27-34° in a frame in the headset); on for this test.
-set-option DMCS "Clash Enemy Two Hands" true
+expect-option DMCS "Clash Enemy Two Hands" true
 option-exists DMCS "Clash Enemy Hand Spacing" category="Advanced" type=Single interaction=Slider save=true
 option-exists DMCS "Clash Enemy Grip Blend" category="Advanced" type=Single interaction=Slider save=true
 set-option DMCS "Debug Logging" true
@@ -49,6 +48,9 @@ screenshot both-hands-lock-front of=npc distance=2 angle=150
 await-log 8 blades unlocked (Decided
 await-log 2 lets go with its
 expect-log (the lock is over)
+# The grip never changed its turn of the chest by more than 10° from one frame to the next (ClashBodyTurn.JoltDegrees,
+# "grip jolt"): the full-body IK did in 7 of 10 runs.
+expect-no-log grip jolt
 wait 0.5
 record-stop
 

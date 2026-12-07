@@ -263,7 +263,7 @@ values of every group sit in the last tab, **Advanced** (their names and saved v
 | Clash Push Distance | 0.2 m | 0–0.4 m | How far past his blade, towards his body, you must push and hold your blade for him to let go of his sword. Reaching his hand or body counts too (0: off) |
 | Clash Lever Angle | 90° | 30–180° | How far you must force his blade open, away from his forearm, to beat his arm |
 | Clash Enemy Wind Speed | 60°/s | 0–360°/s | How fast the enemy winds your blade at difficulty 50 (0: never). At 60 you lose after 4.5 s if you do nothing; your own winding holds him back |
-| Clash Enemy Two Hands | off | | In a blade lock, an enemy with a free hand takes its sword in both hands. Off by default: its body can still jump while the hand reaches |
+| Clash Enemy Two Hands | on | | In a blade lock, an enemy with a free hand takes its sword in both hands and turns its body towards it |
 | Clash Win Disarms | on | | Forcing his blade open knocks his sword away too (winding it out always does; a press always staggers) |
 | Clash Win Kneel Chance | 25 % | 0–100 % | Chance a beaten enemy kneels for an execution instead of staggering |
 | Clash Lose Outcome | Disarm + Hit | Disarm + Hit, Disarm, Hit, None | What a lost lock costs you |

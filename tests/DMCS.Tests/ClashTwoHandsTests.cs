@@ -72,18 +72,26 @@ public class ClashTwoHandsTests
         Assert.Equal(expected, ClashTwoHands.Weight(from, holding, elapsed, blend), 4);
 
     [Theory]
-    [InlineData(true, true, false)]
-    [InlineData(false, true, true)]
-    [InlineData(true, false, true)]
-    [InlineData(false, false, true)]
-    public void LetGoAtOnce_WhenTheSwordLeftOrTheEnemyDied(bool mainHolds, bool alive, bool atOnce) =>
-        Assert.Equal(atOnce, ClashTwoHands.LetGoAtOnce(mainHolds, alive));
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void LetGoAtOnce_OnlyWhenTheEnemyDied(bool alive, bool atOnce) =>
+        Assert.Equal(atOnce, ClashTwoHands.LetGoAtOnce(alive));
+
+    [Theory]
+    [InlineData(true, true, true, true)]
+    // The lock is over, the sword left the main hand, or the game took the off hand: the grip blends out.
+    [InlineData(false, true, true, false)]
+    [InlineData(true, false, true, false)]
+    [InlineData(true, true, false, false)]
+    [InlineData(false, false, false, false)]
+    public void Holds_OnlyInTheLockWithTheSwordInHandAndTheOffHandOurs(bool locked, bool mainHolds, bool offOurs, bool holds) =>
+        Assert.Equal(holds, ClashTwoHands.Holds(locked, mainHolds, offOurs));
 
     [Fact]
-    public void Defaults_OffWithAHandsWidthAndACalmBlend()
+    public void Defaults_OnWithAHandsWidthAndACalmBlend()
     {
-        // Off since 2026-12-07: the full-body IK flipped the chest 27-34° in one frame (ClashGripIk).
-        Assert.False(ClashTwoHandsSettings.DefaultEnabled);
+        // On: the body turn (ClashBodyTurn) replaced the full-body IK whose chest jumped (2026-12-07).
+        Assert.True(ClashTwoHandsSettings.DefaultEnabled);
         Assert.Equal(0.09f, ClashTwoHandsSettings.HandSpacing.Default, 3);
         Assert.Equal(0.35f, ClashTwoHandsSettings.Blend.Default, 3);
     }

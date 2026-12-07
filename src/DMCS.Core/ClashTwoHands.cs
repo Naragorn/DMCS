@@ -31,16 +31,17 @@ namespace DMCS.Core
     /// </summary>
     public static class ClashTwoHandsSettings
     {
-        /// <summary>Was "Clash Enemy Both Hands" (on): a new name so the saved "on" does not carry over (2026-12-07).</summary>
+        /// <summary>Was "Clash Enemy Both Hands" until 2026-12-07: renamed when it went off for some hours, so a saved "on" would not carry over.</summary>
         public const string EnabledName = "Clash Enemy Two Hands";
         public const string HandSpacingName = "Clash Enemy Hand Spacing";
         public const string BlendName = "Clash Enemy Grip Blend";
 
         /// <summary>
-        /// Off since 2026-12-07 (Nadi: "die gegner haben auch geflackert während des clashes"; chose "1 jetzt und dann 3"):
-        /// the full-body IK turned the chest 27-34° in one frame in every lock; the limb IK left the hand 20-29 cm short.
+        /// On again since 2026-12-07 evening (Nadi: "1 jetzt und dann 3", then "ja bau das"): off for some hours because the
+        /// game's full-body IK turned the chest 27-34° in one frame in every lock; the grip now turns the body itself
+        /// (ClashBodyTurn) and uses the limb IK.
         /// </summary>
-        public const bool DefaultEnabled = false;
+        public const bool DefaultEnabled = true;
 
         /// <summary>Metres between the two hands' grip points along the handle: about one hand's width (a guess).</summary>
         public static readonly SliderSpec HandSpacing = new SliderSpec(HandSpacingName, 0.05f, 0.15f, 0.01f, 0.09f);
@@ -115,10 +116,15 @@ namespace DMCS.Core
         }
 
         /// <summary>
-        /// The off hand lets go at once (no blend) when the sword left the main hand: a blend would drag the hand after a
-        /// flying sword.
+        /// Everything lets go at once (no blend) only when the enemy died: its ragdoll takes over. When the sword left the
+        /// main hand the grip blends out like the end of the lock (<see cref="Holds"/>): the grip point rides on the main
+        /// hand's animated bone since 2026-12-04, not on the sword, so the hand no longer follows a flying sword, and letting
+        /// go at once would snap the turned body (ClashBodyTurn) and the off hand back in one frame (2026-12-07).
         /// </summary>
-        public static bool LetGoAtOnce(bool mainHandStillHolds, bool npcAlive) => !mainHandStillHolds || !npcAlive;
+        public static bool LetGoAtOnce(bool npcAlive) => !npcAlive;
+
+        /// <summary>The grip holds on while the blades are locked, the main hand still holds the sword and the off hand's IK is still ours.</summary>
+        public static bool Holds(bool locked, bool mainHandStillHolds, bool offHandOurs) => locked && mainHandStillHolds && offHandOurs;
 
         /// <summary>
         /// The blend as the hand and fingers move: slow at the start and at the end (smoothstep), so neither the reach nor
