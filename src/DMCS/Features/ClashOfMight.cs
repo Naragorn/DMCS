@@ -109,6 +109,16 @@ namespace DMCS
         private static Item _lockItem;
         private static RagdollHand _lockHand;
         private static float _lockAnimatorSpeed = 1f;
+
+        /// <summary>
+        /// The locked enemy's melee module and its own switch (BrainModuleMelee.meleeEnabled), off while the blades are locked.
+        /// The lock only stopped its animator; its brain went on and started the game's riposte 0.25 s after the parry
+        /// (TriggerAttack -> PerformAttack, a "CounterSwing..." in every lock of the headset logs of 2026-12-07 and -09), which
+        /// flashed, sounded and slowed time a second time inside the lock and jolted the frozen body. With the switch off,
+        /// PerformAttack gives up after its delay (CheckBasics) and the attack node starts nothing new.
+        /// </summary>
+        private static BrainModuleMelee _lockMelee;
+        private static bool _lockMeleeEnabled = true;
         private static float _lockMass;
         private static bool _hooked;
         private static Material _material;
@@ -613,6 +623,13 @@ namespace DMCS
                 switch (stage)
                 {
                     case BrainModuleAttack.AttackStage.WindUp:
+                        if (Lock.IsLocked && _lockNpc == id)
+                        {
+                            // No new flash, sound or slow-motion from the enemy whose blade is locked, and the lock's own flash
+                            // stays (its melee is off in the lock; this is for an attack another path starts).
+                            Dmcs.Log.Debug(Channel, attacker.name + " starts an attack inside the lock: no flash");
+                            break;
+                        }
                         WindUp(attacker, target, id);
                         break;
                     case BrainModuleAttack.AttackStage.Attack:
@@ -1011,6 +1028,12 @@ namespace DMCS
             if (flash.Npc.animator != null)
             {
                 flash.Npc.animator.speed = 0f;
+            }
+            _lockMelee = flash.Npc.brain != null && flash.Npc.brain.instance != null ? flash.Npc.brain.instance.GetModule<BrainModuleMelee>(false) : null;
+            if (_lockMelee != null)
+            {
+                _lockMeleeEnabled = _lockMelee.meleeEnabled;
+                _lockMelee.meleeEnabled = false;
             }
             _lockDetection = item.physicBody != null ? item.physicBody.collisionDetectionMode : CollisionDetectionMode.Discrete;
             if (item.physicBody != null)
@@ -1700,6 +1723,11 @@ namespace DMCS
             if (npc != null && npc.animator != null)
             {
                 npc.animator.speed = _lockAnimatorSpeed;
+            }
+            if (_lockMelee != null)
+            {
+                _lockMelee.meleeEnabled = _lockMeleeEnabled;
+                _lockMelee = null;
             }
             ReleaseHold();
             if (_lockItem != null && _lockItem.physicBody != null && _lockMass > 0f)

@@ -2115,3 +2115,22 @@ contacts refused as too slow; the slow touches rolled 80-270°/s. Since Blade Hi
 from 3 m/s), the twist only sees soft touches, where 400°/s was rarely reached. Nadi: "ja stell den standard" (250°/s).
 The row is renamed *Twist Min Roll Rate*, so a saved 400 does not carry over. Unit tests PASS; no harness or headset run
 for this change (the scenarios twist at 0 or 900°/s, on either side of both thresholds).
+
+## Clash: the enemy's riposte started inside the lock (2026-12-09)
+
+Nadi after the headset test: "der clash kommt iwie in schneller folge 2 mal". Player.log 2026-12-09 20:54-20:59 UTC, 5
+locks: in every one the locked enemy started a `CounterSwing...` 0.24-0.25 s after `blades locked` (the game's riposte
+after a parry: BrainModuleMelee.TriggerAttack with a delay, then PerformAttack). The lock stops only the animator, not
+the brain. When the riposte is a big swing (3 of 5 locks, wind-up 0.49-0.62 s) it went through the telegraph again:
+`WindUp` removed the lock's own flash, a new flash, the cue sound and the 0.30x slow-motion started inside the lock;
+one lock got a second one 2.4 s later. The same in the log of 2026-12-07: 12 of 13 locks had a CounterSwing, 5 flashed.
+The grip's jolt check fired at one of these starts (25.3° at 20:59:19.955, the frame the second riposte began).
+
+Fix: in the lock the enemy's own melee switch is off (`BrainModuleMelee.meleeEnabled`, restored in `EndLock`):
+`PerformAttack` gives up after its delay (`CheckBasics`), and the attack node starts nothing. A wind-up of the locked
+enemy that still arrives is ignored and logged (`starts an attack inside the lock: no flash`). Unit tests PASS; not run
+in the harness or the headset (the harness's parry did not make the enemy riposte in the step5e runs of 2026-12-07).
+
+Also seen, not changed: the grip's jolt check fired at the win (12.3°, the frame the enemy's pose jumped 47.8° into its
+cower) and once while letting go (12.7°); the lean's axis follows the hand's place, which jumps with the pose. The off
+hand held 0.11, 0.16, 0.39, 0.63 and 0.64 m from the handle (turn and lean at their limits in three locks).
