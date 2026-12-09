@@ -10,8 +10,27 @@ public class SwingEndDisarmTests
     private static SwingEndContact Contact(
         bool enabled = true, bool playerWeapon = true, bool enemyWeapon = true, bool deadOrPlayer = false,
         bool keepsShield = false, bool inLock = false, bool coolingDown = false, bool inSwingEnd = true, float speed = 3f,
-        float minSpeed = 3f) =>
-        new SwingEndContact(enabled, playerWeapon, enemyWeapon, deadOrPlayer, keepsShield, inLock, coolingDown, inSwingEnd, speed, minSpeed);
+        float minSpeed = 3f, float roll = 0f, float chance = 1f) =>
+        new SwingEndContact(enabled, playerWeapon, enemyWeapon, deadOrPlayer, keepsShield, inLock, coolingDown, inSwingEnd, speed, minSpeed, roll, chance);
+
+    [Theory]
+    [InlineData(0.74f, 0.75f, SwingEndDecision.Disarm)]
+    [InlineData(0.75f, 0.75f, SwingEndDecision.ChanceFailed)]
+    [InlineData(0.99f, 1f, SwingEndDecision.Disarm)]
+    [InlineData(0f, 0f, SwingEndDecision.ChanceFailed)]
+    public void Chance_DecidesAHardEnoughHitAtASwingsEnd(float roll, float chance, SwingEndDecision expected) =>
+        Assert.Equal(expected, SwingEndRule.Decide(Contact(roll: roll, chance: chance)));
+
+    [Fact]
+    public void Chance_IsNotRolledForATooSlowHitOrTheSameContact()
+    {
+        Assert.Equal(SwingEndDecision.TooSlow, SwingEndRule.Decide(Contact(speed: 2.9f, roll: 0.9f, chance: 0.5f)));
+        Assert.Equal(SwingEndDecision.Cooldown, SwingEndRule.Decide(Contact(coolingDown: true, roll: 0.9f, chance: 0.5f)));
+        Assert.Equal(SwingEndDecision.NotInSwingEnd, SwingEndRule.Decide(Contact(inSwingEnd: false, roll: 0.9f, chance: 0.5f)));
+    }
+
+    [Fact]
+    public void AFailedChance_IsLogged() => Assert.False(SwingEndRule.IsQuiet(SwingEndDecision.ChanceFailed, 5f, 3f));
 
     [Fact]
     public void AHitAtTheMinSpeed_OnABigSwingsEnd_Disarms() =>
@@ -215,6 +234,7 @@ public class SwingEndDisarmTests
     {
         Assert.True(SwingEndSettings.DefaultEnabled);
         Assert.Equal(3f, SwingEndSettings.MinSpeed.Default, 3);
+        Assert.Equal(100f, SwingEndSettings.Chance.Default, 3);
         Assert.Equal(0.5f, SwingEndSettings.Hold.Default, 3);
         Assert.Equal(100f, SwingEndSettings.MinArc.Default, 3);
         Assert.All(SwingEndSettings.Sliders, s => Assert.InRange(s.Default, s.Min, s.Max));

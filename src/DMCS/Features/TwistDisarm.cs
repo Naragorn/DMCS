@@ -234,7 +234,14 @@ namespace DMCS
                 p.Enemy != null && Cooldown.IsCoolingDown(p.Id, p.Now),
                 SwingEndDisarm.InSwingEnd(p.Enemy),
                 mine,
-                DisarmStrike.SwingEndMinSpeed));
+                DisarmStrike.SwingEndMinSpeed,
+                (float)Dice.NextDouble(),
+                DisarmStrike.SwingEndChance / 100f));
+            if (decision == SwingEndDecision.ChanceFailed && p.Enemy != null)
+            {
+                // One roll a contact: without the cooldown the same touch would roll again in the next physics steps.
+                Cooldown.Mark(p.Id, p.Now, TwistSettings.ContactCooldown);
+            }
             var over = OverswingDecision.Disabled;
             var move = default(Overswing.Move);
             if (p.PlayerHand != null && p.EnemyWeapon)
@@ -263,7 +270,8 @@ namespace DMCS
             {
                 if (!SwingEndRule.IsQuiet(decision, mine, DisarmStrike.SwingEndMinSpeed))
                 {
-                    Dmcs.Log.Debug(Channel, "blade on " + what + ": no swing end disarm, " + decision + " (" + facts + ")");
+                    var chance = decision == SwingEndDecision.ChanceFailed ? ", chance " + F(DisarmStrike.SwingEndChance, "0") + " %" : string.Empty;
+                    Dmcs.Log.Debug(Channel, "blade on " + what + ": no swing end disarm, " + decision + " (" + facts + chance + ")");
                 }
                 return false;
             }

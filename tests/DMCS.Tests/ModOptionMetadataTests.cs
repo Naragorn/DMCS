@@ -325,6 +325,7 @@ public class ModOptionMetadataTests
                 (TwistSettings.MinRollSpeedName, "System.Single", "Slider"),
                 (SwingEndSettings.EnabledName, "System.Boolean", "ArrowList"),
                 (SwingEndSettings.MinSpeedName, "System.Single", "Slider"),
+                (SwingEndSettings.ChanceName, "System.Single", "Slider"),
                 (DisarmStrikeSettings.ShockChanceName, "System.Int32", "Slider"),
                 (DisarmStrikeSettings.BackOffChanceName, "System.Int32", "Slider"),
                 (DisarmStrikeSettings.CowerChanceName, "System.Int32", "Slider"),

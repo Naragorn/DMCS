@@ -12,6 +12,7 @@ namespace DMCS.Core
     {
         public const string EnabledName = "Swing End Disarm";
         public const string MinSpeedName = "Swing End Min Speed";
+        public const string ChanceName = "Swing End Chance";
         public const string HoldName = "Swing End Hold";
         public const string MinArcName = "Swing End Min Arc";
 
@@ -31,7 +32,10 @@ namespace DMCS.Core
         /// </summary>
         public static readonly SliderSpec MinArc = new SliderSpec(MinArcName, 0f, 180f, 10f, 100f);
 
-        public static IEnumerable<SliderSpec> Sliders => new[] { MinSpeed, Hold, MinArc };
+        /// <summary>Chance (%) that a hard enough hit at a swing's end disarms (Nadi 2026-12-09: "bau den chance regler"). 100: always, as before.</summary>
+        public static readonly SliderSpec Chance = new SliderSpec(ChanceName, 0f, 100f, 5f, 100f);
+
+        public static IEnumerable<SliderSpec> Sliders => new[] { MinSpeed, Chance, Hold, MinArc };
     }
 
     public enum SwingEndDecision
@@ -51,6 +55,9 @@ namespace DMCS.Core
         TooSlow,
 
         Cooldown,
+
+        /// <summary>Hard enough at a swing's end, but Swing End Chance said no.</summary>
+        ChanceFailed,
     }
 
     /// <summary>One blade contact (plain values read from the game by the caller).</summary>
@@ -58,8 +65,10 @@ namespace DMCS.Core
     {
         public SwingEndContact(
             bool enabled, bool playerWeapon, bool enemyWeapon, bool enemyDeadOrPlayer, bool keepsShield, bool inLock,
-            bool coolingDown, bool inSwingEnd, float impactSpeed, float minSpeed)
+            bool coolingDown, bool inSwingEnd, float impactSpeed, float minSpeed, float roll = 0f, float chance = 1f)
         {
+            Roll = roll;
+            Chance = chance;
             Enabled = enabled;
             PlayerWeapon = playerWeapon;
             EnemyWeapon = enemyWeapon;
@@ -85,12 +94,18 @@ namespace DMCS.Core
         public float ImpactSpeed { get; }
 
         public float MinSpeed { get; }
+
+        /// <summary>0..1, a fresh random number per contact.</summary>
+        public float Roll { get; }
+
+        /// <summary>0..1, Swing End Chance.</summary>
+        public float Chance { get; }
     }
 
     /// <summary>
     /// Swing End Disarm: the player's held weapon hits the weapon of an enemy at the end of a big swing (its follow-through,
     /// or up to Swing End Hold seconds after the swing ended) at Swing End Min Speed or more: the weapon leaves its hand.
-    /// No stagger needed and no chance: the swing's end is the opening. Same guards as Blade Hit Disarm (shields, Clash of
+    /// No stagger needed: the swing's end is the opening; Swing End Chance (100 % by default) can make it rarer. Same guards as Blade Hit Disarm (shields, Clash of
     /// Might lock, dead enemy, one disarm per contact).
     /// </summary>
     public static class SwingEndRule
@@ -129,7 +144,11 @@ namespace DMCS.Core
             {
                 return SwingEndDecision.TooSlow;
             }
-            return c.CoolingDown ? SwingEndDecision.Cooldown : SwingEndDecision.Disarm;
+            if (c.CoolingDown)
+            {
+                return SwingEndDecision.Cooldown;
+            }
+            return c.Roll < c.Chance ? SwingEndDecision.Disarm : SwingEndDecision.ChanceFailed;
         }
 
         /// <summary>

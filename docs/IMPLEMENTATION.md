@@ -2134,3 +2134,27 @@ in the harness or the headset (the harness's parry did not make the enemy ripost
 Also seen, not changed: the grip's jolt check fired at the win (12.3°, the frame the enemy's pose jumped 47.8° into its
 cower) and once while letting go (12.7°); the lean's axis follows the hand's place, which jumps with the pose. The off
 hand held 0.11, 0.16, 0.39, 0.63 and 0.64 m from the handle (turn and lean at their limits in three locks).
+
+## Swing End Chance, and a harder trial in Nadi's own settings (2026-12-09)
+
+Nadi: "bau den chance regler, ja merk dir die aktuellen nochmal und dann stell die schwerer ein. dann reverte ich vll
+nochmal zurück". New row *Swing End Chance* (Disarm Strike, 0-100 %, default 100 = as before): `SwingEndRule` rolls it
+for a hard enough hit at a swing's end, once per contact (`ChanceFailed` starts the contact cooldown and is logged).
+When the roll fails, an Overswing can still take the hit. 6 new unit tests.
+
+The mod's defaults are unchanged. The harder values are a trial in Nadi's saved settings on Windows only
+(`Documents/My Games/BladeAndSorcery/Saves/Default/Options.opt`, backup `Options.opt.bak-1209-before-harder-disarms`):
+
+| Setting | Before (Nadi's saved value) | Trial |
+|---|---|---|
+| Swing End Min Speed | 3 m/s | 5 m/s |
+| Swing End Hold | 0.5 s | 0.3 s |
+| Swing End Chance | (new, 100 %) | 75 % |
+| Blade Hit Min Speed | 3 m/s | 5 m/s |
+| Hand Hit Min Hits | 1 | 2 |
+
+Unchanged, as Nadi had them: Blade Hit Chance 75 %, Blade Hit Min Hits 1, Hand Hit Chance 100 %, Twist Chance 100 %,
+Twist Min Roll Rate 250°/s (new default since today), Counter Guard Speed 1 m/s, Power Parry Min Speed 6 m/s, Power
+Parry Chance 100 %, Swing End Min Arc 100°, Clash Min Duration 2 s, Clash Win Disarms on, Overswing Chance 50 %,
+Disarm Only When Staggered on. Headset log of that evening before the trial: 18 disarms (swing end 8, clash 5, blade
+hit 3, hand hit 2). To go back: the five rows in the Mod Menu, or the backup file. Not run in the game yet.

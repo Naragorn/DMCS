@@ -109,7 +109,7 @@ namespace DMCS
         [ModOptionSlider]
         public static int Chance { get; set; } = DisarmStrikeSettings.DefaultChancePercent;
 
-        [ModOption(name = DisarmStrikeSettings.ShockChanceName, tooltip = "After a disarm: how often the enemy freezes in shock, against the other two reactions. 0: never. Afterwards it goes for a weapon.", valueSourceName = nameof(ReactionChanceValues), category = DmcsCategories.DisarmStrike, categoryOrder = DmcsCategories.DisarmStrikeOrder, order = 24)]
+        [ModOption(name = DisarmStrikeSettings.ShockChanceName, tooltip = "After a disarm: how often the enemy freezes in shock, against the other two reactions. 0: never. Afterwards it goes for a weapon.", valueSourceName = nameof(ReactionChanceValues), category = DmcsCategories.DisarmStrike, categoryOrder = DmcsCategories.DisarmStrikeOrder, order = 25)]
         [ModOptionSlider]
         public static int ShockChance { get; set; } = DisarmStrikeSettings.DefaultShockChance;
 
@@ -117,7 +117,7 @@ namespace DMCS
         [ModOptionSlider]
         public static float ShockTime { get; set; } = DisarmStrikeSettings.ShockTime.Default;
 
-        [ModOption(name = DisarmStrikeSettings.BackOffChanceName, tooltip = "After a disarm: how often the enemy backs away from you, against the other two reactions. 0: never. Afterwards it goes for a weapon.", valueSourceName = nameof(ReactionChanceValues), category = DmcsCategories.DisarmStrike, categoryOrder = DmcsCategories.DisarmStrikeOrder, order = 25)]
+        [ModOption(name = DisarmStrikeSettings.BackOffChanceName, tooltip = "After a disarm: how often the enemy backs away from you, against the other two reactions. 0: never. Afterwards it goes for a weapon.", valueSourceName = nameof(ReactionChanceValues), category = DmcsCategories.DisarmStrike, categoryOrder = DmcsCategories.DisarmStrikeOrder, order = 26)]
         [ModOptionSlider]
         public static int BackOffChance { get; set; } = DisarmStrikeSettings.DefaultBackOffChance;
 
@@ -125,7 +125,7 @@ namespace DMCS
         [ModOptionSlider]
         public static float BackOffTime { get; set; } = DisarmStrikeSettings.BackOffTime.Default;
 
-        [ModOption(name = DisarmStrikeSettings.CowerChanceName, tooltip = "After a disarm: how often the enemy cowers in fear, against the other two reactions. 0: never. Hitting it ends the cowering.", valueSourceName = nameof(ReactionChanceValues), category = DmcsCategories.DisarmStrike, categoryOrder = DmcsCategories.DisarmStrikeOrder, order = 26)]
+        [ModOption(name = DisarmStrikeSettings.CowerChanceName, tooltip = "After a disarm: how often the enemy cowers in fear, against the other two reactions. 0: never. Hitting it ends the cowering.", valueSourceName = nameof(ReactionChanceValues), category = DmcsCategories.DisarmStrike, categoryOrder = DmcsCategories.DisarmStrikeOrder, order = 27)]
         [ModOptionSlider]
         public static int CowerChance { get; set; } = DisarmStrikeSettings.DefaultCowerChance;
 
@@ -362,6 +362,19 @@ namespace DMCS
             order = 23)]
         [ModOptionSlider]
         public static float SwingEndMinSpeed { get; set; } = SwingEndSettings.MinSpeed.Default;
+
+        [ModOption(
+            name = SwingEndSettings.ChanceName,
+            tooltip = "Swing end: chance (%) that a hard enough hit on its weapon makes it drop it.",
+            valueSourceName = nameof(SwingEndChanceValues),
+            category = DmcsCategories.DisarmStrike,
+            categoryOrder = DmcsCategories.DisarmStrikeOrder,
+            order = 24)]
+        [ModOptionSlider]
+        public static float SwingEndChance { get; set; } = SwingEndSettings.Chance.Default;
+
+        public static ModOptionFloat[] SwingEndChanceValues() =>
+            SwingEndSettings.Chance.Values().Select(v => new ModOptionFloat(v.ToString("0", CultureInfo.InvariantCulture) + " %", v)).ToArray();
 
         [ModOption(
             name = SwingEndSettings.HoldName,
