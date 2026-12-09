@@ -111,14 +111,21 @@ namespace DMCS
         private static float _lockAnimatorSpeed = 1f;
 
         /// <summary>
-        /// The locked enemy's melee module and its own switch (BrainModuleMelee.meleeEnabled), off while the blades are locked.
-        /// The lock only stopped its animator; its brain went on and started the game's riposte 0.25 s after the parry
-        /// (TriggerAttack -> PerformAttack, a "CounterSwing..." in every lock of the headset logs of 2026-12-07 and -09), which
-        /// flashed, sounded and slowed time a second time inside the lock and jolted the frozen body. With the switch off,
-        /// PerformAttack gives up after its delay (CheckBasics) and the attack node starts nothing new.
+        /// The locked enemy's brain is held the way the game holds a cowering NPC (BrainModuleFear.Panic, as
+        /// AdrenalineCritical.KneelAlive does): incapacitated, its behaviour tree reset and paused. The lock used to stop
+        /// only its animator; its brain went on. Headset 2026-12-07 and -09: 0.25 s after the parry the game's riposte began
+        /// (BrainModuleMelee.TriggerAttack -> PerformAttack, a "CounterSwing..." in every lock), which flashed, sounded and
+        /// slowed time a second time inside the lock. With only its melee switched off (2a31076) the tree turned to other
+        /// things and Nadi saw the enemy walk away during the lock (2026-12-09). Incapacitated, PerformAttack gives up after
+        /// its delay (CheckBasics), BrainModuleMove stops and nothing new starts. What it was before is given back in EndLock.
         /// </summary>
-        private static BrainModuleMelee _lockMelee;
-        private static bool _lockMeleeEnabled = true;
+        private static Brain _lockBrain;
+        private static bool _lockWasIncapacitated;
+        private static bool _lockUpdatedTree = true;
+
+        /// <summary>Where the locked enemy stood and faced when the blades locked (Debug: how far it moved and turned since).</summary>
+        private static Vector3 _lockNpcPosition;
+        private static Quaternion _lockNpcRotation;
         private static float _lockMass;
         private static bool _hooked;
         private static Material _material;
@@ -626,7 +633,7 @@ namespace DMCS
                         if (Lock.IsLocked && _lockNpc == id)
                         {
                             // No new flash, sound or slow-motion from the enemy whose blade is locked, and the lock's own flash
-                            // stays (its melee is off in the lock; this is for an attack another path starts).
+                            // stays (its brain is held in the lock; this is for an attack another path starts).
                             Dmcs.Log.Debug(Channel, attacker.name + " starts an attack inside the lock: no flash");
                             break;
                         }
@@ -1023,17 +1030,22 @@ namespace DMCS
             _lockHand = hand;
             _lockOnEnemyBlade = flash.Weapon.transform.InverseTransformPoint(contact);
             _lockFront = FrontOf(flash.Weapon, contact);
+            _lockNpcPosition = flash.Npc.transform.position;
+            _lockNpcRotation = flash.Npc.transform.rotation;
             _letThrough = false;
             _lockAnimatorSpeed = flash.Npc.animator != null ? flash.Npc.animator.speed : 1f;
             if (flash.Npc.animator != null)
             {
                 flash.Npc.animator.speed = 0f;
             }
-            _lockMelee = flash.Npc.brain != null && flash.Npc.brain.instance != null ? flash.Npc.brain.instance.GetModule<BrainModuleMelee>(false) : null;
-            if (_lockMelee != null)
+            _lockBrain = flash.Npc.brain != null && flash.Npc.brain.instance != null ? flash.Npc.brain : null;
+            if (_lockBrain != null)
             {
-                _lockMeleeEnabled = _lockMelee.meleeEnabled;
-                _lockMelee.meleeEnabled = false;
+                _lockWasIncapacitated = _lockBrain.isIncapacitated;
+                _lockUpdatedTree = _lockBrain.instance.updateTree;
+                _lockBrain.isIncapacitated = true;
+                _lockBrain.instance.tree.Reset();
+                _lockBrain.instance.updateTree = false;
             }
             _lockDetection = item.physicBody != null ? item.physicBody.collisionDetectionMode : CollisionDetectionMode.Discrete;
             if (item.physicBody != null)
@@ -1416,7 +1428,17 @@ namespace DMCS
                 + "° at the lock; open by " + F0(LeverAngle) + "°), the enemy wound " + F0(_bind.EnemyWind) + "° of " + F0(ClashBindSettings.EnemyWindTarget) + "°, advantage " + F(_bind.Advantage) + ", blades "
                 + (float.IsNaN(apart) ? "n/a" : F(apart) + " m") + " apart" + (contact ? " (touching)" : " (apart)")
                 + ", your blade " + (!bladeSide.HasValue ? "side n/a" : bladeSide.Value >= 0f ? "in front " + F(bladeSide.Value) + " m" : "BEHIND " + F(-bladeSide.Value) + " m")
-                + (_letThrough ? " (let through)" : string.Empty));
+                + (_letThrough ? " (let through)" : string.Empty) + LockNpcMoved());
+        }
+
+        private static string LockNpcMoved()
+        {
+            var npc = _lockFlash?.Npc;
+            if (npc == null)
+            {
+                return string.Empty;
+            }
+            return ", the enemy moved " + F(Vector3.Distance(npc.transform.position, _lockNpcPosition)) + " m and turned " + F0(Quaternion.Angle(npc.transform.rotation, _lockNpcRotation)) + "Â° since the lock";
         }
 
         /// <summary>
@@ -1724,10 +1746,14 @@ namespace DMCS
             {
                 npc.animator.speed = _lockAnimatorSpeed;
             }
-            if (_lockMelee != null)
+            if (_lockBrain != null)
             {
-                _lockMelee.meleeEnabled = _lockMeleeEnabled;
-                _lockMelee = null;
+                if (_lockBrain.instance != null && npc != null && !npc.isKilled)
+                {
+                    _lockBrain.isIncapacitated = _lockWasIncapacitated;
+                    _lockBrain.instance.updateTree = _lockUpdatedTree;
+                }
+                _lockBrain = null;
             }
             ReleaseHold();
             if (_lockItem != null && _lockItem.physicBody != null && _lockMass > 0f)

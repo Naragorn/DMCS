@@ -2158,3 +2158,30 @@ Twist Min Roll Rate 250°/s (new default since today), Counter Guard Speed 1 m/s
 Parry Chance 100 %, Swing End Min Arc 100°, Clash Min Duration 2 s, Clash Win Disarms on, Overswing Chance 50 %,
 Disarm Only When Staggered on. Headset log of that evening before the trial: 18 disarms (swing end 8, clash 5, blade
 hit 3, hand hit 2). To go back: the five rows in the Mod Menu, or the backup file. Not run in the game yet.
+
+## Clash: the locked enemy is held whole, and its sword hand stays put (2026-12-09, late)
+
+Nadi after the next headset test (Player.log 21:36-21:37 UTC, 4 locks, build 2a31076/b6cfeab): "erster clash: spazzed
+out.... next few: gegner geht einfach weg während des clashs".
+
+- **Walks away.** 2a31076 switched only the enemy's melee off in the lock. Derived, not measured (the log had no
+  position): its behaviour tree, free of the attack, turned to something else; before, the riposte's `isAttacking` had
+  kept `BrainModuleMove` stopped. Seen in the log: the animated pose changed mid-lock (lock 2 at 3.7 s). Now the brain is
+  held the way the game holds a cowering NPC and `AdrenalineCritical.KneelAlive` does: `isIncapacitated`, tree reset,
+  `updateTree` off; given back in `EndLock` (not to a dead enemy). The melee switch is gone (`CheckBasics` covers it).
+  New in every `lock t=` line: `the enemy moved X m and turned Y° since the lock`.
+- **The sword wanders.** Measured: in 2 of 4 locks the body turn dragged the sword hand 0.20 and 0.30 m off its swing
+  (`main hand ... m off its swing`; 0.05-0.08 m in the session before, 0.07-0.12 m in the harness on 2026-12-07): turn
+  and lean took the shoulder out of the pinned hand's reach. Now only as much of the needed turn and lean is asked for
+  as leaves the sword hand's place within its arm's reach (`ClashBodyTurn.LargestShare`, tried on the bones each
+  frame; logged as `the sword hand's reach allows N %`).
+- **"Spazzed out" in the first lock: not explained.** Seen there: the animated chest moved 22° and 17° in the first two
+  frames of the lock (IK turn 0), and the player's blade was behind the enemy's and let through for 3.4 s.
+
+Windows harness (beside OBVR's and BlacklistVR's runs, both PARALLEL-OK): step5e 4 of 5 PASS with `main hand 0.000 m
+off its swing` at full grip in every lock and no `grip jolt`; step5a, 5d PASS. One step5e run ended without a result
+right after a lock in its last section (no crash dump, no error in the log; not seen again in 3 repeats, one of them
+with the same lock). step5b and step5c FAIL on harness geometry, as step5c did on the build before: a lock broken by
+the player's blade touching the enemy 0.05 s in (`SwingCombo`), an unplanned lock won and no flash in the 30 s after.
+The harness does not show the walking: the enemy moved 0.00 m in every lock, before and after. After a lost and after a
+broken lock the enemy attacked again.

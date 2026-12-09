@@ -104,6 +104,35 @@ namespace DMCS.Core
             return Clamp(next, -cap, cap);
         }
 
+        /// <summary>
+        /// The largest share (0..1) of a turn that <paramref name="ok"/> still accepts: 1 when the whole turn is fine, else found by
+        /// halving between 0 (taken as fine: no turn changes nothing) and 1. Used to keep the sword hand's shoulder within
+        /// reach of the hand's place: headset 2026-12-09, the full turn and lean dragged the sword hand 0.20-0.30 m off its
+        /// swing in 2 of 4 locks, and the sword with it.
+        /// </summary>
+        public static float LargestShare(Func<float, bool> ok, int steps = 6)
+        {
+            if (ok(1f))
+            {
+                return 1f;
+            }
+            var low = 0f;
+            var high = 1f;
+            for (var i = 0; i < steps; i++)
+            {
+                var mid = (low + high) * 0.5f;
+                if (ok(mid))
+                {
+                    low = mid;
+                }
+                else
+                {
+                    high = mid;
+                }
+            }
+            return low;
+        }
+
         /// <summary>Each spine bone's share of the turn, lowest first (Spine, Chest, UpperChest): a twist spread up the back.</summary>
         public static float[] Shares(int bones)
         {

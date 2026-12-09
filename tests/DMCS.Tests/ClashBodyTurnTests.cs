@@ -188,6 +188,26 @@ public class ClashBodyTurnTests
     }
 
     [Fact]
+    public void The_whole_turn_when_the_sword_hand_still_reaches()
+    {
+        Assert.Equal(1f, ClashBodyTurn.LargestShare(share => true));
+    }
+
+    [Fact]
+    public void The_largest_share_of_the_turn_that_keeps_the_sword_hand_in_reach()
+    {
+        var share = ClashBodyTurn.LargestShare(s => s <= 0.4f);
+
+        Assert.InRange(share, 0.375f, 0.4f);
+    }
+
+    [Fact]
+    public void No_turn_when_any_turn_pulls_the_sword_hand_away()
+    {
+        Assert.Equal(0f, ClashBodyTurn.LargestShare(s => false));
+    }
+
+    [Fact]
     public void More_than_ten_degrees_in_one_frame_is_a_jolt()
     {
         Assert.False(ClashBodyTurn.IsJolt(10f));

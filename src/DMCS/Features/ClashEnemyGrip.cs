@@ -284,6 +284,19 @@ namespace DMCS
             private Transform _offShoulder;
             private Transform _offHandBone;
 
+            /// <summary>The sword hand's shoulder and how far its arm reaches: the turn never takes the hand's place out of that reach.</summary>
+            private Transform _mainShoulder;
+            private float _mainReach;
+            private System.Func<float, bool> _mainReaches;
+            private float _goalYaw;
+            private float _goalLean;
+            private Vector3 _goalUp;
+            private Vector3 _goalAxis;
+            private Vector3 _mainPlace;
+
+            /// <summary>The share of the needed turn and lean the sword hand's reach allowed (1: all of it).</summary>
+            private float _share = 1f;
+
             /// <summary>After the last IK pass: the off hand's animated bone from its place (metres): what the IK reached.</summary>
             private float _ikGap = -1f;
             private float _reach;
@@ -344,6 +357,15 @@ namespace DMCS
                     _offShoulder = upper;
                     _offHandBone = hand;
                     _reach = Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, hand.position);
+                }
+                var mainUpper = animator.GetBoneTransform(left ? HumanBodyBones.RightUpperArm : HumanBodyBones.LeftUpperArm);
+                var mainLower = animator.GetBoneTransform(left ? HumanBodyBones.RightLowerArm : HumanBodyBones.LeftLowerArm);
+                var mainHand = animator.GetBoneTransform(left ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand);
+                if (mainUpper != null && mainLower != null && mainHand != null)
+                {
+                    _mainShoulder = mainUpper;
+                    _mainReach = Vector3.Distance(mainUpper.position, mainLower.position) + Vector3.Distance(mainLower.position, mainHand.position);
+                    _mainReaches = MainReachesAt;
                 }
             }
 
@@ -470,28 +492,57 @@ namespace DMCS
                 var up = Npc.transform.up;
                 var goal = ClashBodyTurn.NeededTurnAndLean(V(_spine[0].position), V(up), V(_offShoulder.position), V(Anchor.position), _reach * _settings.ReachShare,
                     _settings.MaxDegrees, _settings.MaxLeanDegrees);
-                Needed = goal.Yaw;
-                NeededLean = goal.Lean;
-                Turn = ClashBodyTurn.Follow(Turn, goal.Yaw, Eased, _settings.DegreesPerSecond, Time.deltaTime, _settings.MaxDegrees);
-                Lean = ClashBodyTurn.Follow(Lean, goal.Lean, Eased, _settings.DegreesPerSecond, Time.deltaTime, _settings.MaxLeanDegrees);
                 var leanAxis = new Vector3(goal.LeanAxis.X, goal.LeanAxis.Y, goal.LeanAxis.Z);
-                if (leanAxis.sqrMagnitude < 0.5f)
+                var leans = leanAxis.sqrMagnitude >= 0.5f;
+                for (var i = 0; i < _spine.Length; i++)
                 {
-                    Lean = 0f;
+                    _spineAnimated[i] = _spine[i].localRotation;
                 }
-                if (Turn == 0f && Lean == 0f)
+                _goalYaw = goal.Yaw;
+                _goalLean = leans ? goal.Lean : 0f;
+                _goalUp = up;
+                _goalAxis = leans ? leanAxis : up;
+                // The sword hand stays where the swing has it: only as much of the turn as leaves its place within its arm's
+                // reach (tried on the bones themselves, then set back).
+                _share = 1f;
+                if (_mainShoulder != null && _mainBone != null && _mainReaches != null && (_goalYaw != 0f || _goalLean != 0f))
+                {
+                    _mainPlace = _mainBone.position;
+                    _share = ClashBodyTurn.LargestShare(_mainReaches);
+                }
+                Needed = _goalYaw * _share;
+                NeededLean = _goalLean * _share;
+                Turn = ClashBodyTurn.Follow(Turn, Needed, Eased, _settings.DegreesPerSecond, Time.deltaTime, _settings.MaxDegrees);
+                Lean = leans ? ClashBodyTurn.Follow(Lean, NeededLean, Eased, _settings.DegreesPerSecond, Time.deltaTime, _settings.MaxLeanDegrees) : 0f;
+                ApplyTurn(Turn, Lean, up, _goalAxis);
+                _turned = Turn != 0f || Lean != 0f;
+            }
+
+            /// <summary>The spine from the animation's pose (kept in _spineAnimated) with the turn and the lean spread over its bones.</summary>
+            private void ApplyTurn(float yaw, float lean, Vector3 up, Vector3 leanAxis)
+            {
+                for (var i = 0; i < _spine.Length; i++)
+                {
+                    _spine[i].localRotation = _spineAnimated[i];
+                }
+                if (yaw == 0f && lean == 0f)
                 {
                     return;
                 }
                 for (var i = 0; i < _spine.Length; i++)
                 {
-                    _spineAnimated[i] = _spine[i].localRotation;
+                    _spine[i].rotation = Quaternion.AngleAxis(lean * _shares[i], leanAxis) * Quaternion.AngleAxis(yaw * _shares[i], up) * _spine[i].rotation;
                 }
-                _turned = true;
-                for (var i = 0; i < _spine.Length; i++)
-                {
-                    _spine[i].rotation = Quaternion.AngleAxis(Lean * _shares[i], leanAxis) * Quaternion.AngleAxis(Turn * _shares[i], up) * _spine[i].rotation;
-                }
+            }
+
+            /// <summary>With this share of the needed turn and lean, is the sword hand's place still within its arm's reach (or no further than the animation has it)?</summary>
+            private bool MainReachesAt(float share)
+            {
+                ApplyTurn(0f, 0f, _goalUp, _goalAxis);
+                var animated = Vector3.Distance(_mainShoulder.position, _mainPlace);
+                ApplyTurn(_goalYaw * share, _goalLean * share, _goalUp, _goalAxis);
+                var turned = Vector3.Distance(_mainShoulder.position, _mainPlace);
+                return turned <= Mathf.Max(_mainReach * 0.98f, animated);
             }
 
             /// <summary>
@@ -665,7 +716,7 @@ namespace DMCS
                 Dmcs.Log.Debug(Channel, "grip frame | " + Npc.name + " | f=" + Time.frameCount + " t=" + Time.time.ToString("0.000", ci)
                     + " eased " + F(Eased) + ", hand " + F(Gap()) + " m from the handle, fingers closed " + (counted > 0 ? closed / counted : -1f).ToString("0.0", ci)
                     + "°, chest moved " + _chestStep.ToString("0.0", ci) + "° (IK turn " + ChestTurn.ToString("0.0", ci) + "°), main hand " + F(MainDrift)
-                    + " m off its swing, body turned " + Turn.ToString("0.0", ci) + "° of " + Needed.ToString("0.0", ci) + "° needed, leaning " + Lean.ToString("0.0", ci) + "° of " + NeededLean.ToString("0.0", ci) + "°, IK hand " + F(_ikGap) + " m from its place, shoulder " + F(_shoulderGap)
+                    + " m off its swing, body turned " + Turn.ToString("0.0", ci) + "° of " + Needed.ToString("0.0", ci) + "° needed, leaning " + Lean.ToString("0.0", ci) + "° of " + NeededLean.ToString("0.0", ci) + "° (the sword hand's reach allows " + (_share * 100f).ToString("0", ci) + " %), IK hand " + F(_ikGap) + " m from its place, shoulder " + F(_shoulderGap)
                     + " m from the hand's place (reach " + F(_reach * _settings.ReachShare) + " m), drawn hand " + F(_drawnFromIk) + " m from the IK hand, physics torso "
                     + _torsoOff.ToString("0.0", ci) + "° from the animated, " + _physics);
             }
