@@ -2107,3 +2107,11 @@ harness, 5-61 cm in the headset). Next step proposed, not built: give the IK the
 physics torso (the arm's joints are driven relative to it), and/or take the place from the drawn handle.
 Also unexplained: on a grip's first frame (weights 0) the main hand bone ends 2-34 cm from the pin set before the IK;
 from the second frame on it is 0.000 m.
+
+## Twist needs 250°/s, not 400 (2026-12-09)
+
+Headset log 2026-12-07 (two sessions): 2 twist disarms (roll 891 and 505°/s at 1.79 and 2.42 m/s touch) against 19
+contacts refused as too slow; the slow touches rolled 80-270°/s. Since Blade Hit Disarm took the hard hits (2026-12-04,
+from 3 m/s), the twist only sees soft touches, where 400°/s was rarely reached. Nadi: "ja stell den standard" (250°/s).
+The row is renamed *Twist Min Roll Rate*, so a saved 400 does not carry over. Unit tests PASS; no harness or headset run
+for this change (the scenarios twist at 0 or 900°/s, on either side of both thresholds).

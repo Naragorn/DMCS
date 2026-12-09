@@ -193,7 +193,7 @@ public class TwistRuleTests
     {
         Assert.True(TwistSettings.DefaultEnabled);
         Assert.Equal(100f, TwistSettings.Chance.Default);
-        Assert.Equal(400f, TwistSettings.MinRollSpeed.Default);
+        Assert.Equal(250f, TwistSettings.MinRollSpeed.Default);
         foreach (var s in TwistSettings.Sliders)
         {
             Assert.Contains(s.Values(), v => Math.Abs(v - s.Default) < 0.001f);

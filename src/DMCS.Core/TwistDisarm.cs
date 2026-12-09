@@ -11,7 +11,8 @@ namespace DMCS.Core
 
         public const string EnabledName = "Twist Disarm";
         public const string ChanceName = "Twist Chance";
-        public const string MinRollSpeedName = "Twist Min Roll Speed";
+        /// <summary>Was "Twist Min Roll Speed" (400) until 2026-12-09: renamed so the saved 400 does not carry over to the new default.</summary>
+        public const string MinRollSpeedName = "Twist Min Roll Rate";
 
         /// <summary>Spec: default on. Only against a staggered enemy while Disarm Requires Stagger is on (user 2026-11-20, as Dark Messiah).</summary>
         public const bool DefaultEnabled = true;
@@ -21,9 +22,11 @@ namespace DMCS.Core
 
         /// <summary>
         /// Degrees per second the blade must roll around its own long axis (a wrist twist) when it meets the enemy's
-        /// weapon. A guess for the headset: a quick turn of a screwdriver is a few hundred °/s, a flick of the wrist more.
+        /// weapon. 250 since 2026-12-09 (Nadi: "ja stell den standard"): with 400 the headset log of 2026-12-07 had 2 twist
+        /// disarms against 19 refused as too slow, the slow touches rolling 80-270°/s. Blade Hit Disarm takes the hard hits
+        /// (from 3 m/s), so an ordinary swing's roll (410-1140°/s) no longer counts here.
         /// </summary>
-        public static readonly SliderSpec MinRollSpeed = new SliderSpec(MinRollSpeedName, 100f, 1500f, 50f, 400f);
+        public static readonly SliderSpec MinRollSpeed = new SliderSpec(MinRollSpeedName, 100f, 1500f, 50f, 250f);
 
         /// <summary>Seconds before the contact in which the fastest roll counts (the twist comes just before or with the hit).</summary>
         public const float RollWindow = 0.15f;

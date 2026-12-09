@@ -12,7 +12,7 @@ namespace DMCS
     /// Two disarm paths on a blade contact (spec 2b, part of Disarm Strike), split 2026-12-04 by one speed, *Blade Hit Min Speed*.
     /// Blade Hit Disarm: a contact at or above it on a staggered enemy's held weapon disarms with *Blade Hit Chance*; the wrist
     /// does not matter. Twist Disarm: a contact below it is a bind; while the blades keep touching, a wrist roll of the blade
-    /// around its own long axis faster than *Twist Min Roll Speed* disarms with *Twist Disarm Chance*. Both only while the enemy
+    /// around its own long axis faster than *Twist Min Roll Rate* disarms with *Twist Disarm Chance*. Both only while the enemy
     /// is staggered (when Disarm Requires Stagger is on, as the hand hit).
     /// Blade contacts come from the player's weapons' own collision handlers (CollisionHandler.OnCollisionStartEvent, subscribed while the player holds them, as the game's own
     /// BladeDancer does); the roll from the controller's rig-local rotation (HandSpeeds.PeakRoll).

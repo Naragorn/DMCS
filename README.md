@@ -300,7 +300,7 @@ Every disarm path has its own prefix: Hand Hit, Body Hit, Blade Hit, Twist. The 
 | Blade Hit Min Speed | 3 m/s | 1–10 m/s | How hard your blade must hit his. A softer touch is a bind: only a twist breaks it |
 | Twist Disarm | on | | A wrist twist while your blade rests on a staggered enemy's weapon knocks it out |
 | Twist Chance | 100 % | 0–100 % | Chance a fast enough twist disarms |
-| Twist Min Roll Speed | 400°/s | 100–1500°/s | How fast you must twist your wrist while your blade rests on his |
+| Twist Min Roll Rate | 250°/s | 100–1500°/s | How fast you must twist your wrist while your blade rests on his |
 | Swing End Disarm | on | | When an enemy finishes a wide swing and still holds it, a hard hit on its weapon knocks it out. No stagger needed |
 | Swing End Min Speed | 3 m/s | 1–10 m/s | How hard your blade must hit its weapon |
 | Disarmed Shock Chance | 50 | 0–100 | After a disarm: how often the enemy freezes in shock, against the other two reactions |
