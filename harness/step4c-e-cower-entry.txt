@@ -1,0 +1,31 @@
+# A fighting enemy can still be moving when surrender begins. At 60 Hz a
+# fast change of the upper body can move the head several centimetres per frame.
+wait-level
+frame-rate 60
+press DMCS "Reset To Defaults"
+set-option DMCS "Debug Logging" true
+set-option DMCS "Adrenaline Decay" false
+set-option DMCS "Damage Taken Lowers Adrenaline" false
+set-option DMCS "Adrenaline Per Hit" 50
+set-option DMCS "Surrender Kneel" 0
+set-option DMCS "Surrender Kneel Looking Up" 0
+set-option DMCS "Surrender Cower" 10
+set-option DMCS "Execution Window" 3
+set-option DMCS "Kneel After No Hit" 0.5
+set-option DMCS "Kneel Max Distance" 8
+player-invincible true
+spawn-npc HumanMale distance=5 angle=0 brain=HumanMedium
+mark
+hit-npc Torso velocity=8
+wait 0.3
+hit-npc Torso velocity=8
+await-log 5 pose Cower)
+expect-npc tree False within=0
+await-log 5 was not executed and stands up
+expect-no-log glitch: surrender snap
+await-log 5 stood up (Cower): it fights again
+expect-npc tree True within=0.5
+expect-no-log glitch: surrender snap
+expect-no-log Exception
+press DMCS "Reset To Defaults"
+quit

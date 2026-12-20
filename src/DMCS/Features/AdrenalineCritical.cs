@@ -364,9 +364,6 @@ namespace DMCS
             brain.instance.tree.Reset();
             brain.instance.updateTree = false;
             brain.instance.GetModule<BrainModuleStance>(false)?.SetStance(BrainModuleStance.Stance.Idle);
-            // BrainModuleFear also releases combat gaze. Otherwise StopAnimation re-enables
-            // BodyUpright spine IK while the animated body is still on its knees.
-            brain.instance.GetModule<BrainModuleLookAt>(false)?.StopLookAt();
             target.StopAnimation(true);
             Kneeling[target.GetInstanceID()] = new Victim(target, Time.unscaledTime + ExecutionWindow);
             SurrenderPoses.Begin(target, reason, ExecutionWindow);

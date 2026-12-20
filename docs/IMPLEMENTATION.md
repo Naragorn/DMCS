@@ -2249,3 +2249,50 @@ Final Release verification on B&S 1.4.1 passed all 1,566 unit tests and all four
 step4c scenarios (252 steps, six completed stand-ups, zero snap warnings). The
 headless run used the isolated BasHarness copy that supports `hit-npc penetration`.
 The headset was not tested.
+
+## Head movement while entering Cower (2026-12-20)
+
+The earlier 38 cm warning prompted two separate reproductions on B&S 1.4.1.
+Both scenarios in this section failed on the deployed dfc8125 build.
+
+- In `step4c-f-cower-view` the player starts close to the NPC, runs out of physics
+  range and turns around as CowerStart blends into CowerLoop. The head jumped
+  40 cm in 11 ms. A separate probe measured a head height of 1.623 m while the
+  animator was already in CowerLoop, then 1.305 m in the next frame when visible.
+  The original 38 cm event has no bone trace, so the exact cause of that individual
+  frame cannot be established retrospectively.
+- In `step4c-e-cower-entry` the enemy is running at the player as it gives up. In one
+  probe the head travelled 8.52 cm in 20 ms while the NPC travelled 8.45 cm. The
+  head displacement relative to the NPC was 1.99 cm. Combat gaze also reacquired
+  a target during surrender. The spine correction reached 0.75 just 0.43 s into
+  the stand-up and pulled the head away from its animated pose.
+
+The game's PhysicsToggleManager can put a distant NPC into `Ragdoll.State.NoPhysic`.
+`Ragdoll.SetState` then selects `AnimatorCullingMode.CullUpdateTransforms`. Unity
+advances the animation while offscreen but can skip writing the bones. In a separate
+probe of 2,001 timings around the end of the CowerStart blend with bone updates
+enabled, none of the sampled transitions produced a head jump.
+
+DMCS keeps the surrendering NPC's animator updating its bones through the End clip.
+This only changes a NoPhysic animator using CullUpdateTransforms. It preserves
+the game's physics state and restores culling on release if the same rig is still
+in that state. All three surrender poses share this path. The look module's
+`actionLock` prevents combat gaze from taking over until the pose ends. An existing
+lock stays with its owner and the game's death routine controls its own gaze.
+
+PoseSnapWatch subtracts the NPC's translation vector from the head displacement,
+retaining turns and all movement relative to the body. The log still gives the
+fastest world-space speed. The 5 cm and 3 m/s limits are unchanged. Tests cover
+both the missed bone updates and a head snap against a stride that almost cancels
+it out in world coordinates.
+
+Release verification passed all 1,568 unit tests and the six step4c scenarios
+(313 steps, no snap warnings). The fastest world-space head speed in the
+turn-around scenario was 0.84 m/s. A separate instrumented build checked 311
+rendered frames of the running approach through recovery. Combat gaze stayed
+off and the spine correction stayed at zero during CowerEnd. A further 214
+frames covered the offscreen case with Adrenaline switched off mid-pose.
+The gaze lock was released and the animator returned to CullUpdateTransforms.
+The crawler-surrender compatibility scenario also passed with AchillesTendon,
+ThroatBalls and SlamDisarm loaded alongside DMCS.
+These checks ran in the headless game, without a VR headset.

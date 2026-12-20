@@ -196,6 +196,29 @@ public class SurrenderPoseTests
     }
 
     [Fact]
+    public void RunningIntoCower_SeparatesTheStrideFromAHeadSnap()
+    {
+        var watch = new PoseSnapWatch();
+        watch.Sample(0d, 0f, 1.6f, 0f, 0f, 0f, 0f);
+        // The NPC travels 8 cm in 20 ms while the head lowers by 2 cm.
+        Assert.Equal(0f, watch.Sample(.020, .08f, 1.58f, 0f, .08f, 0f, 0f));
+        Assert.True(watch.FastestSpeed > 4f);
+
+        // The same stride must not hide a head jump in the opposite direction,
+        // even if the two movements almost cancel out in world coordinates.
+        Assert.Equal(.07f, watch.Sample(.040, .09f, 1.58f, 0f, .16f, 0f, 0f), 3);
+    }
+
+    [Fact]
+    public void LookingBackAtCower_StillDetectsTheMissedBoneUpdates()
+    {
+        var watch = new PoseSnapWatch();
+        watch.Sample(1.844, 8.657f, 1.623f, .003f, 8.631f, .07f, .007f);
+        var jump = watch.Sample(1.855, 8.421f, 1.305f, -.063f, 8.631f, .07f, .007f);
+        Assert.InRange(jump, .40f, .41f);
+    }
+
+    [Fact]
     public void RenderedHead_UsesTheIntervalBetweenPosesEvenWhenAFrameStalls()
     {
         var watch = new PoseSnapWatch();

@@ -146,8 +146,7 @@ namespace DMCS
         /// <summary>It gives up: a pending wake from an earlier surrender is dropped, the snap watch starts.</summary>
         public static void Begin(Creature creature, KneelReason reason, float window)
         {
-            var id = creature.GetInstanceID();
-            Waking.Cancel(id);
+            Forget(creature);
             var pose = Pick(out var data);
             if (!Ready(data))
             {
@@ -156,8 +155,8 @@ namespace DMCS
                         : string.Join(", ", data.animationClips.Select(c => c.address + "=" + (c.animationClip != null ? "ok" : "null")))));
             }
             var watched = new Watched(creature, pose, data, reason, window);
-            Watching[id] = watched;
-            watched.TryStart();
+            Watching[creature.GetInstanceID()] = watched;
+            watched.UpdatePose();
         }
 
         /// <summary>
@@ -189,12 +188,18 @@ namespace DMCS
                 return;
             }
             var id = creature.GetInstanceID();
-            Waking.Cancel(id);
             if (Watching.TryGetValue(id, out var watched))
             {
-                Watching.Remove(id);
+                EndWatch(id);
                 Dmcs.Log.Debug(Channel, "surrender of " + watched.Name + " (" + SurrenderPoseRule.Name(watched.Pose) + ") over: " + watched.Summary());
             }
+        }
+
+        private static void EndWatch(int id)
+        {
+            Waking.Cancel(id);
+            Watching[id].ReleasePose();
+            Watching.Remove(id);
         }
 
         // Creature.StopAnimation clears the loop request immediately. The animator can still
@@ -265,23 +270,22 @@ namespace DMCS
             foreach (var pair in Watching)
             {
                 var creature = pair.Value.Creature;
-                if (creature == null || creature.isKilled)
+                if (creature == null || creature.isKilled || !creature.isActiveAndEnabled)
                 {
-                    Waking.Cancel(pair.Key);
                     Done.Add(pair.Key);
                     continue;
                 }
-                pair.Value.TryStart();
+                pair.Value.UpdatePose();
             }
             foreach (var id in Done)
             {
-                Watching.Remove(id);
+                EndWatch(id);
             }
             foreach (var id in Waking.TakeDue(Time.time, StillPlaying))
             {
                 if (Watching.TryGetValue(id, out var watched))
                 {
-                    Watching.Remove(id);
+                    EndWatch(id);
                     Wake(watched.Creature);
                     Dmcs.Log.Debug(Channel, watched.Name + " stood up (" + SurrenderPoseRule.Name(watched.Pose) + "): it fights again; " + watched.Summary());
                 }
@@ -291,6 +295,10 @@ namespace DMCS
         /// <summary>Feature off, level unload, script stop: every brain wakes now, every watch ends.</summary>
         public static void StopAll()
         {
+            foreach (var watched in Watching.Values)
+            {
+                watched.ReleasePose();
+            }
             foreach (var id in Waking.TakeAll())
             {
                 if (Watching.TryGetValue(id, out var watched))
@@ -317,6 +325,8 @@ namespace DMCS
             private readonly Transform _head;
             private readonly KneelReason _reason;
             private readonly float _window;
+            private readonly BrainModuleLookAt _lockedGaze;
+            private Animator _unculled;
             private int _snaps;
 
             public Watched(Creature creature, SurrenderPose pose, AnimationData data, KneelReason reason, float window)
@@ -326,6 +336,15 @@ namespace DMCS
                 Data = data;
                 _reason = reason;
                 _window = window;
+                // Stopping gaze once still lets combat retarget during the pose. Once
+                // StopAnimation clears the playing flag, that gaze straightens the spine.
+                var gaze = creature.brain.instance.GetModule<BrainModuleLookAt>(false);
+                if (gaze != null && !gaze.actionLock)
+                {
+                    gaze.StopLookAt();
+                    gaze.actionLock = true;
+                    _lockedGaze = gaze;
+                }
                 Name = creature.name;
                 _head = creature.animator != null && creature.animator.isHuman ? creature.animator.GetBoneTransform(HumanBodyBones.Head) : null;
                 Source = _head != null ? "animated head" : "ragdoll head";
@@ -344,16 +363,25 @@ namespace DMCS
             private string Phase => StandingUp ? "stands up" : "gives up";
             private string Source { get; }
 
-            // An attack and the surrender start can share dynamicStartClipA. PlayAnimation
-            // resets the interrupt trigger, so let the previous one-shot finish blending out.
-            public void TryStart()
+            public void UpdatePose()
             {
-                if (Started || Creature.animator == null || !Creature.animator.isInitialized
-                    || Creature.animator.GetInteger(ThunderRoad.Creature.hashDynamicOneShot) != 0)
+                var animator = Creature.animator;
+                if (animator == null || !animator.isInitialized)
                 {
                     return;
                 }
-                if (!Ready(Data))
+                // In NoPhysic, Unity may advance the clip offscreen without writing the
+                // bones. Keep this pose animated through its End, even across range changes.
+                if (Creature.ragdoll?.state == Ragdoll.State.NoPhysic
+                    && animator.cullingMode == AnimatorCullingMode.CullUpdateTransforms)
+                {
+                    animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                    _unculled = animator;
+                }
+
+                // An attack and the surrender start can share dynamicStartClipA. PlayAnimation
+                // resets the interrupt trigger, so let the previous one-shot finish blending out.
+                if (Started || animator.GetInteger(ThunderRoad.Creature.hashDynamicOneShot) != 0 || !Ready(Data))
                 {
                     return;
                 }
@@ -365,6 +393,22 @@ namespace DMCS
                     + string.Join(", ", Data.animationClips.Select(c => c.step + " "
                         + c.animationClip.length.ToString("0.00", CultureInfo.InvariantCulture) + " s"))
                     + "; pose " + SurrenderPoseRule.Name(Pose) + ")");
+            }
+
+            public void ReleasePose()
+            {
+                // CreatureDeath takes over the gaze lock for its own animation.
+                if (_lockedGaze != null && Creature != null && !Creature.isKilled)
+                {
+                    _lockedGaze.actionLock = false;
+                }
+                // Standing selects AlwaysAnimate itself. Leave a new rig or state alone.
+                if (_unculled != null && Creature != null && Creature.animator == _unculled
+                    && Creature.ragdoll?.state == Ragdoll.State.NoPhysic
+                    && _unculled.cullingMode == AnimatorCullingMode.AlwaysAnimate)
+                {
+                    _unculled.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+                }
             }
 
             public void Observe(double now)
@@ -380,11 +424,12 @@ namespace DMCS
                     return;
                 }
                 var p = _head.position;
-                var jump = _watch.Sample(now, p.x, p.y, p.z);
+                var root = Creature.transform.position;
+                var jump = _watch.Sample(now, p.x, p.y, p.z, root.x, root.y, root.z);
                 if (jump > 0f && _snaps++ == 0)
                 {
                     Dmcs.Log.Debug(Channel, "glitch: surrender snap on " + Name + " (" + SurrenderPoseRule.Name(Pose) + ", " + Phase + "): "
-                        + Source + " moved " + jump.ToString("0.00", CultureInfo.InvariantCulture) + " m in "
+                        + Source + " moved relative to the NPC by " + jump.ToString("0.00", CultureInfo.InvariantCulture) + " m in "
                         + _watch.SampleSeconds.ToString("0.000", CultureInfo.InvariantCulture) + " s");
                 }
             }

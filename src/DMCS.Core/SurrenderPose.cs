@@ -141,8 +141,8 @@ namespace DMCS.Core
 
     /// <summary>
     /// The no-snap check for a surrendering enemy (rule "State changes without glitches"): its animated head, frame by
-    /// frame, from the moment it gives up until its brain wakes. A move faster than <see cref="MaxSpeed"/> that is also
-    /// longer than <see cref="MinJump"/> is a snap.
+    /// frame, from the moment it gives up until its brain wakes. A move relative to the creature faster than
+    /// <see cref="MaxSpeed"/> and longer than <see cref="MinJump"/> is a snap.
     /// </summary>
     public sealed class PoseSnapWatch
     {
@@ -157,33 +157,45 @@ namespace DMCS.Core
         private float _x;
         private float _y;
         private float _z;
+        private float _rootX;
+        private float _rootY;
+        private float _rootZ;
 
-        /// <summary>The fastest head speed seen (m/s) over judged frames.</summary>
+        /// <summary>The fastest world-space head speed (m/s), including locomotion.</summary>
         public float FastestSpeed { get; private set; }
 
         public float SampleSeconds { get; private set; }
 
         /// <summary>Compare the positions and game times of two rendered poses, including long frames.</summary>
-        public float Sample(double gameTime, float x, float y, float z)
+        public float Sample(double gameTime, float x, float y, float z, float rootX = 0f, float rootY = 0f, float rootZ = 0f)
         {
             SampleSeconds = _has ? (float)(gameTime - _lastSample) : 0f;
             _lastSample = gameTime;
             var dx = x - _x;
             var dy = y - _y;
             var dz = z - _z;
+            var travelX = rootX - _rootX;
+            var travelY = rootY - _rootY;
+            var travelZ = rootZ - _rootZ;
             _has = true;
             _x = x;
             _y = y;
             _z = z;
+            _rootX = rootX;
+            _rootY = rootY;
+            _rootZ = rootZ;
             if (SampleSeconds <= 0f)
             {
                 return 0f;
             }
-            var distance = (float)Math.Sqrt((dx * dx) + (dy * dy) + (dz * dz));
-            var speed = distance / SampleSeconds;
-            FastestSpeed = Math.Max(FastestSpeed, speed);
-            return speed > MaxSpeed && distance > MinJump ? distance : 0f;
+            FastestSpeed = Math.Max(FastestSpeed, Length(dx, dy, dz) / SampleSeconds);
+            // Subtract the translation vector before measuring distance. A snap can
+            // also run against a stride and be invisible in world-space distance.
+            var distance = Length(dx - travelX, dy - travelY, dz - travelZ);
+            return distance / SampleSeconds > MaxSpeed && distance > MinJump ? distance : 0f;
         }
+
+        private static float Length(float x, float y, float z) => (float)Math.Sqrt((x * x) + (y * y) + (z * z));
 
         public void Reset()
         {

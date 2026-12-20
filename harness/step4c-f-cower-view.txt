@@ -1,0 +1,35 @@
+# A distant enemy gives up behind the player. Looking round just as the pose
+# settles must reveal the same crouch that was playing while out of view.
+wait-level
+frame-rate 90
+press DMCS "Reset To Defaults"
+set-option DMCS "Debug Logging" true
+set-option DMCS "Adrenaline Decay" false
+set-option DMCS "Adrenaline Per Hit" 50
+set-option DMCS "Surrender Kneel" 0
+set-option DMCS "Surrender Kneel Looking Up" 0
+set-option DMCS "Surrender Cower" 10
+set-option DMCS "Execution Window" 4
+set-option DMCS "Kneel Max Distance" 10
+# Start within physics range, then leave it so the game switches the rig to NoPhysic.
+spawn-npc HumanMale distance=1.2 angle=180 brain=HumanDummy
+run 1
+wait 0.9
+stop-run
+wait 2.5
+mark
+hit-npc Torso velocity=8
+wait 0.3
+hit-npc Torso velocity=8
+await-log 5 pose Cower)
+wait 1.8
+turn-player 180
+wait 0.5
+expect-no-log glitch: surrender snap
+await-log 5 was not executed and stands up
+await-log 5 stood up (Cower): it fights again
+expect-npc tree True within=0.5
+expect-no-log glitch: surrender snap
+expect-no-log Exception
+press DMCS "Reset To Defaults"
+quit
