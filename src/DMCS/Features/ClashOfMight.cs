@@ -29,7 +29,7 @@ namespace DMCS
         private static string _mode = ClashModes.Default;
         private static readonly System.Random Dice = new System.Random();
         private static ClashBind _bind;
-        private static float _lastTick;
+        private static readonly ClashClock Clock = new ClashClock();
         private static float _nextHaptic;
 
         /// <summary>The enemy's winding speed (degrees per second) for this lock, after difficulty, height and gender.</summary>
@@ -1074,9 +1074,9 @@ namespace DMCS
             _bind = new ClashBind(new ClashBindTargets(WindArc, CircleAngle, LeverAngle, 0f, _enemyRate, ContactGrace, MinDuration), _forearmAtLock);
             Push.Reset();
             _pushInto = null;
-            _lastTick = Time.unscaledTime;
+            Clock.Start(Time.unscaledTime);
             _nextHaptic = 0f;
-            Lock.Start(Time.unscaledTime);
+            Lock.Start(Clock.Elapsed);
             Spark(contact);
             PlayDarkMessiahVersus();
             Dmcs.Log.Debug(Channel, "blades locked with " + flash.NpcName + " (" + detail + "): enemy frozen, your " + item.data?.id + " "
@@ -1091,6 +1091,17 @@ namespace DMCS
         {
             if (!Lock.IsLocked)
             {
+                return;
+            }
+            var paused = TimeManager.isPaused;
+            if (!Clock.Advance(Time.unscaledTime, paused, out var dt))
+            {
+                if (paused)
+                {
+                    // Tracking can move while input is locked. Sample a fresh reference on resume.
+                    Arc.Restart();
+                    Circle.Restart();
+                }
                 return;
             }
             var npc = _lockFlash?.Npc;
@@ -1116,9 +1127,7 @@ namespace DMCS
             var bladeSide = SideNow();
             var contact = BladesTouch(out var apart);
             KeepBladeInFront(bladeSide, contact, apart);
-            var now = Time.unscaledTime;
-            var dt = now - _lastTick;
-            _lastTick = now;
+            var now = Clock.Elapsed;
             if (Push.TryArm(Lock.Elapsed(now), dt, bladeSide, contact, _letThrough))
             {
                 Dmcs.Log.Debug(Channel, "push armed at " + F(Lock.Elapsed(now)) + " s (the blades touched calmly for " + F(ClashPushThrough.CalmFor) + " s): "
@@ -1386,7 +1395,7 @@ namespace DMCS
                 }
                 var with = item != null ? (item.data != null ? item.data.id : item.name)
                     : handler != null && handler.ragdollPart != null ? "your " + handler.ragdollPart.type : source.ToString();
-                EndLock(Lock.Break(), "you hit " + target.name + " with " + with + " at " + F(Lock.Elapsed(Time.unscaledTime)) + " s: no winner, the fight goes on");
+                EndLock(Lock.Break(), "you hit " + target.name + " with " + with + " at " + F(Lock.Elapsed(Clock.Elapsed)) + " s: no winner, the fight goes on");
             }
             catch (Exception ex)
             {
@@ -1509,7 +1518,7 @@ namespace DMCS
             var byArc = Mathf.Abs(_bind.SignedArc) / Mathf.Max(1f, WindArc) >= Mathf.Abs(_bind.SignedCircle) / Mathf.Max(1f, CircleAngle);
             var wind = byArc ? _bind.SignedArc : _bind.SignedCircle;
             var detail = wound ? (byArc ? "sweeping " + F0(Mathf.Abs(wind)) + "° over its blade" : "circling your tip " + F0(Mathf.Abs(wind)) + "°")
-                : pushed ? (_pushInto != null ? "pushing your blade on into its " + _pushInto : "pushing your blade " + F(PushDepth()) + " m through its blade") + " at " + F(Lock.Elapsed(Time.unscaledTime)) + " s"
+                : pushed ? (_pushInto != null ? "pushing your blade on into its " + _pushInto : "pushing your blade " + F(PushDepth()) + " m through its blade") + " at " + F(Lock.Elapsed(Clock.Elapsed)) + " s"
                 : how == ClashBindStep.Pressed ? "pressing its blade to " + F0(_bind.Forearm) + "° of its forearm (" + F0(_forearmAtLock) + "° at the lock)"
                 : "forcing its blade open to " + F0(_bind.Forearm) + "° (" + F0(_forearmAtLock) + "° at the lock)";
             var fling = wound ? WindFling(wind) : AwayFromPlayer(npc);

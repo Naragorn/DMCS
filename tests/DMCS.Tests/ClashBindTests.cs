@@ -604,3 +604,28 @@ public class ClashBindMinDurationTests
         Assert.Equal(ClashBindStep.WoundOut, b.Tick(new ClashBindFrame(Frame, 151f, 0f, true, true, 77f)));
     }
 }
+
+public class ClashClockTests
+{
+    [Fact]
+    public void Paused_time_neither_winds_the_enemy_blade_nor_expires_the_hold()
+    {
+        var clock = new ClashClock();
+        clock.Start(5f);
+        var bind = new ClashBind(new ClashBindTargets(150f, 360f, 90f, 0f, 60f, .3f, 1f), 77f);
+        foreach (var (now, paused) in new[] { (5.1f, false), (5.2f, true), (15f, true), (16f, false), (16.1f, false) })
+        {
+            if (clock.Advance(now, paused, out var dt))
+            {
+                Assert.False(paused);
+                Assert.Equal(ClashBindStep.None, bind.Tick(new ClashBindFrame(dt, 0f, 0f, true, true, 77f)));
+            }
+        }
+        Assert.Equal(.2f, clock.Elapsed, 4);
+        Assert.True(ClashHold.StillHolding(clock.Elapsed, true, .3f));
+        Assert.Equal(12f, bind.EnemyWind, 3);
+        Assert.False(bind.Decidable);
+        clock.Start(20f);
+        Assert.Equal(0f, clock.Elapsed);
+    }
+}
