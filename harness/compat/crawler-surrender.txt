@@ -1,0 +1,47 @@
+# Load DMCS with Achilles. A crawler can attack until it surrenders, then keeps its pose until executed.
+wait-level
+frame-rate 90
+press DMCS "Reset To Defaults"
+set-option DMCS "Debug Logging" true
+set-option DMCS "Adrenaline Decay" false
+set-option DMCS "Adrenaline Per Hit" 50
+set-option DMCS "Adrenaline Window" 20
+set-option DMCS "Surrender Kneel" 10
+set-option DMCS "Surrender Kneel Looking Up" 0
+set-option DMCS "Surrender Cower" 0
+set-option AchillesTendon "Achilles Tendon Enabled" true
+set-option AchillesTendon "Debug Logging" true
+set-option AchillesTendon "Instant Death Chance" 0
+set-option AchillesTendon "Max Hit Angle" 110
+set-option AchillesTendon "Lie Flat Chance" 0
+set-option AchillesTendon "Kneel Chance" 0
+set-option AchillesTendon "Clutch Chest Chance" 1
+set-option AchillesTendon "Bleed-Out Enabled" false
+set-option AchillesTendon "DMCS Adrenaline" false
+set-option AchillesTendon "Ground Fighting Enabled" true
+set-option AchillesTendon "Ground Attacks" true
+set-option AchillesTendon "Ground Attack Chance" 1
+set-option AchillesTendon "Ground Attack Range" 4
+set-option AchillesTendon "Ground Attack Interval" 1
+player-invincible true
+spawn-npc HumanMale distance=2.3 facing=180 brain=HumanMedium
+npc-grab SwordShortCommon
+mark
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+await-log 6 [AchillesTendon] GROUND ATTACK |
+wait 0.4
+hit-npc Torso velocity=3
+expect-log meter full
+await-log 5 pose Kneel)
+mark
+wait 2
+expect-no-log [AchillesTendon] LEFTOVER CLIP STOPPED
+expect-no-log [AchillesTendon] GROUND ATTACK |
+hit-npc Torso velocity=8 type=Slash damage=500
+expect-log execution of
+expect-log CRITICAL on
+expect-npc state Dead within=2
+expect-no-log Exception
+press DMCS "Reset To Defaults"
+quit

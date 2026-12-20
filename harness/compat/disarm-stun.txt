@@ -1,0 +1,33 @@
+# Load DMCS with Throat Balls. Back-off ends during the stun, so waking must keep the tree enabled.
+wait-level
+frame-rate 90
+press DMCS "Reset To Defaults"
+set-option DMCS "Debug Logging" true
+set-option DMCS "Adrenaline Enabled" false
+set-option DMCS "Disarm Only When Staggered" false
+set-option DMCS "Disarmed Shock Chance" 0
+set-option DMCS "Disarmed Back Off Chance" 100
+set-option DMCS "Disarmed Cower Chance" 0
+set-option ThroatBalls "Throat Balls Enabled" true
+set-option ThroatBalls "Debug Logging" true
+set-option ThroatBalls "Throat Reaction Chance" 1
+set-option ThroatBalls "Throat Duration" 6
+set-option ThroatBalls "Metal Armor Protects" false
+set-option ThroatBalls "Max Hit Angle" 180
+player-invincible true
+spawn-npc HumanMale distance=3.5 brain=HumanMedium container=CivilianMeleeSword
+expect-npc tree True within=2
+npc-grab SwordShortCommon hand=right
+mark
+hit-npc RightHand
+expect-log backs off for 2 s
+expect-npc tree False within=3
+hit-npc Neck at=0,0.05,0.05 type=Blunt velocity=5
+expect-log | Throat start
+await-log 4 is done with its reaction (backs off)
+await-log 8 | Throat end (time up)
+wait 1
+expect-npc tree True within=1
+expect-no-log Exception
+press DMCS "Reset To Defaults"
+quit

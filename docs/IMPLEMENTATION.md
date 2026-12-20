@@ -2185,3 +2185,25 @@ with the same lock). step5b and step5c FAIL on harness geometry, as step5c did o
 the player's blade touching the enemy 0.05 s in (`SwingCombo`), an unplanned lock won and no flash in the 30 s after.
 The harness does not show the walking: the enemy moved 0.00 m in every lock, before and after. After a lost and after a
 broken lock the enemy attacked again.
+
+## Strike, fatality and pause handling (2026-12-20)
+
+- A finisher requires Pierce on a target already down when the strike began. FinisherStrikes
+  uses the same sliding 0.25 s contact gap as Charge Stagger. An upright strike stays ineligible
+  through its later contacts, even if an earlier contact knocked the enemy down.
+- In the installed ThunderRoad 1.4.1, Creature.Damage can end a lethal hit with onCreatureKill
+  instead of onCreatureHit OnEnd. The two paths consume a single decision keyed by collision
+  and target before executing any effects. Corpses cannot arm a critical. The separate kick
+  and beheading window still works after a chest stab. Cancelled preparations expire next frame.
+- A clash measures unpaused real time. Pausing discards the tracking reference and the first
+  resumed sample resets the clock baseline. The bind, hold, push and diagnostics share this clock.
+- Surrender releases its behaviour-tree pause even during an independent stun. BrainData.isActive
+  keeps a stunned NPC asleep. The scenarios under harness/compat require the named companion mods.
+
+Headless checks with the installed game passed for the lethal chest stab, execution, the
+penetrating slash, the knockdown followed by a separate finisher, and the normal clash.
+A temporary pause command in an isolated copy of BasHarness dc3c6a9 called TimeManager.Pause
+for seven seconds. The lock ended 4.37 seconds after resume, with no progress during the pause.
+Both compatibility scenarios passed with all four mods loaded. A separate DMCS-only pose
+check (step4c-b) logged a 7 cm head snap on standing up from Kneel Looking Up. Earlier logs
+also show stand-up snaps. No animation thresholds were changed. Headset feel remains untested.

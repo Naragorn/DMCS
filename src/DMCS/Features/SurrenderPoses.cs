@@ -227,10 +227,10 @@ namespace DMCS
             Watching.Clear();
         }
 
-        /// <summary>As BrainModuleFear.OnCycle when the stand-up is over: the tree runs again unless it is unconscious.</summary>
+        /// <summary>Release our tree pause even during a stun. BrainData.isActive keeps the brain asleep until wake.</summary>
         private static void Wake(Creature creature)
         {
-            if (creature == null || creature.isKilled || creature.brain?.instance == null || creature.brain.isUnconscious)
+            if (creature == null || creature.isKilled || creature.brain?.instance == null || creature.brain.isIncapacitated)
             {
                 return;
             }
