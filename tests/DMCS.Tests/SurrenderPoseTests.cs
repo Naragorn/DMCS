@@ -132,6 +132,20 @@ public class SurrenderPoseTests
     }
 
     [Fact]
+    public void ADelayedStandUpKeepsItsOwnBrainPausedUntilTheClipFinishes()
+    {
+        var queue = new StandUpQueue<int>();
+        queue.Add(1, SurrenderTiming.BrainWakesAt(10f, 2.77f));
+        queue.Add(2, SurrenderTiming.BrainWakesAt(10f, 2.77f));
+        Assert.Empty(queue.TakeDue(10.1f, _ => false));
+        // A late start left the first enemy only 22% through the End clip at the nominal deadline.
+        Assert.Equal(new[] { 2 }, queue.TakeDue(12.78f, id => id == 1));
+        Assert.True(queue.Contains(1));
+        Assert.Equal(new[] { 1 }, queue.TakeDue(14.98f, _ => false));
+        Assert.Empty(queue.TakeDue(15f, _ => false));
+    }
+
+    [Fact]
     public void StandUpQueue_WakesOnlyWhatIsDue()
     {
         var queue = new StandUpQueue<int>();
@@ -182,10 +196,24 @@ public class SurrenderPoseTests
     }
 
     [Fact]
+    public void RenderedHead_UsesTheIntervalBetweenPosesEvenWhenAFrameStalls()
+    {
+        var watch = new PoseSnapWatch();
+        watch.Sample(10.000, 0f, 1f, 0f);
+        Assert.Equal(0f, watch.Sample(10.060, 0f, 1.07f, 0f));
+        Assert.Equal(0f, watch.Sample(10.066, 0f, 1.08f, 0f));
+        Assert.Equal(1.667f, watch.FastestSpeed, 3);
+
+        // A genuine seven-centimetre jump in six milliseconds must still trigger.
+        Assert.Equal(.07f, watch.Sample(10.072, 0f, 1.15f, 0f), 3);
+        Assert.Equal(.006f, watch.SampleSeconds, 4);
+    }
+
+    [Fact]
     public void SnapWatch_TheFirstSampleIsNeverASnap()
     {
         var watch = new PoseSnapWatch();
-        Assert.Equal(0f, watch.Step(0f, 1.7f, 0f, 0.016f));
+        Assert.Equal(0f, watch.Sample(0.016f, 0f, 1.7f, 0f));
     }
 
     [Fact]
@@ -194,11 +222,11 @@ public class SurrenderPoseTests
         // KneelingStart: the head goes down about 0.5 m in 2.77 s.
         var watch = new PoseSnapWatch();
         var y = 1.76f;
-        watch.Step(0f, y, 0f, 0.016f);
+        watch.Sample(0d, 0f, y, 0f);
         for (var i = 0; i < 170; i++)
         {
             y -= 0.5f / 170f;
-            Assert.Equal(0f, watch.Step(0f, y, 0f, 0.016f));
+            Assert.Equal(0f, watch.Sample((i + 1) * 0.016, 0f, y, 0f));
         }
         Assert.InRange(watch.FastestSpeed, 0.1f, 0.3f);
     }
@@ -207,9 +235,9 @@ public class SurrenderPoseTests
     public void SnapWatch_AHeadJumpingInOneFrame_IsASnap()
     {
         var watch = new PoseSnapWatch();
-        watch.Step(0f, 1.27f, 0f, 0.016f);
+        watch.Sample(0d, 0f, 1.27f, 0f);
 
-        var jump = watch.Step(0f, 1.70f, 0f, 0.016f);
+        var jump = watch.Sample(0.016, 0f, 1.70f, 0f);
 
         Assert.Equal(0.43f, jump, 3);
         Assert.True(watch.FastestSpeed > PoseSnapWatch.MaxSpeed);
@@ -220,26 +248,26 @@ public class SurrenderPoseTests
     {
         // 3 cm in a 5 ms frame is 6 m/s, but too small to see as a jump.
         var watch = new PoseSnapWatch();
-        watch.Step(0f, 1.5f, 0f, 0.016f);
-        Assert.Equal(0f, watch.Step(0.03f, 1.5f, 0f, 0.005f));
+        watch.Sample(0d, 0f, 1.5f, 0f);
+        Assert.Equal(0f, watch.Sample(0.005f, 0.03f, 1.5f, 0f));
     }
 
     [Fact]
     public void SnapWatch_APausedFrame_IsNotJudged_ButMovesTheReference()
     {
         var watch = new PoseSnapWatch();
-        watch.Step(0f, 1.5f, 0f, 0.016f);
-        Assert.Equal(0f, watch.Step(0f, 1.0f, 0f, 0f));
-        Assert.Equal(0f, watch.Step(0f, 1.0f, 0f, 0.016f));
+        watch.Sample(0d, 0f, 1.5f, 0f);
+        Assert.Equal(0f, watch.Sample(0f, 0f, 1.0f, 0f));
+        Assert.Equal(0f, watch.Sample(0.016f, 0f, 1.0f, 0f));
     }
 
     [Fact]
     public void SnapWatch_Reset_ForgetsTheLastSample()
     {
         var watch = new PoseSnapWatch();
-        watch.Step(0f, 1.7f, 0f, 0.016f);
+        watch.Sample(0d, 0f, 1.7f, 0f);
         watch.Reset();
-        Assert.Equal(0f, watch.Step(0f, 0.5f, 0f, 0.016f));
+        Assert.Equal(0f, watch.Sample(0.016f, 0f, 0.5f, 0f));
         Assert.Equal(0f, watch.FastestSpeed);
     }
 }

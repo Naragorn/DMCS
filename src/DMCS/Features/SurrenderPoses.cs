@@ -25,6 +25,7 @@ namespace DMCS
         private static readonly System.Random Dice = new System.Random();
         private static readonly StandUpQueue<int> Waking = new StandUpQueue<int>();
         private static readonly Dictionary<int, Watched> Watching = new Dictionary<int, Watched>();
+        private static readonly List<AnimatorClipInfo> Clips = new List<AnimatorClipInfo>();
         private static readonly List<int> Done = new List<int>();
         private static readonly SurrenderChoice[] Choices = new SurrenderChoice[3];
 
@@ -77,7 +78,7 @@ namespace DMCS
         public static void Unload() => StopAll();
 
         /// <summary>Picks the pose for this surrender; its animation data, never null unless the classic kneel itself is missing.</summary>
-        public static SurrenderPose Pick(out AnimationData data)
+        private static SurrenderPose Pick(out AnimationData data)
         {
             Preload();
             Choices[0] = new SurrenderChoice(SurrenderPose.Kneel, KneelWeight, Ready(DataFor(SurrenderPose.Kneel)));
@@ -143,30 +144,40 @@ namespace DMCS
             };
 
         /// <summary>It gives up: a pending wake from an earlier surrender is dropped, the snap watch starts.</summary>
-        public static void Begin(Creature creature, SurrenderPose pose)
+        public static void Begin(Creature creature, KneelReason reason, float window)
         {
             var id = creature.GetInstanceID();
             Waking.Cancel(id);
-            Watching[id] = new Watched(creature, pose);
+            var pose = Pick(out var data);
+            if (!Ready(data))
+            {
+                Dmcs.Log.Debug(Channel, "surrender animation " + SurrenderPoseRule.Name(pose) + " not loaded: "
+                    + (data?.animationClips == null ? "no catalog entry"
+                        : string.Join(", ", data.animationClips.Select(c => c.address + "=" + (c.animationClip != null ? "ok" : "null")))));
+            }
+            var watched = new Watched(creature, pose, data, reason, window);
+            Watching[id] = watched;
+            watched.TryStart();
         }
 
         /// <summary>
         /// Not executed, it stands up: the End clip plays (Creature.StopAnimation), the brain's tree wakes when it is over.
         /// False when there is nothing to wait for: the caller wakes the brain at once.
         /// </summary>
-        public static bool StandUp(Creature creature, AnimationData data)
+        public static bool StandUp(Creature creature)
         {
-            var end = data?.animationClips?.FirstOrDefault(c => c.step == AnimationData.Clip.Step.End)?.animationClip;
-            if (creature == null || end == null)
+            var id = creature.GetInstanceID();
+            if (!Watching.TryGetValue(id, out var watched) || !watched.Started)
             {
                 return false;
             }
-            var id = creature.GetInstanceID();
-            Waking.Add(id, SurrenderTiming.BrainWakesAt(Time.time, end.length));
-            if (Watching.TryGetValue(id, out var watched))
+            var end = watched.Data.animationClips.FirstOrDefault(c => c.step == AnimationData.Clip.Step.End)?.animationClip;
+            if (end == null)
             {
-                watched.Phase = "stands up";
+                return false;
             }
+            watched.StandingUp = true;
+            Waking.Add(id, SurrenderTiming.BrainWakesAt(Time.time, end.length));
             return true;
         }
 
@@ -186,24 +197,87 @@ namespace DMCS
             }
         }
 
-        /// <summary>Each frame: the heads of the enemies giving up or standing up, and the brains whose stand-up is over.</summary>
+        // Creature.StopAnimation clears the loop request immediately. The animator can still
+        // be in Start, blending into Loop or playing End. Track only this surrender's clips.
+        private static bool StillPlaying(int id)
+        {
+            if (!Watching.TryGetValue(id, out var watched) || watched.Data == null
+                || watched.Creature == null || watched.Creature.isKilled)
+            {
+                return false;
+            }
+            var animator = watched.Creature.animator;
+            if (animator == null || !animator.isActiveAndEnabled || !animator.isInitialized)
+            {
+                return false;
+            }
+            var layer = animator.GetLayerIndex("FullBody");
+            if (layer < 0)
+            {
+                return false;
+            }
+            animator.GetCurrentAnimatorClipInfo(layer, Clips);
+            if (ContainsPose(watched.Data))
+            {
+                return true;
+            }
+            if (!animator.IsInTransition(layer))
+            {
+                return false;
+            }
+            animator.GetNextAnimatorClipInfo(layer, Clips);
+            return ContainsPose(watched.Data);
+        }
+
+        private static bool ContainsPose(AnimationData data)
+        {
+            foreach (var active in Clips)
+            {
+                foreach (var pose in data.animationClips)
+                {
+                    if (active.clip != null && active.clip == pose.animationClip)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /// <summary>After animation and IK, immediately before rendering (FrameWatch).</summary>
+        internal static void Observe()
+        {
+            var now = Time.timeAsDouble;
+            foreach (var watched in Watching.Values)
+            {
+                watched.Observe(now);
+            }
+        }
+
+        /// <summary>Brain scheduling runs independently of rendering and debug logging.</summary>
         public static void Update()
         {
-            var dt = Time.deltaTime;
+            if (Watching.Count == 0)
+            {
+                return;
+            }
             Done.Clear();
             foreach (var pair in Watching)
             {
-                // Only a gone or dead one leaves here; one still standing up stays until its wake.
-                if (!pair.Value.Step(dt) && !Waking.Contains(pair.Key))
+                var creature = pair.Value.Creature;
+                if (creature == null || creature.isKilled)
                 {
+                    Waking.Cancel(pair.Key);
                     Done.Add(pair.Key);
+                    continue;
                 }
+                pair.Value.TryStart();
             }
             foreach (var id in Done)
             {
                 Watching.Remove(id);
             }
-            foreach (var id in Waking.TakeDue(Time.time))
+            foreach (var id in Waking.TakeDue(Time.time, StillPlaying))
             {
                 if (Watching.TryGetValue(id, out var watched))
                 {
@@ -241,14 +315,18 @@ namespace DMCS
         {
             private readonly PoseSnapWatch _watch = new PoseSnapWatch();
             private readonly Transform _head;
+            private readonly KneelReason _reason;
+            private readonly float _window;
             private int _snaps;
 
-            public Watched(Creature creature, SurrenderPose pose)
+            public Watched(Creature creature, SurrenderPose pose, AnimationData data, KneelReason reason, float window)
             {
                 Creature = creature;
                 Pose = pose;
+                Data = data;
+                _reason = reason;
+                _window = window;
                 Name = creature.name;
-                Phase = "gives up";
                 _head = creature.animator != null && creature.animator.isHuman ? creature.animator.GetBoneTransform(HumanBodyBones.Head) : null;
                 Source = _head != null ? "animated head" : "ragdoll head";
                 if (_head == null)
@@ -260,35 +338,55 @@ namespace DMCS
             public Creature Creature { get; }
             public SurrenderPose Pose { get; }
             public string Name { get; }
-            public string Phase { get; set; }
+            public AnimationData Data { get; }
+            public bool Started { get; private set; }
+            public bool StandingUp { get; set; }
+            private string Phase => StandingUp ? "stands up" : "gives up";
             private string Source { get; }
 
-            /// <summary>False when the creature is gone or dead. No head to read: nothing is judged, the entry stays for its wake.</summary>
-            public bool Step(float dt)
+            // An attack and the surrender start can share dynamicStartClipA. PlayAnimation
+            // resets the interrupt trigger, so let the previous one-shot finish blending out.
+            public void TryStart()
             {
-                if (Creature == null || Creature.isKilled)
+                if (Started || Creature.animator == null || !Creature.animator.isInitialized
+                    || Creature.animator.GetInteger(ThunderRoad.Creature.hashDynamicOneShot) != 0)
                 {
-                    return false;
+                    return;
                 }
-                if (_head == null)
+                if (!Ready(Data))
                 {
-                    return true;
+                    return;
+                }
+                Creature.PlayAnimation(Data);
+                Started = true;
+                Dmcs.Log.Debug(Channel, Name + " kneels (" + _reason + "): execute within "
+                    + _window.ToString("0", CultureInfo.InvariantCulture) + " s (dynamic animation "
+                    + (Creature.isPlayingDynamicAnimation ? "playing" : "NOT playing") + "; clips "
+                    + string.Join(", ", Data.animationClips.Select(c => c.step + " "
+                        + c.animationClip.length.ToString("0.00", CultureInfo.InvariantCulture) + " s"))
+                    + "; pose " + SurrenderPoseRule.Name(Pose) + ")");
+            }
+
+            public void Observe(double now)
+            {
+                if (Creature == null || Creature.isKilled || _head == null)
+                {
+                    return;
                 }
                 if (Creature.ragdoll != null && (Creature.ragdoll.state == Ragdoll.State.Destabilized || Creature.ragdoll.state == Ragdoll.State.Inert))
                 {
                     // Pushed over or limp: the pose is the physics' now, not the animation's.
                     _watch.Reset();
-                    return true;
+                    return;
                 }
                 var p = _head.position;
-                var jump = _watch.Step(p.x, p.y, p.z, dt);
+                var jump = _watch.Sample(now, p.x, p.y, p.z);
                 if (jump > 0f && _snaps++ == 0)
                 {
                     Dmcs.Log.Debug(Channel, "glitch: surrender snap on " + Name + " (" + SurrenderPoseRule.Name(Pose) + ", " + Phase + "): "
                         + Source + " moved " + jump.ToString("0.00", CultureInfo.InvariantCulture) + " m in "
-                        + dt.ToString("0.000", CultureInfo.InvariantCulture) + " s");
+                        + _watch.SampleSeconds.ToString("0.000", CultureInfo.InvariantCulture) + " s");
                 }
-                return true;
             }
 
             public string Summary() =>

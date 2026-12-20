@@ -296,15 +296,9 @@ namespace DMCS
             {
                 Finishers.Remove(id);
             }
-            // As BrainModuleFear.OnUpdate keeps a cowering NPC's animation: the creature's own UpdateDynamicAnimation
-            // clears the flag when the animator is not busy for a frame, while the loop still runs.
             foreach (var victim in Kneeling.Values)
             {
-                var c = victim.Creature;
-                if (c != null && !c.isKilled && !c.isPlayingDynamicAnimation && c.animator != null && c.animator.GetBool(Creature.hashDynamicLoop3))
-                {
-                    c.isPlayingDynamicAnimation = true;
-                }
+                KeepSurrenderLoop(victim.Creature);
             }
             foreach (var pair in Kneeling.Where(k => now >= k.Value.Until || k.Value.Creature == null || k.Value.Creature.isKilled).ToList())
             {
@@ -370,26 +364,24 @@ namespace DMCS
             brain.instance.tree.Reset();
             brain.instance.updateTree = false;
             brain.instance.GetModule<BrainModuleStance>(false)?.SetStance(BrainModuleStance.Stance.Idle);
+            // BrainModuleFear also releases combat gaze. Otherwise StopAnimation re-enables
+            // BodyUpright spine IK while the animated body is still on its knees.
+            brain.instance.GetModule<BrainModuleLookAt>(false)?.StopLookAt();
             target.StopAnimation(true);
-            var pose = SurrenderPoses.Pick(out var data);
-            if (data == null || data.animationClips.Any(c => c.animationClip == null))
-            {
-                Dmcs.Log.Debug(Channel, "surrender animation " + SurrenderPoseRule.Name(pose) + " not loaded: "
-                    + (data == null ? "no catalog entry" : string.Join(", ", data.animationClips.Select(c => c.address + "=" + (c.animationClip != null ? "ok" : "null")))));
-            }
-            if (data != null)
-            {
-                target.PlayAnimation(data);
-            }
-            SurrenderPoses.Begin(target, pose);
-            Kneeling[target.GetInstanceID()] = new Victim(target, Time.unscaledTime + ExecutionWindow, data);
-            Dmcs.Log.Debug(Channel, target.name + " kneels (" + reason + "): execute within "
-                + ExecutionWindow.ToString("0", CultureInfo.InvariantCulture) + " s (dynamic animation "
-                + (target.isPlayingDynamicAnimation ? "playing" : "NOT playing") + "; clips "
-                + (data != null ? string.Join(", ", data.animationClips.Select(c => c.step + " " + (c.animationClip != null
-                    ? c.animationClip.length.ToString("0.00", CultureInfo.InvariantCulture) + " s" : "null"))) : "-")
-                + "; pose " + SurrenderPoseRule.Name(pose) + ")");
+            Kneeling[target.GetInstanceID()] = new Victim(target, Time.unscaledTime + ExecutionWindow);
+            SurrenderPoses.Begin(target, reason, ExecutionWindow);
             return true;
+        }
+
+        // As in BrainModuleFear.OnCycle, UpdateDynamicAnimation can clear the playing flag
+        // for one frame while the animator still holds the three-clip loop.
+        private static void KeepSurrenderLoop(Creature creature)
+        {
+            if (creature != null && !creature.isKilled && !creature.isPlayingDynamicAnimation
+                && creature.animator != null && creature.animator.GetBool(Creature.hashDynamicLoop3))
+            {
+                creature.isPlayingDynamicAnimation = true;
+            }
         }
 
         /// <summary>
@@ -397,7 +389,7 @@ namespace DMCS
         /// wakes when that clip is over, as BrainModuleFear.OnCycle does, so nothing it starts cuts the stand-up short;
         /// executed, dying or stopped, it wakes at once.
         /// </summary>
-        private static void Release(Creature creature, AnimationData data, bool standUp)
+        private static void Release(Creature creature, bool standUp)
         {
             if (creature == null || creature.brain == null)
             {
@@ -407,9 +399,12 @@ namespace DMCS
             creature.brain.isIncapacitated = false;
             if (!creature.isKilled)
             {
+                // A hit can hand the fatality over between updates. StopAnimation needs
+                // the playing flag to release the loop even on that frame.
+                KeepSurrenderLoop(creature);
                 creature.StopAnimation();
             }
-            if (standUp && !creature.isKilled && SurrenderPoses.StandUp(creature, data))
+            if (standUp && !creature.isKilled && SurrenderPoses.StandUp(creature))
             {
                 return;
             }
@@ -424,12 +419,11 @@ namespace DMCS
         public static bool TryExecute(Creature target, CollisionInstance hit, HitSource source)
         {
             var id = target.GetInstanceID();
-            if (source == HitSource.NotPlayer || !Kneeling.TryGetValue(id, out var victim))
+            if (source == HitSource.NotPlayer || !Kneeling.Remove(id))
             {
                 return false;
             }
-            Kneeling.Remove(id);
-            Release(target, victim.Data, standUp: false);
+            Release(target, standUp: false);
             Dmcs.Log.Debug(Channel, "execution of " + target.name);
             Execute(target, hit, source, stabKneels: true);
             return true;
@@ -468,7 +462,7 @@ namespace DMCS
                 return;
             }
             var dies = KneelOutcome.AfterWindow((float)Dice.NextDouble(), KneelDeathChance / 100f) == KneelEnd.Dies;
-            Release(creature, victim.Data, standUp: !dies);
+            Release(creature, standUp: !dies);
             if (dies)
             {
                 creature.Kill();
@@ -490,7 +484,7 @@ namespace DMCS
             foreach (var pair in Kneeling.ToList())
             {
                 Kneeling.Remove(pair.Key);
-                Release(pair.Value.Creature, pair.Value.Data, standUp: false);
+                Release(pair.Value.Creature, standUp: false);
             }
             SurrenderPoses.StopAll();
         }
@@ -974,18 +968,14 @@ namespace DMCS
 
         private sealed class Victim
         {
-            public Victim(Creature creature, float until, AnimationData data = null)
+            public Victim(Creature creature, float until)
             {
                 Creature = creature;
                 Until = until;
-                Data = data;
             }
 
             public Creature Creature { get; }
             public float Until { get; }
-
-            /// <summary>The surrender pose's animation (its End clip is the stand-up); null for a chest-stab finisher.</summary>
-            public AnimationData Data { get; }
         }
 
         private sealed class SwappedDeath

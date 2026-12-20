@@ -1,0 +1,29 @@
+# The one-second execution window closes while KneelingStart (2.77 s) is still playing.
+# A timer measured from this request used to wake the brain in the middle of KneelingEnd.
+wait-level
+frame-rate 90
+press DMCS "Reset To Defaults"
+set-option DMCS "Debug Logging" true
+set-option DMCS "Adrenaline Decay" false
+set-option DMCS "Adrenaline Per Hit" 50
+set-option DMCS "Surrender Kneel" 10
+set-option DMCS "Surrender Kneel Looking Up" 0
+set-option DMCS "Surrender Cower" 0
+set-option DMCS "Execution Window" 1
+player-invincible true
+spawn-npc HumanMale distance=2.5 angle=60 brain=HumanMedium
+mark
+hit-npc Torso velocity=8
+wait 0.3
+hit-npc Torso velocity=8
+await-log 5 pose Kneel)
+await-log 3 was not executed and stands up
+wait 3
+expect-npc tree False within=0
+expect-no-log stood up (Kneel)
+await-log 5 stood up (Kneel): it fights again
+expect-npc tree True within=0.5
+expect-no-log glitch: surrender snap
+expect-no-log Exception
+press DMCS "Reset To Defaults"
+quit

@@ -33,6 +33,9 @@ expect-npc state Dead within=2
 expect-log slow-motion over: time back to normal
 wait 1
 expect-log signals off
+# The hit handed the fatality over while the first enemy was still lowering itself.
+# It must complete its stand-up through the critical's slow-motion and resume combat.
+await-log 8 stood up (
 
 # 2. A slash that sank into the torso is a cut, not a chest stab
 spawn-npc HumanMale distance=2.5 angle=0 brain=HumanDummy

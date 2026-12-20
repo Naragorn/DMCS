@@ -102,6 +102,7 @@ namespace DMCS
                 // samples jitters against the updates (harness 2026-11-30: both gave false snap-offs).
                 var dt = _elapsed;
                 _elapsed = 0f;
+                SurrenderPoses.Observe();
                 Watch.BeginFrame(dt);
                 AdrenalineSignals.Observe(Watch);
                 AdrenalineGauge.Observe(Watch);

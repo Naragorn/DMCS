@@ -118,9 +118,11 @@ namespace DMCS.Core
         /// <summary>It gives up again before its brain woke: the old wake must not start it mid-pose.</summary>
         public bool Cancel(TKey key) => _wakeAt.Remove(key);
 
-        public List<TKey> TakeDue(float now)
+        // The animator can still be entering the loop when the execution window closes.
+        // Its End clip may therefore run well beyond the earliest wake time.
+        public List<TKey> TakeDue(float now, Func<TKey, bool> stillPlaying = null)
         {
-            var due = _wakeAt.Where(p => now >= p.Value).Select(p => p.Key).ToList();
+            var due = _wakeAt.Where(p => now >= p.Value && !(stillPlaying?.Invoke(p.Key) ?? false)).Select(p => p.Key).ToList();
             foreach (var key in due)
             {
                 _wakeAt.Remove(key);
@@ -151,6 +153,7 @@ namespace DMCS.Core
         public const float MinJump = 0.05f;
 
         private bool _has;
+        private double _lastSample;
         private float _x;
         private float _y;
         private float _z;
@@ -158,10 +161,13 @@ namespace DMCS.Core
         /// <summary>The fastest head speed seen (m/s) over judged frames.</summary>
         public float FastestSpeed { get; private set; }
 
-        /// <summary>The head's position this frame and the game time since the last one; returns the jump (m) when it snapped, else 0.</summary>
-        public float Step(float x, float y, float z, float dt)
+        public float SampleSeconds { get; private set; }
+
+        /// <summary>Compare the positions and game times of two rendered poses, including long frames.</summary>
+        public float Sample(double gameTime, float x, float y, float z)
         {
-            var had = _has;
+            SampleSeconds = _has ? (float)(gameTime - _lastSample) : 0f;
+            _lastSample = gameTime;
             var dx = x - _x;
             var dy = y - _y;
             var dz = z - _z;
@@ -169,12 +175,12 @@ namespace DMCS.Core
             _x = x;
             _y = y;
             _z = z;
-            if (!had || dt <= 0f)
+            if (SampleSeconds <= 0f)
             {
                 return 0f;
             }
             var distance = (float)Math.Sqrt((dx * dx) + (dy * dy) + (dz * dz));
-            var speed = distance / dt;
+            var speed = distance / SampleSeconds;
             FastestSpeed = Math.Max(FastestSpeed, speed);
             return speed > MaxSpeed && distance > MinJump ? distance : 0f;
         }
@@ -182,6 +188,7 @@ namespace DMCS.Core
         public void Reset()
         {
             _has = false;
+            SampleSeconds = 0f;
             FastestSpeed = 0f;
         }
     }

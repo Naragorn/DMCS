@@ -2207,3 +2207,45 @@ for seven seconds. The lock ended 4.37 seconds after resume, with no progress du
 Both compatibility scenarios passed with all four mods loaded. A separate DMCS-only pose
 check (step4c-b) logged a 7 cm head snap on standing up from Kneel Looking Up. Earlier logs
 also show stand-up snaps. No animation thresholds were changed. Headset feel remains untested.
+
+## Standing up after surrender (2026-12-20)
+
+The original Kneel Looking Up warning reported 7 cm in 6 ms just after a screenshot.
+The old check sampled the previous animated pose in ScriptUpdate and divided the distance
+by the new frame's delta. A slow capture followed by a short frame could inflate the
+reported speed. The log alone cannot reconstruct the movement between the two rendered
+frames. FrameWatch now measures the head after animation and IK, immediately before
+rendering, with the game time between those samples. The limits remain 5 cm and 3 m/s.
+The unit test still flags an actual 7 cm jump in 6 ms.
+
+Probes in a separate game copy also found two ways combat could interrupt the pose.
+
+- Pausing the behaviour tree left combat gaze active. When Creature.StopAnimation
+  cleared the dynamic animation flag, BrainModuleLookAt aimed to straighten the spine
+  even while KneelingStart was still playing. DMCS now releases the gaze when the NPC
+  surrenders, as BrainModuleFear.Panic does. The measured spine correction during
+  stand-up fell from a weight of 0.90 to zero for both kneeling poses.
+- A one-shot attack and the surrender start can share dynamicStartClipA. Playing the
+  surrender immediately reset the interrupt trigger and replaced the active attack clip.
+  DMCS now waits for DynamicOneShot to clear before assigning the pose. The execution
+  window still starts when the enemy gives up. After it closes the End clip can start
+  late. One trace showed KneelingEnd at just 22% when the old timer would wake the brain.
+  After the nominal duration DMCS checks the current and incoming FullBody clips for
+  this NPC's pose before resuming the tree. A hit that transfers the fatality also
+  releases the loop if the game temporarily cleared its playing flag between updates.
+
+The short-window regression in `step4c-d-early-stand-up` failed on 0b24888. With a
+one-second window, the corrected build kept the tree paused three seconds after the
+stand-up request and resumed it once the pose ended. `step4c-c-fatality-not-lost`
+also checks that the original NPC gets back up after a critical on another enemy.
+
+The pose scenario passed on repeat with all three stand-ups. A separate warning during
+entry into Cower (38 cm in 3 ms, before the stand-up request) did not recur in a
+five-surrender probe. One of those five had a 6 cm head movement while the NPC was
+still moving into Cower. The cause of the 38 cm sample remains open. The probe showed
+no stand-up warnings. The measurement still includes movement of the whole NPC.
+
+Final Release verification on B&S 1.4.1 passed all 1,566 unit tests and all four
+step4c scenarios (252 steps, six completed stand-ups, zero snap warnings). The
+headless run used the isolated BasHarness copy that supports `hit-npc penetration`.
+The headset was not tested.
