@@ -106,6 +106,7 @@ namespace DMCS
                 ChargeStagger.ReleaseAll();
                 DisarmStrike.RestoreAll();
                 Adrenaline.ResetAll();
+                Finisher.ResetAll();
                 ClashOfMight.ResetAll();
                 Parry.ResetAll();
                 Overswing.Clear();

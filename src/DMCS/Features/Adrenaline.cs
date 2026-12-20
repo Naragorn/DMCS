@@ -27,7 +27,7 @@ namespace DMCS
         private static readonly CriticalArming Arming = new CriticalArming();
 
         /// <summary>Hits judged critical at their start (before the game's damage), executed at their end.</summary>
-        private static readonly HashSet<CollisionInstance> PendingCritical = new HashSet<CollisionInstance>();
+        private static readonly PendingCriticals<CollisionInstance> PendingCritical = new PendingCriticals<CollisionInstance>();
 
         /// <summary>Step 4c: who kneels and when (the enemy hit last; no hit or only light hits in the window).</summary>
         private static readonly KneelTracker<int> Kneel = new KneelTracker<int>();
@@ -294,6 +294,7 @@ namespace DMCS
                 return;
             }
             EventManager.onCreatureHit += OnCreatureHit;
+            EventManager.onCreatureKill += OnCreatureKill;
             EventManager.onCreatureAttackParry += OnParry;
             ChargeStagger.Staggered += OnChargeStagger;
             DisarmStrike.Disarmed += OnDisarm;
@@ -309,6 +310,7 @@ namespace DMCS
             if (_hooked)
             {
                 EventManager.onCreatureHit -= OnCreatureHit;
+                EventManager.onCreatureKill -= OnCreatureKill;
                 EventManager.onCreatureAttackParry -= OnParry;
                 ChargeStagger.Staggered -= OnChargeStagger;
                 DisarmStrike.Disarmed -= OnDisarm;
@@ -341,6 +343,7 @@ namespace DMCS
         public static void Update()
         {
             PendingCritical.Clear();
+            AdrenalineCritical.RestorePrepared();
             if (Toggle.Enabled && PossessedBody.AdrenalineEnds(CurrentPlayer.Body != null,
                 Meter.State == AdrenalineState.Filling && Meter.Value <= 0f, AdrenalineCritical.HasExecutionWindow))
             {
@@ -395,6 +398,63 @@ namespace DMCS
             }
         }
 
+        private static void OnCreatureKill(Creature target, Player player, CollisionInstance hit, EventTime time)
+        {
+            if (time != EventTime.OnEnd || target == null || hit == null)
+            {
+                return;
+            }
+            try
+            {
+                CompleteCritical(target, hit);
+            }
+            catch (Exception ex)
+            {
+                Dmcs.Log.Info("Adrenaline kill error: " + ex);
+            }
+        }
+
+        private static bool CompleteCritical(Creature target, CollisionInstance hit)
+        {
+            if (!PendingCritical.Take(hit, target.GetInstanceID(), out var decision))
+            {
+                return false;
+            }
+            try
+            {
+                if (decision.Execution)
+                {
+                    if (!AdrenalineCritical.TryExecute(target, hit, decision.Source))
+                    {
+                        return false;
+                    }
+                }
+                else if (decision.Element != MagicElement.None)
+                {
+                    if (!SpendCritical())
+                    {
+                        return false;
+                    }
+                    AdrenalineMagic.Execute(decision.Element, target, hit);
+                }
+                else
+                {
+                    if (!SpendCritical() && !AdrenalineCritical.HandOverKneel(target))
+                    {
+                        return false;
+                    }
+                    AdrenalineCritical.Execute(target, hit, decision.Source);
+                }
+                AdrenalineSignals.Flare();
+                Critical?.Invoke(target);
+                return true;
+            }
+            finally
+            {
+                AdrenalineCritical.Restore(target);
+            }
+        }
+
         private static void OnCreatureHit(Creature target, CollisionInstance hit, EventTime eventTime)
         {
             try
@@ -410,27 +470,34 @@ namespace DMCS
                 }
                 if (eventTime == EventTime.OnStart)
                 {
+                    PendingCritical.Cancel(hit);
+                    if (target.isKilled || target.isPlayer || source == HitSource.NotPlayer
+                        || !hit.damageStruct.active || hit.damageStruct.damage <= 0f)
+                    {
+                        return;
+                    }
+                    var id = target.GetInstanceID();
                     // Judged before this hit is counted: a new swing is armed, the further contacts of a swing are not.
                     var armed = Arming.Armed(Time.time);
                     var quiet = Arming.Quiet(Time.time);
-                    if (source != HitSource.NotPlayer && !target.isPlayer)
-                    {
-                        Arming.PlayerHit(Time.time);
-                    }
+                    Arming.PlayerHit(Time.time);
                     if (AdrenalineCritical.IsKneeling(target))
                     {
+                        PendingCritical.Begin(hit, id, source, execution: true);
                         AdrenalineCritical.Prepare(target, hit);
                         return;
                     }
-                    if (AdrenalineMagic.Claim(target, hit, source, Toggle.Enabled, Meter.State == AdrenalineState.Ready && armed))
+                    var element = AdrenalineMagic.Claim(target, hit, source, Toggle.Enabled, Meter.State == AdrenalineState.Ready && armed);
+                    if (element != MagicElement.None)
                     {
+                        PendingCritical.Begin(hit, id, source, element);
                         return;
                     }
                     var fund = CriticalRule.Fund(Meter.State == AdrenalineState.Ready, AdrenalineCritical.KneelerWaits);
                     var atStart = AdrenalineCritical.Decide(Toggle.Enabled, fund != CriticalFund.None, target, hit, source, armed);
                     if (atStart == CriticalDecision.Critical)
                     {
-                        PendingCritical.Add(hit);
+                        PendingCritical.Begin(hit, id, source);
                         AdrenalineCritical.Prepare(target, hit);
                     }
                     else if (atStart == CriticalDecision.TooLight || atStart == CriticalDecision.Ranged)
@@ -445,28 +512,8 @@ namespace DMCS
                     }
                     return;
                 }
-                if (AdrenalineMagic.TakePending(hit, out var element) && SpendCritical())
+                if (CompleteCritical(target, hit) || AdrenalineCritical.TryFinish(target, hit, source))
                 {
-                    AdrenalineMagic.Execute(element, target, hit);
-                    AdrenalineSignals.Flare();
-                    Critical?.Invoke(target);
-                    return;
-                }
-                if (AdrenalineCritical.TryFinish(target, hit, source))
-                {
-                    return;
-                }
-                if (AdrenalineCritical.TryExecute(target, hit, source))
-                {
-                    AdrenalineSignals.Flare();
-                    Critical?.Invoke(target);
-                    return;
-                }
-                if (PendingCritical.Remove(hit) && (SpendCritical() || AdrenalineCritical.HandOverKneel(target)))
-                {
-                    AdrenalineCritical.Execute(target, hit, source);
-                    AdrenalineSignals.Flare();
-                    Critical?.Invoke(target);
                     return;
                 }
                 if (source != HitSource.NotPlayer && !target.isPlayer && !target.isKilled)

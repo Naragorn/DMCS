@@ -14,6 +14,7 @@ namespace DMCS
     {
         private const string Channel = "Finisher";
         private static bool _hooked;
+        private static readonly FinisherStrikes Strikes = new FinisherStrikes();
 
         [ModOption(name = FinisherSettings.EnabledName, nameLocalizationId = DmcsCategories.EnabledLocalizationId, tooltip = "Stab an enemy lying on the ground in the chest and it dies, no adrenaline needed.", category = DmcsCategories.Finisher, categoryOrder = DmcsCategories.FinisherOrder, order = 0)]
         public static bool Enabled { get; set; } = FinisherSettings.DefaultEnabled;
@@ -25,6 +26,7 @@ namespace DMCS
                 return;
             }
             EventManager.onCreatureHit += OnCreatureHit;
+            EventManager.onCreatureDespawn += OnDespawn;
             _hooked = true;
         }
 
@@ -35,28 +37,52 @@ namespace DMCS
                 return;
             }
             EventManager.onCreatureHit -= OnCreatureHit;
+            EventManager.onCreatureDespawn -= OnDespawn;
+            ResetAll();
             _hooked = false;
+        }
+
+        public static void ResetAll() => Strikes.Clear();
+
+        private static void OnDespawn(Creature target, EventTime time)
+        {
+            if (target != null && time == EventTime.OnStart)
+            {
+                Strikes.Forget(target.GetInstanceID());
+            }
         }
 
         private static void OnCreatureHit(Creature target, CollisionInstance hit, EventTime eventTime)
         {
             try
             {
-                if (eventTime != EventTime.OnEnd || target == null || hit == null || target.ragdoll == null)
+                if (!Enabled || target == null || target.isPlayer || target.isKilled || hit == null || target.ragdoll == null)
                 {
                     return;
                 }
                 var part = hit.damageStruct.hitRagdollPart;
                 var state = target.ragdoll.state;
+                var down = state == Ragdoll.State.Destabilized || state == Ragdoll.State.Inert;
+                var source = HitInfo.SourceOf(hit);
+                var id = target.GetInstanceID();
+                var now = UnityEngine.Time.unscaledTime;
+                if (eventTime == EventTime.OnStart)
+                {
+                    if (source != HitSource.NotPlayer && hit.damageStruct.active && hit.damageStruct.damage > 0f)
+                    {
+                        Strikes.Begin(id, now, down);
+                    }
+                    return;
+                }
                 var decision = FinisherRule.Decide(new FinisherHit(
                     Enabled,
-                    HitInfo.SourceOf(hit),
+                    source,
                     target.isPlayer,
                     target.isKilled,
-                    state == Ragdoll.State.Destabilized || state == Ragdoll.State.Inert,
+                    Strikes.CanFinish(id, now, down),
                     AdrenalineCritical.IsKneeling(target) || AdrenalineCritical.IsFinishable(target),
                     part != null && part.type == RagdollPart.Type.Torso,
-                    hit.damageStruct.penetration != DamageStruct.Penetration.None || hit.damageStruct.damageType == DamageType.Pierce));
+                    hit.damageStruct.damageType == DamageType.Pierce));
                 if (decision == FinisherDecision.Finish)
                 {
                     target.Kill(hit);

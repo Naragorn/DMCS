@@ -20,11 +20,13 @@ hit-npc Torso velocity=3 type=Pierce damage=1 by=held item=DaggerCommon
 expect-no-log finished
 expect-npc state Alive
 
-# 2. On the ground: a cut is no finisher, a stab into the chest is
-hit-npc Torso velocity=6 push=3
+# 2. A stab can knock him down. Only a later stab finishes him, even if a slash penetrates.
+wait 0.3
+hit-npc Torso velocity=6 push=3 type=Pierce damage=1 by=held item=DaggerCommon
 expect-npc state Destabilized within=2
+wait 0.3
 mark
-hit-npc Torso velocity=3 type=Slash damage=1 by=held item=DaggerCommon
+hit-npc Torso velocity=3 type=Slash damage=1 penetration=Skewer by=held item=DaggerCommon
 expect-log no finisher on HumanMale0 (on the ground): NotAStab
 expect-npc state Destabilized
 mark

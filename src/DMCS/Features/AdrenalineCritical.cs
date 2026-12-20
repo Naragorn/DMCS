@@ -484,10 +484,7 @@ namespace DMCS
             EndTime();
             ReleaseShouts();
             _shoutPicked = -1;
-            foreach (var id in Swapped.Keys.ToList())
-            {
-                Restore(id);
-            }
+            RestorePrepared();
             Finishers.Clear();
             FlyingHeads.Clear();
             foreach (var pair in Kneeling.ToList())
@@ -593,7 +590,19 @@ namespace DMCS
             }
         }
 
-        private static void Restore(Creature target)
+        // Damage is synchronous. Anything still prepared next frame was cancelled without an end event.
+        public static void RestorePrepared()
+        {
+            if (Swapped.Count > 0)
+            {
+                foreach (var id in Swapped.Keys.ToList())
+                {
+                    Restore(id);
+                }
+            }
+        }
+
+        public static void Restore(Creature target)
         {
             if (target != null)
             {

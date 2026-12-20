@@ -88,7 +88,7 @@ wait 0.3
 hit-npc Torso velocity=2
 wait 0.3
 mark
-hit-npc Torso velocity=8 type=Pierce damage=1
+hit-npc Torso velocity=8 type=Pierce damage=500
 expect-log CRITICAL on
 expect-log chest-stab fatality:
 expect-log kneels (Bas.Animation.Death_Kneel

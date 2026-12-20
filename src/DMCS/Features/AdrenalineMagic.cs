@@ -32,7 +32,6 @@ namespace DMCS
         /// <summary>The handler DMCS inflicts its statuses under (the game keys a status's sources by handler).</summary>
         private static readonly object Handler = new object();
 
-        private static readonly Dictionary<CollisionInstance, MagicElement> Pending = new Dictionary<CollisionInstance, MagicElement>();
         private static readonly HashSet<SpellCastGravity> Pushes = new HashSet<SpellCastGravity>();
         private static Mana _mana;
         private static bool _hooked;
@@ -126,12 +125,10 @@ namespace DMCS
             Thrown.Clear();
             Watch(null);
             _hooked = false;
-            Pending.Clear();
         }
 
         public static void Update()
         {
-            Pending.Clear();
             SetTelekinesisGrab(MagicRule.TelekinesisGrab(Adrenaline.Toggle.Enabled, Enabled, TelekinesisEnabled, Adrenaline.IsReady));
             var now = Time.time;
             foreach (var id in Thrown.Where(t => !MagicRule.ImpactCounts(t.Value.ThrownAt, now, TelekinesisImpactTime) || t.Value.Creature == null).Select(t => t.Key).ToList())
@@ -269,25 +266,21 @@ namespace DMCS
         }
 
         /// <summary>At the hit's start: whether this player spell hit is the magic critical (then the melee critical is skipped).</summary>
-        public static bool Claim(Creature target, CollisionInstance hit, HitSource source, bool adrenalineOn, bool ready)
+        public static MagicElement Claim(Creature target, CollisionInstance hit, HitSource source, bool adrenalineOn, bool ready)
         {
             var element = source == HitSource.PlayerSpell ? ElementOf(hit) : MagicElement.None;
             var decision = MagicRule.Decide(new MagicCast(
                 adrenalineOn, Enabled, ready, source == HitSource.PlayerSpell, element, ElementOn(element), target.isPlayer, target.isKilled));
             if (decision == MagicDecision.Magic)
             {
-                Pending[hit] = element;
-                return true;
+                return element;
             }
             if (ready && decision != MagicDecision.NotASpell)
             {
                 Dmcs.Log.Debug(Channel, "no magic on " + target.name + ": " + decision + " (" + element + ")");
             }
-            return false;
+            return MagicElement.None;
         }
-
-        /// <summary>At the hit's end: the element of a claimed hit (and forgets it).</summary>
-        public static bool TakePending(CollisionInstance hit, out MagicElement element) => Pending.TryGetValue(hit, out element) && Pending.Remove(hit);
 
         /// <summary>The magic critical of a spell hit (the meter is already used up).</summary>
         public static void Execute(MagicElement element, Creature target, CollisionInstance hit)
